@@ -1,0 +1,11 @@
+[Unit]
+Description=Elektryk SEP G1 - Cykliczne sprawdzanie aktualizacji na GitHubie (co 15 min)
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=15min
+Persistent=true
+Unit=elektryk-sep-update.service
+
+[Install]
+WantedBy=timers.target

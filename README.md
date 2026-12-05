@@ -5,14 +5,17 @@
 [![Docker](https://img.shields.io/badge/Docker-Ready-2496ED.svg)](https://www.docker.com/)
 [![TailwindCSS](https://img.shields.io/badge/Tailwind-CSS%203.x-38B2AC.svg)](https://tailwindcss.com/)
 [![SEP 2026](https://img.shields.io/badge/Standard-SEP%20G1%202026-orange.svg)](#zakres-merytoryczny-2026)
+[![GitHub](https://img.shields.io/badge/GitHub-ElektrykSEP-181717.svg?logo=github)](https://github.com/rehaoauth-jpg/ElektrykSEP)
 
-Nowoczesna, interaktywna aplikacja webowa przygotowująca kandydatów do państwowych egzaminów kwalifikacyjnych **Grupy 1 (Urządzenia, instalacje i sieci elektroenergetyczne)** w kategoriach **Eksploatacja (E)** oraz **Dozór (D)**. Opracowana w oparciu o aktualny stan prawny i normy techniczne obowiązujące w Polsce na rok **2026** (m.in. PN-HD 60364-4-41, PN-HD 60364-6, PN-HD 60364-7-722, Rozporządzenie ME z 2019 r. w sprawie BHP przy urządzeniach energetycznych).
+Nowoczesna, interaktywna aplikacja webowa przygotowująca kandydatów do państwowych egzaminów kwalifikacyjnych **Grupy 1 (Urządzenia, instalacje i sieci elektroenergetyczne)** w kategoriach **Eksploatacja (E)** oraz **Dozór (D)**. Opracowana w oparciu o aktualny stan prawny i normy techniczne obowiązujące w Polsce na rok **2026** (m.in. PN-HD 60364-4-41, PN-HD 60364-6, PN-HD 60364-7-722:2019-01, PN-EN 50110-1:2024-04, PN-EN 60445:2018-01, PN-EN IEC 50522, wytyczne ERC 2021/2025 oraz Rozporządzenie ME z 28.08.2019 r. t.j. Dz.U. 2021 poz. 1210).
+
+📦 **Repozytorium GitHub:** [https://github.com/rehaoauth-jpg/ElektrykSEP](https://github.com/rehaoauth-jpg/ElektrykSEP)
 
 ---
 
 ## 🚀 Szybki Start (Quickstart)
 
-Aplikację można uruchomić natychmiast na dwa sposoby: **skryptem 1-kliknięciowym (bez Dockera)** lub za pomocą **kontenera Docker**.
+Aplikację można uruchomić natychmiast na kilka sposobów: **skryptem 1-kliknięciowym**, w **kontenerze Docker** albo jako dedykowany **kontener LXC na Proxmoxie** z automatycznymi aktualizacjami z repozytorium [ElektrykSEP](https://github.com/rehaoauth-jpg/ElektrykSEP).
 
 ### Sposób 1: Skrypty 1-Kliknięciowe (Natywne uruchomienie bez Dockera – Najszybsze!)
 
@@ -103,6 +106,53 @@ Dokumentacja Swagger UI: **http://localhost:8080/docs**
 
 ---
 
+### Sposób 5: Kontener LXC na Proxmox (z automatyczną aktualizacją z GitHuba)
+
+Rozwiązanie idealne do stałego hostowania w sieci domowej / firmowej na **Proxmox VE**. Aplikacja działa jako usługa `systemd` pod nieuprzywilejowanym użytkownikiem systemowym `elektryk` i automatycznie pobiera nowe wydania z GitHuba (`https://github.com/rehaoauth-jpg/ElektrykSEP`).
+
+#### Zalecane parametry kontenera LXC:
+- **System operacyjny**: Debian 12 (Bookworm) lub Ubuntu 22.04 / 24.04 LTS
+- **Typ kontenera**: Unprivileged LXC (nieuprzywilejowany)
+- **Zasoby**: `1 vCPU`, `512 MB RAM` (lub `1 GB` z zapasem), `4 GB` przestrzeni dyskowej, sieć z DHCP / statycznym IP
+
+#### Instalacja jednym poleceniem (wewnątrz kontenera LXC jako `root`):
+
+```bash
+apt-get update && apt-get install -y git && git clone https://github.com/rehaoauth-jpg/ElektrykSEP.git /opt/elektryk-sep && bash /opt/elektryk-sep/deploy/proxmox-lxc/install.sh
+```
+
+Skrypt [`deploy/proxmox-lxc/install.sh`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/deploy/proxmox-lxc/install.sh) automatycznie:
+1. Instaluje `git`, `python3`, `python3-venv`, `python3-pip`, `curl`, `sqlite3` i `ca-certificates`.
+2. Tworzy użytkownika systemowego `elektryk` (bez powłoki logowania).
+3. Konfiguruje środowisko `.venv` i instaluje produkcyjne zależności z `requirements.txt`.
+4. Rejestruje i uruchamia usługę `elektryk-sep.service` na porcie `8080` (`--proxy-headers`).
+5. Włącza timer automatycznej aktualizacji `elektryk-sep-update.timer` (możesz go pominąć flagą `--no-auto-update`).
+6. Wyświetla adres IP kontenera wraz z portem `8080`.
+
+#### Jak działa automatyczna aktualizacja (Zero Downtime + Backup SQLite):
+- Timer [`elektryk-sep-update.timer`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/deploy/proxmox-lxc/elektryk-sep-update.timer) uruchamia [`deploy/proxmox-lxc/update.sh`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/deploy/proxmox-lxc/update.sh) 2 minuty po starcie kontenera, a następnie **co 15 minut**.
+- Skrypt wykonuje `git fetch origin main` i porównuje lokalny commit `HEAD` ze zdalnym `origin/main` — **jeśli nie ma nowej wersji, kończy pracę bez restartu aplikacji (zero downtime)**.
+- Gdy pojawi się nowa wersja na GitHubie:
+  1. Tworzy bezpieczny backup bazy postępów poleceniem `sqlite3 ... ".backup ..."` do `data/backups/progress-YYYYMMDD-HHMMSS.db` (przechowuje maks. **5** najnowszych kopii).
+  2. Pobiera zmiany (`git pull --ff-only origin main`) i aktualizuje `.venv` tylko wtedy, gdy zmienił się `requirements.txt`.
+  3. Restartuje `elektryk-sep.service` i sprawdza endpoint `/api/health`.
+
+#### Przydatne polecenia administracyjne w LXC:
+```bash
+# Ręczne wymuszenie sprawdzenia i instalacji aktualizacji w dowolnej chwili:
+sudo /opt/elektryk-sep/deploy/proxmox-lxc/update.sh
+
+# Podgląd statusu aplikacji i logów aktualizacji:
+systemctl status elektryk-sep.service
+journalctl -u elektryk-sep-update.service -n 50
+
+# Wyłączenie lub zmiana interwału automatycznych aktualizacji:
+systemctl disable --now elektryk-sep-update.timer
+# (zmiana interwału: edytuj OnUnitActiveSec=15min w /etc/systemd/system/elektryk-sep-update.timer, a następnie systemctl daemon-reload)
+```
+
+---
+
 ## 🏗️ Architektura Systemu
 
 Aplikacja została zaprojektowana w architekturze modułowej, łączącej asynchroniczny backend w Pythonie (FastAPI + SQLite) z lekkim interfejsem Single Page Application (SPA). Cały postęp nauki, niezakończone egzaminy, historia testów, błędy oraz zakładki zapisywane są centralnie w bazie SQLite na serwerze (`data/progress.db`), dzięki czemu działają spójnie pomiędzy różnymi przeglądarkami i urządzeniami.
@@ -155,11 +205,15 @@ Aplikacja korzysta z jednej współdzielonej, na stałe zalogowanej sesji serwer
 
 - [`run_app.bat`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/run_app.bat) – 1-kliknięciowy skrypt uruchomieniowy dla systemu Windows (automatyczna instalacja `.venv` i start Uvicorn).
 - [`run_app.sh`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/run_app.sh) – Skrypt startowy dla systemów Linux / macOS / WSL.
+- `deploy/proxmox-lxc/` – Kompletny zestaw wdrożeniowy dla Proxmox LXC:
+  - [`install.sh`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/deploy/proxmox-lxc/install.sh) – Instalator LXC (Debian 12 / Ubuntu) z konfiguracją `elektryk`, `.venv` i usług `systemd`.
+  - [`update.sh`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/deploy/proxmox-lxc/update.sh) – Skrypt aktualizacji z GitHuba z bezpiecznym backupem `data/progress.db` do `data/backups/` i kontrolą zdrowia.
+  - [`elektryk-sep.service`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/deploy/proxmox-lxc/elektryk-sep.service), [`elektryk-sep-update.service`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/deploy/proxmox-lxc/elektryk-sep-update.service), [`elektryk-sep-update.timer`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/deploy/proxmox-lxc/elektryk-sep-update.timer) – Unity i timer `systemd` (co 15 min).
 - [`Dockerfile`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/Dockerfile) – Wieloetapowy (`multi-stage`) bezpieczny obraz bazowy `python:3.12-slim`, uruchamiany na koncie `appuser` (UID 10001).
 - [`docker-compose.yml`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/docker-compose.yml) – Konfiguracja orkiestracji kontenera, mapowanie portu `8080:8080`, wolumen `./data:/app/data` oraz `healthcheck` pingujący `/api/health`.
-- [`.dockerignore`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/.dockerignore) – Filtrowanie plików deweloperskich, środowisk wirtualnych i lokalnych plików bazy danych z kontekstu budowania.
-- [`data/questions.json`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/data/questions.json) – Baza autorytatywnych pytań egzaminacyjnych w formacie JSON wraz z normami i objaśnieniami.
-- `data/progress.db` – Plik bazy SQLite przechowujący stan stałej sesji serwerowej (tworzony automatycznie przy pierwszym uruchomieniu).
+- [`.gitignore`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/.gitignore) & [`.dockerignore`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/.dockerignore) – Wykluczanie środowisk wirtualnych, cache, lokalnych plików SQLite (`*.db*`) oraz katalogu `data/backups/` z Gita i kontekstu Dockera.
+- [`data/questions.json`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/data/questions.json) – Baza **84 zbalansowanych pytań** egzaminacyjnych (`A=21, B=21, C=21, D=21`) w formacie JSON wraz z normami 2026 i objaśnieniami.
+- `data/progress.db` – Plik bazy SQLite przechowujący stan stałej sesji serwerowej (tworzony automatycznie przy pierwszym uruchomieniu; backupy w `data/backups/`).
 - [`backend/main.py`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/backend/main.py) – Główny plik serwera FastAPI, routing endpointów, ładowanie danych i serwowanie frontendu.
 - [`backend/database.py`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/backend/database.py) – Warstwa persystencji SQLite (tryb WAL, bezpieczne operacje wielowątkowe z `threading.Lock()`).
 - [`backend/models.py`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/backend/models.py) – Schematy Pydantic walidujące strukturę pytań, odpowiedzi, filtrów, egzaminów i stanu sesji.
@@ -168,7 +222,12 @@ Aplikacja korzysta z jednej współdzielonej, na stałe zalogowanej sesji serwer
 - `static/vendor/lucide.min.js` & `static/tailwind-config.js` – Lokalnie hostowane ikony Lucide (działające w pełni offline) oraz zewnętrzna konfiguracja Tailwind CSS zgodna ze ścisłym CSP.
 - [`static/style.css`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/static/style.css) – Dedykowane style, animacje i motywy (Light/Dark).
 - [`requirements.txt`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/requirements.txt) & [`requirements-dev.txt`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/requirements-dev.txt) – Rozdzielone zależności produkcyjne i developerskie/testowe (`pytest`, `httpx`).
-- [`tests/test_api.py`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/tests/test_api.py) – Zestaw testów automatycznych `pytest` weryfikujący poprawność API i bazy pytań.
+- `tests/` – Zestaw **89 testów automatycznych** `pytest`:
+  - [`tests/test_api.py`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/tests/test_api.py) (API, spójność i jakość bazy pytań, zasoby frontu i DevOps),
+  - [`tests/test_backend_unit.py`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/tests/test_backend_unit.py) (testy jednostkowe backendu i nagłówków),
+  - [`tests/test_full_suite.py`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/tests/test_full_suite.py) (pełna integracja wyszukiwania z polskimi znakami i generowania egzaminów),
+  - [`tests/test_session_persistence.py`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/tests/test_session_persistence.py) (trwała sesja SQLite między urządzeniami i migracja),
+  - [`tests/test_security_and_best_practices.py`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/tests/test_security_and_best_practices.py) (CSP, CORS, walidacja serwerowa, izolacja zakresu D).
 
 ---
 
@@ -208,15 +267,15 @@ Aplikacja została zaprojektowana według metodyki *Active Recall* i *Spaced Rep
 
 ## 📚 Zakres Merytoryczny (Wymagania 2026)
 
-Baza pytań obejmuje 7 kluczowych działów egzaminacyjnych dla grupy G1:
+Baza [`data/questions.json`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/data/questions.json) zawiera **84 zbalansowane pytania** (dokładnie po 12 pytań w każdej z 7 kategorii oraz równomierny rozkład poprawnych odpowiedzi: **`A=21, B=21, C=21, D=21`**), opracowane według stanu prawnego i norm technicznych na rok **2026** (m.in. `PN-EN 50110-1:2024-04`, `PN-EN 60445:2018-01`, `PN-EN IEC 50522`, `PN-HD 60364-7-722:2019-01`, wytyczne `ERC 2021/2025`, `t.j. Dz.U. 2021 poz. 1210`):
 
 1. **BHP i Pierwsza Pomoc**:
-   - Rozporządzenie Ministra Energii z dnia 28 sierpnia 2019 r. w sprawie BHP przy urządzeniach energetycznych (Dz.U. 2019 poz. 1830).
+   - Rozporządzenie Ministra Energii z dnia 28 sierpnia 2019 r. w sprawie BHP przy urządzeniach energetycznych (`t.j. Dz.U. 2021 poz. 1210`) oraz `PN-EN 50110-1:2024-04`.
    - Prace pod napięciem (PPN), prace w pobliżu napięcia i w stanie beznapięciowym.
    - 5 złotych zasad bezpieczeństwa elektrycznego (odłączenie, zabezpieczenie przed ponownym załączeniem, sprawdzenie braku napięcia, uziemienie i zwarcie, osłonięcie strefy prac).
-   - Resuscytacja krążeniowo-oddechowa (RKO 30:2) i użycie defibrylatora AED.
+   - Resuscytacja krążeniowo-oddechowa (RKO 30:2) i użycie defibrylatora AED wg aktualnych wytycznych **ERC 2021/2025**.
 2. **Układy sieciowe niskiego napięcia (nn)**:
-   - Charakterystyka i różnice układów TN-C, TN-S, TN-C-S, TT oraz IT.
+   - Charakterystyka i różnice układów TN-C, TN-S, TN-C-S, TT oraz IT; oznaczenia przewodów wg **PN-EN 60445:2018-01** (`PN-EN IEC 60445`).
    - Warunki rozdzielenia przewodu PEN na PE i N oraz punkt uziemienia rozdziału.
 3. **Ochrona przeciwporażeniowa (PN-HD 60364-4-41)**:
    - Ochrona podstawowa (przed dotykiem bezpośrednim) i ochrona przy uszkodzeniu (przed dotykiem pośrednim).
@@ -291,7 +350,7 @@ Każde pytanie w tablicy głównej musi spełniać poniższy schemat:
 ```json
 {
   "id": "ev_pwp_2026_01",
-  "category": "Nowoczesne instalacje 2026",
+  "category": "Nowoczesne instalacje 2026 (PV, BESS, EV, PWP)",
   "scope": "ALL",
   "question": "Jakie wymaganie dotyczące zabezpieczenia różnicowoprądowego stawia norma PN-HD 60364-7-722 dla punktu ładowania pojazdów elektrycznych (EV)?",
   "options": [
@@ -316,14 +375,14 @@ Każde pytanie w tablicy głównej musi spełniać poniższy schemat:
   "explanation": {
     "simple_explanation": "W ładowarkach EV baterie trakcyjne DC mogą wygenerować składową stałą prądu upływu, która nasyca rdzeń tradycyjnego RCD typu AC/A (efekt zaślepienia). Wymagany jest RCD Typu B lub Typ A wraz z modułem RDC-DD (6 mA DC).",
     "why_others_wrong": "Typ AC (A) nie zabezpiecza przed prądem stałym i ulega nasyceniu; brak RCD (C) jest niedopuszczalny w instalacjach zasilania pojazdów; RCD 500 mA (D) nie spełnia warunku uzupełniającej ochrony przeciwporażeniowej.",
-    "legal_norm": "PN-HD 60364-7-722:2019-07 punkt 722.531.2.101"
+    "legal_norm": "PN-HD 60364-7-722:2019-01 pkt 722.531.2.101"
   }
 }
 ```
 
 ### Krok po kroku: Dodawanie i Walidacja Nowego Pytania
 
-1. Otwórz plik [`data/questions.json`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/data/questions.json) w edytorze kodu.
+1. Otwórz plik [`data/questions.json`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/data/questions.json) w edytorze kodu (pamiętając o zachowaniu zrównoważonego rozkładu liter `A`, `B`, `C`, `D` w `correct_option_id`).
 2. Dodaj nowy obiekt pytania na końcu tablicy (pamiętając o przecinku po poprzednim obiekcie).
 3. Przeprowadź szybką weryfikację składni JSON w konsoli:
    ```bash

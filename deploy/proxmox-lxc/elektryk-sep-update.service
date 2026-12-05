@@ -1,0 +1,12 @@
+[Unit]
+Description=Elektryk SEP G1 - Automatyczna aktualizacja z GitHuba
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/elektryk-sep
+ExecStart=/opt/elektryk-sep/deploy/proxmox-lxc/update.sh
+
+[Install]
+WantedBy=multi-user.target

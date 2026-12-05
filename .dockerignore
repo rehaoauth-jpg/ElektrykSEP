@@ -48,3 +48,4 @@ scratch/
 *.db-wal
 *.db-shm
 *.sqlite*
+data/backups/

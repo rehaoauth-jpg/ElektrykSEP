@@ -456,7 +456,7 @@ def test_docker_compose_configuration():
 
 
 def test_readme_documentation():
-    """Verify README.md contains quickstart, architecture, and question bank guidance."""
+    """Verify README.md contains quickstart, architecture, Proxmox LXC, and question bank guidance."""
     readme_path = Path("README.md")
     assert readme_path.exists(), "Missing README.md"
     readme_content = readme_path.read_text(encoding="utf-8")
@@ -464,4 +464,61 @@ def test_readme_documentation():
     assert "Docker" in readme_content or "docker-compose" in readme_content
     assert "8080" in readme_content
     assert "questions.json" in readme_content
+    assert "Proxmox" in readme_content and "LXC" in readme_content
+    assert "https://github.com/rehaoauth-jpg/ElektrykSEP" in readme_content
+    assert "deploy/proxmox-lxc/" in readme_content
+    assert "data/backups/" in readme_content
+    assert "PN-EN 50110-1:2024-04" in readme_content
+
+
+def test_proxmox_lxc_deployment_and_ignores():
+    """Verify Proxmox LXC scripts, systemd units, LF line endings, and ignore rules."""
+    lxc_dir = Path("deploy/proxmox-lxc")
+    required_files = [
+        "install.sh",
+        "update.sh",
+        "elektryk-sep.service",
+        "elektryk-sep-update.service",
+        "elektryk-sep-update.timer",
+    ]
+    for fname in required_files:
+        fpath = lxc_dir / fname
+        assert fpath.exists(), f"Missing Proxmox LXC deployment file: {fpath}"
+        raw_bytes = fpath.read_bytes()
+        assert b"\r\n" not in raw_bytes, f"File {fpath} must use LF line endings, found CRLF"
+
+    install_txt = (lxc_dir / "install.sh").read_text(encoding="utf-8")
+    assert "https://github.com/rehaoauth-jpg/ElektrykSEP.git" in install_txt
+    assert "sqlite3" in install_txt
+    assert "elektryk-sep.service" in install_txt
+    assert "elektryk-sep-update.timer" in install_txt
+    assert "/api/health" in install_txt
+
+    update_txt = (lxc_dir / "update.sh").read_text(encoding="utf-8")
+    assert "git pull --ff-only" in update_txt
+    assert ".backup" in update_txt
+    assert "data/backups" in update_txt
+    assert "/api/health" in update_txt
+
+    app_unit = (lxc_dir / "elektryk-sep.service").read_text(encoding="utf-8")
+    assert "[Unit]" in app_unit and "[Service]" in app_unit and "[Install]" in app_unit
+    assert "User=elektryk" in app_unit
+    assert "--proxy-headers" in app_unit
+    assert "Restart=always" in app_unit
+
+    upd_unit = (lxc_dir / "elektryk-sep-update.service").read_text(encoding="utf-8")
+    assert "[Unit]" in upd_unit and "[Service]" in upd_unit and "[Install]" in upd_unit
+    assert "Type=oneshot" in upd_unit
+    assert "update.sh" in upd_unit
+
+    timer_unit = (lxc_dir / "elektryk-sep-update.timer").read_text(encoding="utf-8")
+    assert "[Unit]" in timer_unit and "[Timer]" in timer_unit and "[Install]" in timer_unit
+    assert "OnBootSec=2min" in timer_unit
+    assert "OnUnitActiveSec=15min" in timer_unit
+    assert "Persistent=true" in timer_unit
+
+    for ignore_file in (Path(".gitignore"), Path(".dockerignore")):
+        assert ignore_file.exists(), f"Missing {ignore_file}"
+        ignore_txt = ignore_file.read_text(encoding="utf-8")
+        assert "data/backups/" in ignore_txt, f"{ignore_file} must exclude data/backups/"
 

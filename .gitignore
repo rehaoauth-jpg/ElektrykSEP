@@ -26,6 +26,7 @@ htmlcov/
 *.db-wal
 *.db-shm
 *.sqlite*
+data/backups/
 
 # Scratch & temporary files
 scratch/

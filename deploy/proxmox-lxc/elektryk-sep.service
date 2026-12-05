@@ -1,0 +1,19 @@
+[Unit]
+Description=Elektryk SEP G1 (2026) - Platforma Szkoleniowo-Egzaminacyjna FastAPI
+After=network.target
+
+[Service]
+Type=simple
+User=elektryk
+Group=elektryk
+WorkingDirectory=/opt/elektryk-sep
+Environment=PYTHONUNBUFFERED=1
+Environment=PROGRESS_DB_PATH=/opt/elektryk-sep/data/progress.db
+ExecStart=/opt/elektryk-sep/.venv/bin/uvicorn backend.main:app --host 0.0.0.0 --port 8080 --proxy-headers
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
