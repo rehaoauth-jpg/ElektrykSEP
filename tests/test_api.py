@@ -469,6 +469,7 @@ def test_readme_documentation():
     assert "deploy/proxmox-lxc/" in readme_content
     assert "data/backups/" in readme_content
     assert "PN-EN 50110-1:2024-04" in readme_content
+    assert "elektryk-update" in readme_content
 
 
 def test_proxmox_lxc_deployment_and_ignores():
@@ -493,12 +494,16 @@ def test_proxmox_lxc_deployment_and_ignores():
     assert "elektryk-sep.service" in install_txt
     assert "elektryk-sep-update.timer" in install_txt
     assert "/api/health" in install_txt
+    assert "/usr/local/bin/update" in install_txt
+    assert "/usr/local/bin/elektryk-update" in install_txt
 
     update_txt = (lxc_dir / "update.sh").read_text(encoding="utf-8")
     assert "git pull --ff-only" in update_txt
     assert ".backup" in update_txt
     assert "data/backups" in update_txt
     assert "/api/health" in update_txt
+    assert "/usr/local/bin/update" in update_txt
+    assert "id -u" in update_txt
 
     app_unit = (lxc_dir / "elektryk-sep.service").read_text(encoding="utf-8")
     assert "[Unit]" in app_unit and "[Service]" in app_unit and "[Install]" in app_unit

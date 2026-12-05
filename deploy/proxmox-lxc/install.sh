@@ -93,6 +93,18 @@ mkdir -p "${APP_DIR}/data/backups"
 chmod +x "${APP_DIR}/deploy/proxmox-lxc/install.sh" "${APP_DIR}/deploy/proxmox-lxc/update.sh"
 chown -R "${APP_USER}:${APP_USER}" "$APP_DIR"
 
+# Utworzenie globalnej komendy 'update' oraz 'elektryk-update' w /usr/local/bin
+cat <<EOF > /usr/local/bin/update
+#!/usr/bin/env bash
+export APP_DIR="${APP_DIR}"
+export BRANCH="${BRANCH}"
+export SERVICE_NAME="${SERVICE_NAME}"
+export APP_USER="${APP_USER}"
+exec "${APP_DIR}/deploy/proxmox-lxc/update.sh" "\$@"
+EOF
+chmod 755 /usr/local/bin/update
+ln -sf /usr/local/bin/update /usr/local/bin/elektryk-update
+
 # 6. Instalacja i uruchomienie usług systemd
 echo "[5/6] Konfiguracja usług systemd (${SERVICE_NAME}.service)..."
 UNIT_SRC_DIR="${APP_DIR}/deploy/proxmox-lxc"
@@ -147,5 +159,5 @@ fi
 echo "  🌐 Adres aplikacji:   http://${LXC_IP}:8080"
 echo "  📖 Dokumentacja API:  http://${LXC_IP}:8080/docs"
 echo "  🗄️  Baza postępów:    ${APP_DIR}/data/progress.db"
-echo "  🔄 Ręczna aktualizacja: ${APP_DIR}/deploy/proxmox-lxc/update.sh"
+echo "  🔄 Ręczna aktualizacja: wpisz po prostu 'update' (lub ${APP_DIR}/deploy/proxmox-lxc/update.sh)"
 echo "========================================================================"

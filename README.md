@@ -138,9 +138,12 @@ Skrypt [`deploy/proxmox-lxc/install.sh`](file:///c:/Users/AI/Documents/Antigravi
   3. Restartuje `elektryk-sep.service` i sprawdza endpoint `/api/health`.
 
 #### Przydatne polecenia administracyjne w LXC:
+Po instalacji w konsoli kontenera wystarczy wpisać samo polecenie **`update`** (lub **`elektryk-update`**), aby natychmiast zaktualizować aplikację z GitHuba (niezależnie od automatycznego timera co 15 minut).
+
 ```bash
-# Ręczne wymuszenie sprawdzenia i instalacji aktualizacji w dowolnej chwili:
-sudo /opt/elektryk-sep/deploy/proxmox-lxc/update.sh
+# Ręczne sprawdzenie i instalacja aktualizacji w dowolnej chwili (wystarczy samo 'update'):
+update
+# (alternatywnie: elektryk-update lub /opt/elektryk-sep/deploy/proxmox-lxc/update.sh)
 
 # Podgląd statusu aplikacji i logów aktualizacji:
 systemctl status elektryk-sep.service

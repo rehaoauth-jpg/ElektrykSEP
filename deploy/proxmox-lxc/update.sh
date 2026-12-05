@@ -13,6 +13,11 @@ APP_USER="${APP_USER:-elektryk}"
 HEALTH_URL="${HEALTH_URL:-http://127.0.0.1:8080/api/health}"
 MAX_BACKUPS="${MAX_BACKUPS:-5}"
 
+if [ "$(id -u)" -ne 0 ]; then
+    echo "[BŁĄD] Uruchom aktualizację jako root (np. wpisz: sudo update)" >&2
+    exit 1
+fi
+
 if [ ! -d "${APP_DIR}/.git" ]; then
     echo "[BŁĄD] Nie znaleziono repozytorium Git w katalogu: ${APP_DIR}" >&2
     exit 1
@@ -85,10 +90,23 @@ else
     echo "[INFO] Brak zmian w requirements.txt — pomijam reinstalację pakietów."
 fi
 
-# 5. Uprawnienia plików i skryptów
+# 5. Uprawnienia plików, skryptów oraz komendy globalnej 'update'
 chmod +x "${APP_DIR}/deploy/proxmox-lxc/install.sh" "${APP_DIR}/deploy/proxmox-lxc/update.sh" || true
 if id -u "$APP_USER" >/dev/null 2>&1; then
     chown -R "${APP_USER}:${APP_USER}" "$APP_DIR"
+fi
+
+if [ ! -x /usr/local/bin/update ] && [ "$(id -u)" -eq 0 ]; then
+    cat <<EOF > /usr/local/bin/update
+#!/usr/bin/env bash
+export APP_DIR="${APP_DIR}"
+export BRANCH="${BRANCH}"
+export SERVICE_NAME="${SERVICE_NAME}"
+export APP_USER="${APP_USER}"
+exec "${APP_DIR}/deploy/proxmox-lxc/update.sh" "\$@"
+EOF
+    chmod 755 /usr/local/bin/update
+    ln -sf /usr/local/bin/update /usr/local/bin/elektryk-update
 fi
 
 # 6. Restart usługi systemd i kontrola zdrowia
