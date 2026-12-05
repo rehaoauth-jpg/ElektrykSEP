@@ -470,12 +470,15 @@ def test_readme_documentation():
     assert "data/backups/" in readme_content
     assert "PN-EN 50110-1:2024-04" in readme_content
     assert "elektryk-update" in readme_content
+    assert "ct-elektryk-sep.sh" in readme_content
+    assert "Opcja 5A" in readme_content and "Opcja 5B" in readme_content
 
 
 def test_proxmox_lxc_deployment_and_ignores():
     """Verify Proxmox LXC scripts, systemd units, LF line endings, and ignore rules."""
     lxc_dir = Path("deploy/proxmox-lxc")
     required_files = [
+        "ct-elektryk-sep.sh",
         "install.sh",
         "update.sh",
         "elektryk-sep.service",
@@ -487,6 +490,19 @@ def test_proxmox_lxc_deployment_and_ignores():
         assert fpath.exists(), f"Missing Proxmox LXC deployment file: {fpath}"
         raw_bytes = fpath.read_bytes()
         assert b"\r\n" not in raw_bytes, f"File {fpath} must use LF line endings, found CRLF"
+
+    ct_txt = (lxc_dir / "ct-elektryk-sep.sh").read_text(encoding="utf-8")
+    for required_token in (
+        "pct",
+        "pvesm",
+        "pveam",
+        "--default",
+        "--unprivileged 1",
+        "install.sh",
+        "pct exec",
+        "https://github.com/rehaoauth-jpg/ElektrykSEP.git",
+    ):
+        assert required_token in ct_txt, f"ct-elektryk-sep.sh missing '{required_token}'"
 
     install_txt = (lxc_dir / "install.sh").read_text(encoding="utf-8")
     assert "https://github.com/rehaoauth-jpg/ElektrykSEP.git" in install_txt

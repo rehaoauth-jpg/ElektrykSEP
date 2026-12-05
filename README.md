@@ -110,12 +110,28 @@ Dokumentacja Swagger UI: **http://localhost:8080/docs**
 
 Rozwiązanie idealne do stałego hostowania w sieci domowej / firmowej na **Proxmox VE**. Aplikacja działa jako usługa `systemd` pod nieuprzywilejowanym użytkownikiem systemowym `elektryk` i automatycznie pobiera nowe wydania z GitHuba (`https://github.com/rehaoauth-jpg/ElektrykSEP`).
 
-#### Zalecane parametry kontenera LXC:
+#### Opcja 5A: Tworzenie kontenera bezpośrednio z głównego terminala hosta Proxmox (jak Proxmox Community Scripts)
+
+Uruchom poniższe polecenie w **głównym terminalu (Shell) hosta Proxmox VE** jako `root` — skrypt [`deploy/proxmox-lxc/ct-elektryk-sep.sh`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/deploy/proxmox-lxc/ct-elektryk-sep.sh) automatycznie wykryje wolny `CTID`, storage (`rootdir` i `vztmpl`), mostek `vmbr*`, pobierze szablon Debian 12, utworzy nieuprzywilejowany kontener LXC i zainstaluje aplikację:
+
+```bash
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/rehaoauth-jpg/ElektrykSEP/main/deploy/proxmox-lxc/ct-elektryk-sep.sh)"
+```
+
+**Tryb bezobsługowy (wszystkie ustawienia automatyczne, bez pytań):**
+```bash
+curl -fsSL https://raw.githubusercontent.com/rehaoauth-jpg/ElektrykSEP/main/deploy/proxmox-lxc/ct-elektryk-sep.sh | bash -s -- --default
+```
+*(Opcjonalnie możesz nadpisać parametry przez zmienne środowiskowe, np. `CTID=120 CT_IP=192.168.1.50/24 CT_GATEWAY=192.168.1.1`).*
+
+#### Opcja 5B: Instalacja w istniejącym kontenerze LXC
+
+##### Zalecane parametry kontenera LXC:
 - **System operacyjny**: Debian 12 (Bookworm) lub Ubuntu 22.04 / 24.04 LTS
 - **Typ kontenera**: Unprivileged LXC (nieuprzywilejowany)
 - **Zasoby**: `1 vCPU`, `512 MB RAM` (lub `1 GB` z zapasem), `4 GB` przestrzeni dyskowej, sieć z DHCP / statycznym IP
 
-#### Instalacja jednym poleceniem (wewnątrz kontenera LXC jako `root`):
+##### Instalacja jednym poleceniem (wewnątrz istniejącego kontenera LXC jako `root`):
 
 ```bash
 apt-get update && apt-get install -y git && git clone https://github.com/rehaoauth-jpg/ElektrykSEP.git /opt/elektryk-sep && bash /opt/elektryk-sep/deploy/proxmox-lxc/install.sh
@@ -209,7 +225,8 @@ Aplikacja korzysta z jednej współdzielonej, na stałe zalogowanej sesji serwer
 - [`run_app.bat`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/run_app.bat) – 1-kliknięciowy skrypt uruchomieniowy dla systemu Windows (automatyczna instalacja `.venv` i start Uvicorn).
 - [`run_app.sh`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/run_app.sh) – Skrypt startowy dla systemów Linux / macOS / WSL.
 - `deploy/proxmox-lxc/` – Kompletny zestaw wdrożeniowy dla Proxmox LXC:
-  - [`install.sh`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/deploy/proxmox-lxc/install.sh) – Instalator LXC (Debian 12 / Ubuntu) z konfiguracją `elektryk`, `.venv` i usług `systemd`.
+  - [`ct-elektryk-sep.sh`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/deploy/proxmox-lxc/ct-elektryk-sep.sh) – Skrypt dla głównego terminala hosta Proxmox VE (tworzenie nieuprzywilejowanego LXC Debian 12 + automatyczna instalacja aplikacji, tryb `whiptail` oraz `--default`).
+  - [`install.sh`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/deploy/proxmox-lxc/install.sh) – Instalator LXC (Debian 12 / Ubuntu) z konfiguracją `elektryk`, `.venv`, globalnej komendy `update` i usług `systemd`.
   - [`update.sh`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/deploy/proxmox-lxc/update.sh) – Skrypt aktualizacji z GitHuba z bezpiecznym backupem `data/progress.db` do `data/backups/` i kontrolą zdrowia.
   - [`elektryk-sep.service`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/deploy/proxmox-lxc/elektryk-sep.service), [`elektryk-sep-update.service`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/deploy/proxmox-lxc/elektryk-sep-update.service), [`elektryk-sep-update.timer`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/deploy/proxmox-lxc/elektryk-sep-update.timer) – Unity i timer `systemd` (co 15 min).
 - [`Dockerfile`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/Dockerfile) – Wieloetapowy (`multi-stage`) bezpieczny obraz bazowy `python:3.12-slim`, uruchamiany na koncie `appuser` (UID 10001).
