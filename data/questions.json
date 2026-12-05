@@ -1,0 +1,2522 @@
+[
+  {
+    "id": 1,
+    "category": "BHP i Pierwsza Pomoc",
+    "scope": "ALL",
+    "question": "Jaki jest prawidłowy stosunek uciśnięć klatki piersiowej do oddechów ratowniczych u dorosłego poszkodowanego z nagłym zatrzymaniem krążenia (RKO) wg aktualnych wytycznych Europejskiej Rady Resuscytacji (ERC)?",
+    "options": [
+      {
+        "id": "A",
+        "text": "30 uciśnięć do 2 oddechów ratowniczych, głębokość 5-6 cm, tempo 100-120/min"
+      },
+      {
+        "id": "B",
+        "text": "15 uciśnięć do 2 oddechów ratowniczych, głębokość 3-4 cm, tempo 80-100/min"
+      },
+      {
+        "id": "C",
+        "text": "30 uciśnięć do 5 oddechów ratowniczych, głębokość minimum 7 cm, tempo 140/min"
+      },
+      {
+        "id": "D",
+        "text": "Wyłącznie oddechy ratownicze w tempie 12-16 oddechów na minutę bez uciskania klatki"
+      }
+    ],
+    "correct_option_id": "A",
+    "explanation": {
+      "simple_explanation": "Zgodnie z aktualnymi wytycznymi ERC u dorosłych standardem RKO jest sekwencja 30 uciśnięć klatki piersiowej na głębokość 5–6 cm z częstotliwością 100–120/min, po których następują 2 skuteczne oddechy ratownicze.",
+      "why_others_wrong": "Stosunek 15:2 (B) stosuje się u dzieci w resuscytacji zaawansowanej; głębokość powyżej 6 cm i tempo 140/min (C) prowadzą do uszkodzeń narządów wewnętrznych i nieefektywnego napełniania komór; sama wentylacja (D) bez uciśnięć nie zapewnia krążenia krwi w mózgu i mięśniu sercowym.",
+      "legal_norm": "Wytyczne Europejskiej Rady Resuscytacji (ERC 2021/2025) oraz Rozporządzenie ME z dnia 28 sierpnia 2019 r. w sprawie BHP przy urządzeniach energetycznych (t.j. Dz.U. 2021 poz. 1210)."
+    }
+  },
+  {
+    "id": 2,
+    "category": "BHP i Pierwsza Pomoc",
+    "scope": "ALL",
+    "question": "Jakie jest bezwzględnie pierwsze działanie ratownika po zauważeniu osoby porażonej prądem elektrycznym w pobliżu otwartej rozdzielnicy nn (do 1 kV)?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Chwycenie poszkodowanego za ręce i energiczne odciągnięcie go od rozdzielnicy"
+      },
+      {
+        "id": "B",
+        "text": "Natychmiastowe podejście do poszkodowanego i sprawdzenie tętna na tętnicy szyjnej"
+      },
+      {
+        "id": "C",
+        "text": "Ocena własnego bezpieczeństwa i bezzwłoczne odłączenie zasilania obwodu wyłącznikiem głównym, rozłącznikiem lub bezpiecznikiem"
+      },
+      {
+        "id": "D",
+        "text": "Polanie poszkodowanego wodą w celu rozproszenia ładunku elektrostatycznego"
+      }
+    ],
+    "correct_option_id": "C",
+    "explanation": {
+      "simple_explanation": "Podstawową zasadą ratownictwa jest zapewnienie bezpieczeństwa ratownikowi. Dotknięcie poszkodowanego znajdującego się pod napięciem spowoduje porażenie ratownika. Pierwszym krokiem jest natychmiastowe odłączenie napięcia.",
+      "why_others_wrong": "Podejście i dotknięcie poszkodowanego (A, B) przed wyłączeniem napięcia grozi śmiertelnym porażeniem ratownika; woda (D) jest przewodnikiem prądu i drastycznie pogłębi skutki porażenia.",
+      "legal_norm": "Rozporządzenie ME z dnia 28 sierpnia 2019 r. w sprawie BHP przy urządzeniach energetycznych (Dz.U. 2019 poz. 1830) § 12 oraz zasady pierwszej pomocy SEP."
+    }
+  },
+  {
+    "id": 3,
+    "category": "BHP i Pierwsza Pomoc",
+    "scope": "ALL",
+    "question": "W jakiej sytuacji u poszkodowanego porażonego prądem elektrycznym należy zastosować pozycję bezpieczną (boczną ustaloną)?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Gdy poszkodowany nie oddycha i nie wykazuje oznak krążenia"
+      },
+      {
+        "id": "B",
+        "text": "W każdym przypadku podejrzenia urazu kręgosłupa, niezależnie od stanu świadomości"
+      },
+      {
+        "id": "C",
+        "text": "Gdy poszkodowany jest w pełni przytomny i skarży się na ból głowy"
+      },
+      {
+        "id": "D",
+        "text": "Gdy poszkodowany jest nieprzytomny, ale ma zachowany prawidłowy oddech i krążenie"
+      }
+    ],
+    "correct_option_id": "D",
+    "explanation": {
+      "simple_explanation": "Pozycję boczną ustaloną stosuje się u poszkodowanych nieprzytomnych z zachowanym własnym prawidłowym oddechem i krążeniem, aby zabezpieczyć drożność dróg oddechowych przed zapadaniem się języka i zachłyśnięciem.",
+      "why_others_wrong": "Gdy poszkodowany nie oddycha (A), należy natychmiast prowadzić RKO na plecach na twardym podłożu; przy urazie kręgosłupa (B) pozycję ustaloną stosuje się tylko w ostateczności przy braku drożności; przytomny poszkodowany (C) powinien pozostać w spoczynku w pozycji wygodnej.",
+      "legal_norm": "Wytyczne ERC dotyczące pierwszej pomocy oraz instrukcje BHP SEP."
+    }
+  },
+  {
+    "id": 4,
+    "category": "BHP i Pierwsza Pomoc",
+    "scope": "ALL",
+    "question": "W jaki sposób należy bezpiecznie ewakuować się ze strefy zagrożenia napięciem krokowym, powstałej po upadku zerwanego przewodu linii elektroenergetycznej SN na wilgotny grunt?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Oddalać się szybkim marszem o normalnej długości kroku, aby skrócić czas przebywania w strefie"
+      },
+      {
+        "id": "B",
+        "text": "Oddalać się drobnymi krokami posuwistymi (nie odrywając stóp od ziemi i trzymając je złączone) lub złączonymi skokami obunóż na odległość co najmniej 10-15 metrów"
+      },
+      {
+        "id": "C",
+        "text": "Biec jak najszybciej długimi krokami, aby zminimalizować czas kontaktu z podłożem"
+      },
+      {
+        "id": "D",
+        "text": "Położyć się płasko na ziemi i czołgać na brzuchu w stronę bezpiecznego obszaru"
+      }
+    ],
+    "correct_option_id": "B",
+    "explanation": {
+      "simple_explanation": "Napięcie krokowe to różnica potencjałów między stopami na ziemi. Im większa odległość między stopami (krok), tym wyższe napięcie przyłożone do ciała. Trzymanie stóp złączonych i przesuwanie ich posuwisto bez odrywania minimalizuje to napięcie do zera.",
+      "why_others_wrong": "Szybki marsz o normalnym kroku (A) lub długie kroki w biegu (C) generują duże napięcie krokowe między stopami i grożą śmiertelnym porażeniem; położenie się na ziemi (D) dramatycznie zwiększa odległość punktów podparcia ciała i różnicę potencjałów wzdłuż tułowia.",
+      "legal_norm": "PN-EN IEC 50522 Uziemienie instalacji elektroenergetycznych prądu przemiennego o napięciu wyższym od 1 kV oraz Rozporządzenie ME z dnia 28 sierpnia 2019 r. (t.j. Dz.U. 2021 poz. 1210)."
+    }
+  },
+  {
+    "id": 5,
+    "category": "BHP i Pierwsza Pomoc",
+    "scope": "ALL",
+    "question": "Jakie jest prawidłowe postępowanie pierwszej pomocy przy oparzeniu termicznym łukiem elektrycznym przedramienia (oparzenie II stopnia z pęcherzami)?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Przyłożyć lód bezpośrednio na odsłoniętą ranę oparzeniową i trzymać przez minimum godzinę"
+      },
+      {
+        "id": "B",
+        "text": "Przebić pęcherze jałową igłą, a następnie posmarować ranę maścią z antybiotykiem lub masłem"
+      },
+      {
+        "id": "C",
+        "text": "Schładzać miejsce oparzenia czystą, chłodną wodą przez co najmniej 10-15 minut, a następnie założyć jałowy opatrunek hydrożelowy lub suchy jałowy gazik bez uciskania"
+      },
+      {
+        "id": "D",
+        "text": "Przemyć ranę spirytusem salicylowym i mocno zabandażować opaską uciskową"
+      }
+    ],
+    "correct_option_id": "C",
+    "explanation": {
+      "simple_explanation": "Podstawą zaopatrzenia oparzenia termicznego jest schłodzenie tkanek letnią lub chłodną wodą (15-20°C) przez minimum 10-15 minut, co zapobiega pogłębianiu się martwicy. Następnie ranę zabezpiecza się jałowym opatrunkiem hydrożelowym. Pęcherzy nie wolno przekłuwać.",
+      "why_others_wrong": "Przekłuwanie pęcherzy i stosowanie tłuszczu (B) wprowadza zakażenia bakteryjne i zatrzymuje ciepło w ranie; spirytus i ucisk (D) potęgują ból i niszczą odsłonięte tkanki; lód bezpośrednio na ranę (A) wywołuje odmrożenia i martwicę komórek.",
+      "legal_norm": "Wytyczne ERC dotyczące pierwszej pomocy oraz standardy medycyny ratunkowej i BHP SEP."
+    }
+  },
+  {
+    "id": 6,
+    "category": "BHP i Pierwsza Pomoc",
+    "scope": "E",
+    "question": "Zgodnie z zasadami techniki bezpieczeństwa (tzw. 5 złotych zasad bezpieczeństwa wg PN-EN 50110), jaka jest właściwa kolejność czynności przed rozpoczęciem prac przy wyłączonym napięciu?",
+    "options": [
+      {
+        "id": "A",
+        "text": "1. Całkowicie wyłączyć (odłączyć) zasilanie; 2. Zabezpieczyć przed ponownym załączeniem; 3. Sprawdzić brak napięcia; 4. Uziemić i zewrzeć; 5. Osłonić lub wygrodzić sąsiednie części znajdujące się pod napięciem"
+      },
+      {
+        "id": "B",
+        "text": "1. Sprawdzić brak napięcia; 2. Odłączyć zasilanie; 3. Uziemić obwód; 4. Zamknąć rozdzielnicę na klucz; 5. Przystąpić do pracy"
+      },
+      {
+        "id": "C",
+        "text": "1. Zabezpieczyć przed załączeniem; 2. Osłonić części czynne; 3. Odłączyć zasilanie; 4. Sprawdzić napięcie; 5. Uziemić"
+      },
+      {
+        "id": "D",
+        "text": "1. Uziemić i zewrzeć; 2. Wyłączyć zasilanie; 3. Założyć tabliczki; 4. Sprawdzić brak napięcia; 5. Osłonić części pod napięciem"
+      }
+    ],
+    "correct_option_id": "A",
+    "explanation": {
+      "simple_explanation": "5 złotych zasad bezpieczeństwa wg normy PN-EN 50110 to: 1. Całkowite odłączenie od napięcia, 2. Zabezpieczenie przed ponownym załączeniem, 3. Sprawdzenie braku napięcia na wszystkich biegunach/fazach, 4. Uziemienie i zwarcie, 5. Osłonięcie lub wygrodzenie części sąsiednich pod napięciem.",
+      "why_others_wrong": "Założenie uziemiaczy na urządzenie pod napięciem (D) wywołałoby eksplozję łuku zwarciowego; sprawdzanie napięcia przed wyłączeniem (B) nie ma sensu operacyjnego; odwrócenie kolejności (C) zagraża życiu wykonawcy.",
+      "legal_norm": "PN-EN 50110-1:2024-04 Eksploatacja urządzeń elektrycznych oraz Rozporządzenie ME z dnia 28 sierpnia 2019 r. (t.j. Dz.U. 2021 poz. 1210)."
+    }
+  },
+  {
+    "id": 7,
+    "category": "BHP i Pierwsza Pomoc",
+    "scope": "E",
+    "question": "W jaki sposób monter powinien prawidłowo sprawdzić brak napięcia na szynach rozdzielnicy nn przed przystąpieniem do pracy?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Dotykając szyn grzbietem dłoni w celu wyczucia ewentualnego mrowienia"
+      },
+      {
+        "id": "B",
+        "text": "Wykonując próbne zwarcie szyn za pomocą izolowanego wkrętaka"
+      },
+      {
+        "id": "C",
+        "text": "Za pomocą jednobiegunowego wskaźnika neonowego wkrętakowego dotykając po kolei szyn"
+      },
+      {
+        "id": "D",
+        "text": "Używając atestowanego dwubiegunowego wskaźnika napięcia, sprawdzając jego działanie na znanym źródle napięcia bezpośrednio przed i bezpośrednio po pomiarze na badanych szynach"
+      }
+    ],
+    "correct_option_id": "D",
+    "explanation": {
+      "simple_explanation": "Brak napięcia sprawdza się dwubiegunowym wskaźnikiem napięcia zgodnym z PN-EN 61243-3. Bezwzględnym wymogiem procedury jest weryfikacja wskaźnika na znanym źródle napięcia tuż przed badaniem oraz tuż po badaniu, aby wykluczyć usterkę samego miernika.",
+      "why_others_wrong": "Neonówki jednobiegunowe wkrętakowe (C) są zawodne i niedopuszczone do celów BHP w pracach zawodowych; dotykanie ręką (A) to skrajna bezmyślność grożąca śmiercią; próby zwarciowe wkrętakiem (B) generują wybuchowy łuk elektryczny niszczący rozdzielnicę i raniący montera.",
+      "legal_norm": "Rozporządzenie ME z dnia 28 sierpnia 2019 r. (Dz.U. 2019 poz. 1830) § 15 oraz PN-EN 61243-3:2015."
+    }
+  },
+  {
+    "id": 8,
+    "category": "BHP i Pierwsza Pomoc",
+    "scope": "ALL",
+    "question": "Jak często należy poddawać okresowym próbom napięciowym (badaniom dielektrycznym) elektroizolacyjne rękawice ochronne używane do prac pod napięciem lub jako sprzęt ochronny?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Raz w roku wyłącznie przed sezonem zimowym"
+      },
+      {
+        "id": "B",
+        "text": "Co 6 miesięcy (chyba że producent w instrukcji fabrycznej określił inny termin) oraz każdorazowo po podejrzeniu uszkodzenia"
+      },
+      {
+        "id": "C",
+        "text": "Co 5 lat, równolegle z terminem ważności uprawnień SEP"
+      },
+      {
+        "id": "D",
+        "text": "Rękawice nie podlegają badaniom okresowym, wystarczy ocena wzrokowa przez pracownika przed użyciem"
+      }
+    ],
+    "correct_option_id": "B",
+    "explanation": {
+      "simple_explanation": "Zgodnie z instrukcjami stosowania sprzętu ochronnego i normą PN-EN 60903, rękawice elektroizolacyjne podlegają okresowym próbom elektrycznym w laboratorium co 6 miesięcy (lub zgodnie z DTR producenta), a przed każdym użyciem próbie ciśnieniowej na szczelność (zwijanie).",
+      "why_others_wrong": "Termin 5 lat (C) dotyczy świadectw kwalifikacyjnych, nie sprzętu dielektrycznego; brak badań (D) doprowadziłby do używania rękawic z mikropęknięciami; termin jednoroczny (A) jest niezgodny z przepisami dla rękawic ochronnych.",
+      "legal_norm": "PN-EN 60903:2006 Prace pod napięciem - Rękawice z materiału izolacyjnego oraz Ramowa Instrukcja Eksploatacji Sprzętu Ochronnego SEP."
+    }
+  },
+  {
+    "id": 9,
+    "category": "BHP i Pierwsza Pomoc",
+    "scope": "ALL",
+    "question": "Do jakiego maksymalnego napięcia roboczego instalacji wolno stosować elektroizolacyjne rękawice ochronne klasy 0?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Do 7 500 V AC"
+      },
+      {
+        "id": "B",
+        "text": "Do 36 000 V AC"
+      },
+      {
+        "id": "C",
+        "text": "Do 500 V AC"
+      },
+      {
+        "id": "D",
+        "text": "Do 1 000 V AC (oraz 1 500 V DC)"
+      }
+    ],
+    "correct_option_id": "D",
+    "explanation": {
+      "simple_explanation": "Klasyfikacja rękawic dielektrycznych wg PN-EN 60903: klasa 00 – do 500 V AC (750 V DC), klasa 0 – do 1 000 V AC (1 500 V DC), klasa 1 – do 7 500 V AC, klasa 2 – do 17 000 V AC, klasa 3 – do 26 500 V AC, klasa 4 – do 36 000 V AC.",
+      "why_others_wrong": "500 V (C) to klasa 00; 7 500 V (A) to klasa 1; 36 000 V (B) to klasa 4.",
+      "legal_norm": "PN-EN 60903:2006 Prace pod napięciem - Rękawice z materiału izolacyjnego."
+    }
+  },
+  {
+    "id": 10,
+    "category": "BHP i Pierwsza Pomoc",
+    "scope": "D",
+    "question": "Kto w zakładzie pracy ustala szczegółowy wykaz prac wykonywanych przy urządzeniach elektroenergetycznych na polecenie pisemne, polecenie ustne oraz bez polecenia?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Państwowa Inspekcja Pracy podczas corocznej kontroli zakładu"
+      },
+      {
+        "id": "B",
+        "text": "Prezes Urzędu Regulacji Energetyki w drodze ogólnokrajowego rozporządzenia"
+      },
+      {
+        "id": "C",
+        "text": "Prowadzący eksploatację (pracodawca lub wyznaczona przez niego osoba dozoru D) w porozumieniu ze służbą BHP"
+      },
+      {
+        "id": "D",
+        "text": "Dowolny pracownik wykonujący prace na stanowisku Eksploatacji (E) tuż przed rozpoczęciem prac"
+      }
+    ],
+    "correct_option_id": "C",
+    "explanation": {
+      "simple_explanation": "Zgodnie z § 27 Rozporządzenia Ministra Energii z dnia 28 sierpnia 2019 r., to Prowadzący eksploatację ustala i aktualizuje wykaz prac wykonywanych na polecenie pisemne, polecenie ustne oraz wykaz prac dozwolonych bez polecenia na podstawie instrukcji eksploatacji.",
+      "why_others_wrong": "Pracownik eksploatacji E (D) nie ma uprawnień decyzyjnych do stanowienia procedur organizacyjnych zakładu; PIP (A) i URE (B) są organami kontrolno-regulacyjnymi, a nie podmiotami ustalającymi wewnętrzne wykazy technologiczne zakładu.",
+      "legal_norm": "Rozporządzenie Ministra Energii z dnia 28 sierpnia 2019 r. w sprawie BHP przy urządzeniach energetycznych (Dz.U. 2019 poz. 1830) § 27 i § 28."
+    }
+  },
+  {
+    "id": 11,
+    "category": "BHP i Pierwsza Pomoc",
+    "scope": "ALL",
+    "question": "Jakie są graniczne dopuszczalne wartości napięć dotykowych bezpiecznych długotrwale (UL) w normalnych warunkach środowiskowych dla prądu przemiennego (AC) i stałego (DC) wg PN-HD 60364-4-41?",
+    "options": [
+      {
+        "id": "A",
+        "text": "230 V AC i 400 V DC"
+      },
+      {
+        "id": "B",
+        "text": "50 V AC (wartość skuteczna) oraz 120 V DC (napięcie gładkie)"
+      },
+      {
+        "id": "C",
+        "text": "25 V AC oraz 60 V DC"
+      },
+      {
+        "id": "D",
+        "text": "12 V AC oraz 24 V DC"
+      }
+    ],
+    "correct_option_id": "B",
+    "explanation": {
+      "simple_explanation": "Zgodnie z normą PN-HD 60364-4-41, w normalnych warunkach środowiskowych (sucha skóra, typowa rezystancja naskórka) umowne napięcie dotykowe dopuszczalne długotrwale UL wynosi 50 V dla prądu przemiennego i 120 V dla prądu stałego bez tętnień.",
+      "why_others_wrong": "230 V / 400 V (A) to nominalne napięcia sieciowe nn stwarzające śmiertelne zagrożenie; 25 V AC / 60 V DC (C) to wartości dla warunków o zwiększonym zagrożeniu (np. rolnictwo, place budowy, łazienki); 12 V AC (D) stosuje się w basenach w strefie 0.",
+      "legal_norm": "PN-HD 60364-4-41:2017-09 Instalacje elektryczne niskiego napięcia - Część 4-41: Ochrona dla zapewnienia bezpieczeństwa - Ochrona przed porażeniem elektrycznym."
+    }
+  },
+  {
+    "id": 12,
+    "category": "BHP i Pierwsza Pomoc",
+    "scope": "E",
+    "question": "Czym charakteryzuje się strefa prac pod napięciem (PPN) przy urządzeniach elektroenergetycznych niskiego napięcia (do 1 kV) wg PN-EN 50110-1?",
+    "options": [
+      {
+        "id": "A",
+        "text": "W urządzeniach do 1 kV zewnętrzna granica strefy prac pod napięciem (odległość DL) wynosi 0 m – oznacza to przestrzeń wyznaczoną przez bezpośredni kontakt z nieosłoniętymi częściami czynnymi"
+      },
+      {
+        "id": "B",
+        "text": "Obejmuje cały budynek stacji transformatorowej"
+      },
+      {
+        "id": "C",
+        "text": "Jest to strefa, do której wstęp mają wyłącznie osoby bez kwalifikacji"
+      },
+      {
+        "id": "D",
+        "text": "Jest to przestrzeń wokół części czynnych w promieniu 1,5 metra"
+      }
+    ],
+    "correct_option_id": "A",
+    "explanation": {
+      "simple_explanation": "W instalacjach niskiego napięcia (do 1 kV) odległość graniczna strefy prac pod napięciem DL wynosi 0 m. Praca pod napięciem polega na bezpośrednim dotykaniu części czynnych przy użyciu certyfikowanych narzędzi i środków ochrony indywidualnej.",
+      "why_others_wrong": "1,5 m (D) to odległości właściwe dla stref zbliżenia przy wyższych napięciach SN; stacja transformatorowa (B) posiada zróżnicowane strefy; osoby bez kwalifikacji (C) mają bezwzględny zakaz przebywania w strefie prac pod napięciem.",
+      "legal_norm": "PN-EN 50110-1:2024-04 Eksploatacja urządzeń elektrycznych oraz Rozporządzenie ME z dnia 28 sierpnia 2019 r. (t.j. Dz.U. 2021 poz. 1210)."
+    }
+  },
+  {
+    "id": 13,
+    "category": "Układy sieciowe nn (TN, TT, IT)",
+    "scope": "ALL",
+    "question": "Co oznaczają poszczególne litery w kodzie układu sieciowego TN-S?",
+    "options": [
+      {
+        "id": "A",
+        "text": "T – uziemienie obudów przez uziom miejscowy, N – brak punktu neutralnego, S – zasilanie symetryczne"
+      },
+      {
+        "id": "B",
+        "text": "T – punkt neutralny izolowany, N – sieć napowietrzna, S – separacja elektryczna"
+      },
+      {
+        "id": "C",
+        "text": "T – punkt neutralny źródła uziemiony, N – części przewodzące dostępne połączone z punktem neutralnym za pomocą przewodu PE, S – przewód neutralny N i ochronny PE rozdzielone w całym układzie"
+      },
+      {
+        "id": "D",
+        "text": "T – transformator, N – napięcie normalne, S – sieć szeregowa"
+      }
+    ],
+    "correct_option_id": "C",
+    "explanation": {
+      "simple_explanation": "W klasyfikacji układów sieciowych wg PN-HD 60364-1: pierwsza litera T oznacza uziemienie punktu neutralnego źródła zasilania (terra); druga litera N oznacza połączenie obudów odbiorników z tym punktem neutralnym; litera S (separated) wskazuje, że przewody neutralny (N) i ochronny (PE) są odrębnymi przewodnikami na całej długości instalacji.",
+      "why_others_wrong": "Litery oznaczają relacje z ziemią źródła i odbiornika w języku francuskim/łacińskim (T=Terra, I=Isolé, N=Neutre), a nie transformator, szeregowość czy separację (A, B, D).",
+      "legal_norm": "PN-HD 60364-1:2010 Instalacje elektryczne niskiego napięcia - Część 1: Wymagania podstawowe, ustalanie ogólnych charakterystyk, definicje."
+    }
+  },
+  {
+    "id": 14,
+    "category": "Układy sieciowe nn (TN, TT, IT)",
+    "scope": "ALL",
+    "question": "Jaki jest minimalny dopuszczalny przekrój przewodu ochronno-neutralnego PEN w układzie sieciowym TN-C zgodnie z normą PN-HD 60364-5-54?",
+    "options": [
+      {
+        "id": "A",
+        "text": "16 mm² dla miedzi (Cu) i 25 mm² dla aluminium (Al)"
+      },
+      {
+        "id": "B",
+        "text": "2,5 mm² dla miedzi (Cu) i 4 mm² dla aluminium (Al)"
+      },
+      {
+        "id": "C",
+        "text": "6 mm² dla miedzi (Cu) i 10 mm² dla aluminium (Al)"
+      },
+      {
+        "id": "D",
+        "text": "10 mm² dla miedzi (Cu) lub 16 mm² dla aluminium (Al)"
+      }
+    ],
+    "correct_option_id": "D",
+    "explanation": {
+      "simple_explanation": "Ze względów wytrzymałości mechanicznej oraz bezpieczeństwa ciągłości ochrony, norma PN-HD 60364-5-54 wymaga, aby przewód PEN miał przekrój nie mniejszy niż 10 mm² Cu lub 16 mm² Al. Przewód o mniejszym przekroju nie może pełnić funkcji PEN.",
+      "why_others_wrong": "Mniejsze przekroje 2,5 mm² czy 6 mm² (B, C) są niedopuszczalne ze względu na ryzyko przerwania przewodu PEN, co skutkowałoby pojawieniem się pełnego napięcia fazowego 230 V na metalowych obudowach wszystkich odbiorników I klasy.",
+      "legal_norm": "PN-HD 60364-5-54:2011 Instalacje elektryczne niskiego napięcia - Część 5-54: Dobór i montaż wyposażenia elektrycznego - Uziemienia, przewody ochronne i przewody połączeń wyrównawczych, punkt 543.4."
+    }
+  },
+  {
+    "id": 15,
+    "category": "Układy sieciowe nn (TN, TT, IT)",
+    "scope": "ALL",
+    "question": "Czy dopuszczalne jest ponowne połączenie przewodów PE i N w dalszej części instalacji po ich wcześniejszym rozdzieleniu z przewodu PEN w punkcie rozdziału (np. w układzie TN-C-S)?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Kategorycznie nie – raz rozdzielonych przewodów PE i N nie wolno pod żadnym pozorem ponownie łączyć"
+      },
+      {
+        "id": "B",
+        "text": "Tak, pod warunkiem uzyskania zgody zakładu energetycznego (OSD)"
+      },
+      {
+        "id": "C",
+        "text": "Tak, w dowolnym punkcie instalacji, jeśli poprawia to impedancję pętli zwarcia"
+      },
+      {
+        "id": "D",
+        "text": "Tak, ale tylko w gniazdach wtykowych o dużym poborze prądu"
+      }
+    ],
+    "correct_option_id": "A",
+    "explanation": {
+      "simple_explanation": "W układzie TN-C-S po rozdzieleniu przewodu PEN na PE i N ponowne ich połączenie jest bezwzględnie zabronione. Ponowne spięcie PE i N spowodowałoby przepływ prądów roboczych przez przewody ochronne, wywoływało fałszywe zadziałania wyłączników RCD oraz stwarzało ryzyko porażenia.",
+      "why_others_wrong": "Żadne warunki, punkty instalacji ani zgody OSD (B, C, D) nie dopuszczają ponownego łączenia PE i N – jest to kardynalny błąd montażowy łamiący podstawowe zasady ochrony przeciwporażeniowej.",
+      "legal_norm": "PN-HD 60364-4-41:2017-09 oraz PN-HD 60364-1:2010 punkt 312.2.1.1."
+    }
+  },
+  {
+    "id": 16,
+    "category": "Układy sieciowe nn (TN, TT, IT)",
+    "scope": "E",
+    "question": "Czy w przewodzie ochronnym PE lub przewodzie ochronno-neutralnym PEN wolno instalować jakiekolwiek łączniki, wyłączniki lub wkładki bezpiecznikowe?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Tak, bezpiecznik topikowy dobrany na prąd zwarciowy"
+      },
+      {
+        "id": "B",
+        "text": "Bezwzględnie nie wolno włączać żadnych aparatów łączeniowych ani zabezpieczeń topikowych przerywających ciągłość przewodu PE lub PEN"
+      },
+      {
+        "id": "C",
+        "text": "Tak, ale tylko w układach przemysłowych za zgodą kierownika robót"
+      },
+      {
+        "id": "D",
+        "text": "Tak, łącznik izolacyjny jednoobiegunowy w celu ułatwienia pomiarów"
+      }
+    ],
+    "correct_option_id": "B",
+    "explanation": {
+      "simple_explanation": "Przewód PE i PEN zapewnia bezpieczeństwo życia ludzkiego. Jakikolwiek łącznik lub bezpiecznik w torze PE/PEN mógłby przerwać ciągłość ochrony, pozostawiając urządzenia w stanie bezpośredniego zagrożenia porażeniem bez możliwości samoczynnego wyłączenia.",
+      "why_others_wrong": "Instalowanie bezpiecznika lub łącznika (A, C, D) w przewodzie ochronnym stanowi śmiertelne zagrożenie i jest surowo zakazane przez wszystkie normy elektrotechniczne.",
+      "legal_norm": "PN-HD 60364-5-54:2011 punkt 543.3 oraz Warunki Techniczne jakim powinny odpowiadać budynki i ich usytuowanie."
+    }
+  },
+  {
+    "id": 17,
+    "category": "Układy sieciowe nn (TN, TT, IT)",
+    "scope": "ALL",
+    "question": "Czym charakteryzuje się układ sieciowy IT i jakie jest jego główne techniczne uzasadnienie stosowania?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Punkt neutralny źródła jest bezpośrednio uziemiony, a obudowy połączone z niezależnym uziomem lokalnym Ra (opis układu TT)"
+      },
+      {
+        "id": "B",
+        "text": "Przewód neutralny i ochronny są połączone we wspólny przewód PEN w całej instalacji odbiorczej"
+      },
+      {
+        "id": "C",
+        "text": "Punkt neutralny źródła jest bezpośrednio uziemiony, a obudowy izolowane; stosowany w typowych mieszkaniach"
+      },
+      {
+        "id": "D",
+        "text": "Punkt neutralny źródła jest odizolowany od ziemi lub uziemiony przez bardzo dużą impedancję, a obudowy są uziemione; zapewnia ciągłość zasilania przy pierwszym zwarciu doziemnym"
+      }
+    ],
+    "correct_option_id": "D",
+    "explanation": {
+      "simple_explanation": "W układzie IT punkt neutralny jest odizolowany (I - Isolé) od ziemi lub uziemiony przez impedancję (np. 1-2 kΩ). Pierwsze zwarcie fazy z obudową/ziemią nie wywołuje prądu zwarciowego ani wyłączenia zasilania (jedynie spadek rezystancji izolacji sygnalizowany przez IMD), co ma kluczowe znaczenie w szpitalach (sale operacyjne) czy kopalniach.",
+      "why_others_wrong": "Punkt neutralny nie jest bezpośrednio uziemiony z izolacją obudów (C); bezpośrednie uziemienie źródła z lokalnym uziomem odbiorników (A) opisuje układ TT; wspólny przewód PEN (B) to cecha układu TN-C.",
+      "legal_norm": "PN-HD 60364-1:2010 oraz PN-HD 60364-7-710:2012 (pomieszczenia medyczne)."
+    }
+  },
+  {
+    "id": 18,
+    "category": "Układy sieciowe nn (TN, TT, IT)",
+    "scope": "ALL",
+    "question": "Jak zamyka się pętla prądu zwarciowego w układzie sieciowym TT przy uszkodzeniu izolacji podstawowej w odbiorniku I klasy ochronności?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Przez metaliczny przewód PEN"
+      },
+      {
+        "id": "B",
+        "text": "Przez uziom ochronny odbiornika Ra, masę ziemi oraz uziom roboczy transformatora zasilającego Rb"
+      },
+      {
+        "id": "C",
+        "text": "Przez powietrze w postaci łuku elektrycznego o częstotliwości 50 Hz"
+      },
+      {
+        "id": "D",
+        "text": "Przez metaliczny przewód PE połączony bezpośrednio ze stacją transformatorową"
+      }
+    ],
+    "correct_option_id": "B",
+    "explanation": {
+      "simple_explanation": "W układzie TT część przewodząca dostępna (obudowa) odbiornika połączona jest z lokalnym uziomem Ra, niezależnym od uziomu roboczego źródła Rb. Pętla zwarcia zamyka się przez grunt (ziemię) między uziomem odbiorcy a uziomem transformatora.",
+      "why_others_wrong": "W układzie TT nie ma metalicznego połączenia obudów z punktem neutralnym transformatora za pomocą przewodu PE czy PEN (A, D - to cecha układów TN); pętla nie zamyka się przez łuk w powietrzu (C).",
+      "legal_norm": "PN-HD 60364-4-41:2017-09 punkt 411.5."
+    }
+  },
+  {
+    "id": 19,
+    "category": "Układy sieciowe nn (TN, TT, IT)",
+    "scope": "E",
+    "question": "Jaki warunek musi być spełniony dla zapewnienia samoczynnego wyłączenia zasilania w układzie TT przy zastosowaniu wyłącznika różnicowoprądowego RCD o prądzie IΔn?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Ra * Ia <= UL (gdzie Ra to rezystancja uziomu odbiornika wraz z przewodem ochronnym, Ia to prąd zadziałania RCD równy IΔn, a UL to dopuszczalne napięcie dotykowe, np. 50 V)"
+      },
+      {
+        "id": "B",
+        "text": "Ra / Ia >= 230 V"
+      },
+      {
+        "id": "C",
+        "text": "Rezystancja uziomu musi wynosić dokładnie 0 Ω"
+      },
+      {
+        "id": "D",
+        "text": "Zs * Ia <= U0"
+      }
+    ],
+    "correct_option_id": "A",
+    "explanation": {
+      "simple_explanation": "W układzie TT prądy zwarcia doziemnego są ograniczone rezystancją uziomów. Zgodnie z PN-HD 60364-4-41 warunkiem ochrony jest: Ra * Ia <= UL. Dla RCD o IΔn = 30 mA i UL = 50 V maksymalna dopuszczalna rezystancja uziomu wynosi Ra <= 50 V / 0,03 A = 1666 Ω.",
+      "why_others_wrong": "Zs * Ia <= U0 (D) to warunek dla układu TN; wzór z dzieleniem (B) jest matematycznie i fizycznie błędny; rezystancja uziomu równa 0 Ω (C) jest fizycznie niemożliwa do osiągnięcia.",
+      "legal_norm": "PN-HD 60364-4-41:2017-09 punkt 411.5.3."
+    }
+  },
+  {
+    "id": 20,
+    "category": "Układy sieciowe nn (TN, TT, IT)",
+    "scope": "D",
+    "question": "Jaki minimalny przekrój przewodu ochronnego PE należy dobrać, jeżeli przewód fazowy L wykonany jest z miedzi o przekroju S = 25 mm² (wg metody tabelarycznej z PN-HD 60364-5-54)?",
+    "options": [
+      {
+        "id": "A",
+        "text": "35 mm²"
+      },
+      {
+        "id": "B",
+        "text": "10 mm²"
+      },
+      {
+        "id": "C",
+        "text": "16 mm²"
+      },
+      {
+        "id": "D",
+        "text": "25 mm²"
+      }
+    ],
+    "correct_option_id": "C",
+    "explanation": {
+      "simple_explanation": "Zgodnie z tabelą 54.2 normy PN-HD 60364-5-54: gdy S <= 16 mm² -> Sp = S; gdy 16 < S <= 35 mm² -> Sp = 16 mm²; gdy S > 35 mm² -> Sp = S / 2. Zatem dla fazy L = 25 mm² minimalny przekrój przewodu PE wynosi 16 mm².",
+      "why_others_wrong": "10 mm² (B) jest za mały; 25 mm² (D) to wymóg dla S <= 16 mm²; 35 mm² (A) to nadmiarowy przekrój większy od fazy.",
+      "legal_norm": "PN-HD 60364-5-54:2011 Tabela 54.2."
+    }
+  },
+  {
+    "id": 21,
+    "category": "Układy sieciowe nn (TN, TT, IT)",
+    "scope": "E",
+    "question": "W jaki sposób musi być oznakowany przewód ochronno-neutralny PEN w instalacji elektrycznej zgodnie z PN-EN 60445 (PN-EN IEC 60445) / PN-HD 60364-5-51?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Na całej długości kolorem czerwonym z żółtym paskiem"
+      },
+      {
+        "id": "B",
+        "text": "Kombinacją barw żółto-zielonej na całej długości z jasnoniebieskimi końcówkami lub kolorem jasnoniebieskim na całej długości z żółto-zielonymi końcówkami"
+      },
+      {
+        "id": "C",
+        "text": "Wyłącznie jednolitym kolorem czarnym"
+      },
+      {
+        "id": "D",
+        "text": "Jednolitym kolorem jasnoniebieskim na całej długości, bez dodatkowych oznaczeń barwnych na końcówkach"
+      }
+    ],
+    "correct_option_id": "B",
+    "explanation": {
+      "simple_explanation": "Zgodnie z normami PN-EN 60445:2018-01 (PN-EN IEC 60445) oraz PN-HD 60364-5-51, przewód PEN musi być oznaczony kombinacją barw żółto-zielonej na całej długości z jasnoniebieskim oznaczeniem na końcach lub barwą jasnoniebieską na całej długości z żółto-zielonym oznaczeniem na końcach.",
+      "why_others_wrong": "Kolor czerwony (A) i czarny (C) nie są dopuszczone do oznaczania przewodów ochronnych ani neutralnych; jednolity kolor jasnoniebieski bez oznaczeń żółto-zielonych na końcach (D) jest zarezerwowany wyłącznie dla przewodu neutralnego N.",
+      "legal_norm": "PN-EN 60445:2018-01 (PN-EN IEC 60445) oraz PN-HD 60364-5-51."
+    }
+  },
+  {
+    "id": 22,
+    "category": "Układy sieciowe nn (TN, TT, IT)",
+    "scope": "ALL",
+    "question": "Jak prawidłowo wykonuje się punkt podziału przewodu PEN na PE i N w modernizowanej rozdzielnicy głównej budynku (przejście z TN-C na TN-C-S)?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Przewód PEN łączy się przez wyłącznik różnicowoprądowy z instalacją wewnętrzną"
+      },
+      {
+        "id": "B",
+        "text": "Przewód PEN ucina się i pozostawia niepodłączony"
+      },
+      {
+        "id": "C",
+        "text": "Przewód PEN wprowadza się na szynę neutralną N, a z niej wyprowadza przewód PE"
+      },
+      {
+        "id": "D",
+        "text": "Przewód PEN wprowadza się na szynę ochronną PE (GSU/PE), z której wyprowadza się mostek na izolowaną szynę N, a szynę PE uziemia uziomem fundamentowym lub otokowym"
+      }
+    ],
+    "correct_option_id": "D",
+    "explanation": {
+      "simple_explanation": "Prawidłowa praktyka inżynierska i normowa nakazuje wprowadzenie PEN na szynę uziemioną PE (Główną Szynę Uziemiającą). Z szyny PE wykonuje się mostek na odizolowaną szynę N. Dzięki temu priorytet ma funkcja ochronna (PE).",
+      "why_others_wrong": "Wprowadzenie najpierw na N (C) stwarza zagrożenie utraty ochrony w przypadku poluzowania zacisków; łączenie PEN przez RCD (A) jest niedopuszczalne; obcięcie PEN (B) pozbawia instalację zasilania i ochrony.",
+      "legal_norm": "PN-HD 60364-5-54:2011 oraz Standardy Stowarzyszenia Elektryków Polskich (SEP)."
+    }
+  },
+  {
+    "id": 23,
+    "category": "Układy sieciowe nn (TN, TT, IT)",
+    "scope": "D",
+    "question": "W instalacji szpitalnej o układzie IT dochodzi do pojedynczego zwarcia doziemnego jednego z przewodów fazowych. Jaka jest reakcja układu i jakie procedury obowiązują personel dozoru?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Urządzenie kontroli stanu izolacji (IMD) uruchamia sygnalizację akustyczną i optyczną stanu zagrożenia, zasilanie NIE zostaje przerwane, a personel musi niezwłocznie zlokalizować i usunąć usterkę przed powstaniem drugiego zwarcia"
+      },
+      {
+        "id": "B",
+        "text": "Wybucha łuk elektryczny i następuje ewakuacja budynku"
+      },
+      {
+        "id": "C",
+        "text": "Układ samoczynnie przełącza się trwale na układ TN-C bez wiedzy obsługi"
+      },
+      {
+        "id": "D",
+        "text": "Następuje natychmiastowe samoczynne wyłączenie zasilania przez wyłącznik nadprądowy"
+      }
+    ],
+    "correct_option_id": "A",
+    "explanation": {
+      "simple_explanation": "Kluczową zaletą układu IT jest brak wyłączenia zasilania przy pierwszym uszkodzeniu izolacji. Układ IMD (układ kontroli izolacji) natychmiast alarmuje personel techniczny, który musi usunąć uszkodzenie, gdyż drugie zwarcie (na innej fazie) przekształciłoby stan w zwarcie międzyfazowe.",
+      "why_others_wrong": "Natychmiastowe wyłączenie (D) zniweczyłoby cel układu IT w sali operacyjnej; wybuch łuku (B) nie zachodzi, gdyż płynie jedynie minimalny prąd pojemnościowy; samoczynne przełączenie na TN-C (C) jest technicznie niemożliwe.",
+      "legal_norm": "PN-HD 60364-7-710:2012 Instalacje elektryczne niskiego napięcia - Część 7-710: Wymagania dotyczące specjalnych instalacji lub lokalizacji - Pomieszczenia medyczne."
+    }
+  },
+  {
+    "id": 24,
+    "category": "Układy sieciowe nn (TN, TT, IT)",
+    "scope": "E",
+    "question": "Jaki jest minimalny dopuszczalny przekrój pojedynczego przewodu ochronnego PE układanego oddzielnie (niebędącego żyłą kabla wielożyłowego), jeżeli nie posiada on ochrony przed uszkodzeniami mechanicznymi?",
+    "options": [
+      {
+        "id": "A",
+        "text": "1,5 mm² Cu"
+      },
+      {
+        "id": "B",
+        "text": "2,5 mm² Cu"
+      },
+      {
+        "id": "C",
+        "text": "4 mm² Cu"
+      },
+      {
+        "id": "D",
+        "text": "10 mm² Cu"
+      }
+    ],
+    "correct_option_id": "C",
+    "explanation": {
+      "simple_explanation": "Zgodnie z PN-HD 60364-5-54 punkt 543.1.3, przewód ochronny układany oddzielnie musi mieć przekrój co najmniej 2,5 mm² Cu przy zapewnionej ochronie mechanicznej (np. w rurce instalacyjnej) lub co najmniej 4 mm² Cu przy braku ochrony mechanicznej.",
+      "why_others_wrong": "1,5 mm² (A) jest niedopuszczalny jako oddzielny PE; 2,5 mm² (B) wymaga rurki/korytka osłonowego; 10 mm² (D) dotyczy przewodu PEN.",
+      "legal_norm": "PN-HD 60364-5-54:2011 punkt 543.1.3."
+    }
+  },
+  {
+    "id": 25,
+    "category": "Ochrona przeciwporażeniowa (PN-HD 60364-4-41)",
+    "scope": "ALL",
+    "question": "Jaki jest maksymalny dopuszczalny czas samoczynnego wyłączenia zasilania (SWZ) w układzie TN dla obwodów końcowych gniazd wtykowych o prądzie znamionowym In <= 63 A przy napięciu nominalnym U0 = 230 V AC wg PN-HD 60364-4-41:2017?",
+    "options": [
+      {
+        "id": "A",
+        "text": "1,0 s"
+      },
+      {
+        "id": "B",
+        "text": "5,0 s"
+      },
+      {
+        "id": "C",
+        "text": "0,2 s"
+      },
+      {
+        "id": "D",
+        "text": "0,4 s"
+      }
+    ],
+    "correct_option_id": "D",
+    "explanation": {
+      "simple_explanation": "Tabela 41.1 normy PN-HD 60364-4-41:2017 określa, że dla układu TN przy napięciu znamionowym U0 = 230 V AC maksymalny dopuszczalny czas samoczynnego wyłączenia dla obwodów końcowych wynosi 0,4 s.",
+      "why_others_wrong": "0,2 s (C) to czas dla układu TT przy 230 V; 1,0 s (A) to czas dla TT w obwodach rozdzielczych; 5,0 s (B) dotyczy obwodów rozdzielczych w TN lub odbiorników stałych > 32 A.",
+      "legal_norm": "PN-HD 60364-4-41:2017-09 Tabela 41.1."
+    }
+  },
+  {
+    "id": 26,
+    "category": "Ochrona przeciwporażeniowa (PN-HD 60364-4-41)",
+    "scope": "ALL",
+    "question": "Jaki jest maksymalny dopuszczalny czas samoczynnego wyłączenia zasilania w układzie TT dla obwodów końcowych o prądzie In <= 63 A przy napięciu U0 = 230 V AC wg PN-HD 60364-4-41:2017?",
+    "options": [
+      {
+        "id": "A",
+        "text": "0,2 s"
+      },
+      {
+        "id": "B",
+        "text": "0,4 s"
+      },
+      {
+        "id": "C",
+        "text": "0,8 s"
+      },
+      {
+        "id": "D",
+        "text": "5,0 s"
+      }
+    ],
+    "correct_option_id": "A",
+    "explanation": {
+      "simple_explanation": "W układzie TT ze względu na większe ryzyko utrzymywania się niebezpiecznego potencjału na uziomie i obudowie dopuszczalny czas wyłączenia jest krótszy niż w TN i dla U0 = 230 V AC wynosi maksymalnie 0,2 s.",
+      "why_others_wrong": "0,4 s (B) dotyczy układu TN; 0,8 s (C) nie występuje w normie; 5,0 s (D) dotyczy obwodów rozdzielczych TN.",
+      "legal_norm": "PN-HD 60364-4-41:2017-09 Tabela 41.1."
+    }
+  },
+  {
+    "id": 27,
+    "category": "Ochrona przeciwporażeniowa (PN-HD 60364-4-41)",
+    "scope": "ALL",
+    "question": "Jaki jest matematyczny warunek skuteczności samoczynnego wyłączenia zasilania (SWZ) w układzie TN zabezpieczonym wyłącznikiem nadprądowym wg PN-HD 60364-4-41?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Ra * Ia <= UL"
+      },
+      {
+        "id": "B",
+        "text": "U0 * Ia <= Zs"
+      },
+      {
+        "id": "C",
+        "text": "Zs * Ia <= U0"
+      },
+      {
+        "id": "D",
+        "text": "Zs / Ia >= U0"
+      }
+    ],
+    "correct_option_id": "C",
+    "explanation": {
+      "simple_explanation": "Podstawowy warunek ochrony przez SWZ w układzie TN to Zs * Ia <= U0, gdzie Zs to impedancja pętli zwarcia obejmującej źródło, przewód fazowy i przewód ochronny, Ia to prąd powodujący zadziałanie urządzenia wyłączającego w wymaganym czasie (np. 0,4 s), a U0 to napięcie znamionowe względem ziemi (230 V).",
+      "why_others_wrong": "Dzielenie impedancji przez prąd (D) lub iloczyn napięcia i prądu (B) są niezgodne z prawem Ohma; Ra * Ia <= UL (A) to warunek dla układu TT.",
+      "legal_norm": "PN-HD 60364-4-41:2017-09 punkt 411.3.2.2."
+    }
+  },
+  {
+    "id": 28,
+    "category": "Ochrona przeciwporażeniowa (PN-HD 60364-4-41)",
+    "scope": "E",
+    "question": "Jaki prąd wyłączający Ia należy przyjąć do oceny skuteczności SWZ w czasie t <= 0,4 s dla wyłącznika instalacyjnego nadprądowego o charakterystyce wyzwalania B i prądzie znamionowym In = 16 A?",
+    "options": [
+      {
+        "id": "A",
+        "text": "48 A (3 * In)"
+      },
+      {
+        "id": "B",
+        "text": "80 A (5 * In)"
+      },
+      {
+        "id": "C",
+        "text": "160 A (10 * In)"
+      },
+      {
+        "id": "D",
+        "text": "320 A (20 * In)"
+      }
+    ],
+    "correct_option_id": "B",
+    "explanation": {
+      "simple_explanation": "Charakterystyka typu B wyzwalacza elektromagnetycznego zadziała pewnie bezzwłocznie w przedziale 3-5 * In. Do warunku SWZ (najgorszy przypadek gwarantujący wyłączenie w czasie t <= 0,4 s) przyjmuje się górną granicę: Ia = 5 * In = 5 * 16 A = 80 A.",
+      "why_others_wrong": "3 * In = 48 A (A) to dolny próg niepewnego wyzwolenia; 10 * In = 160 A (C) to prąd dla charakterystyki C; 20 * In = 320 A (D) to prąd dla charakterystyki D.",
+      "legal_norm": "PN-EN 60898-1 oraz PN-HD 60364-4-41:2017-09."
+    }
+  },
+  {
+    "id": 29,
+    "category": "Ochrona przeciwporażeniowa (PN-HD 60364-4-41)",
+    "scope": "E",
+    "question": "Jaki prąd wyłączający Ia należy przyjąć do obliczeń pętli zwarcia dla wyłącznika nadprądowego o charakterystyce C i prądzie znamionowym In = 20 A?",
+    "options": [
+      {
+        "id": "A",
+        "text": "200 A"
+      },
+      {
+        "id": "B",
+        "text": "400 A"
+      },
+      {
+        "id": "C",
+        "text": "60 A"
+      },
+      {
+        "id": "D",
+        "text": "100 A"
+      }
+    ],
+    "correct_option_id": "A",
+    "explanation": {
+      "simple_explanation": "Dla charakterystyki C wyzwalacz zwarciowy działa w przedziale 5-10 * In. Do spełnienia warunku SWZ przyjmuje się Ia = 10 * In. Dla In = 20 A prąd wyłączenia wynosi Ia = 10 * 20 A = 200 A.",
+      "why_others_wrong": "60 A (C) i 100 A (D) nie gwarantują natychmiastowego zadziałania wyzwalacza elektromagnetycznego typu C; 400 A (B) to prąd dla typu D.",
+      "legal_norm": "PN-EN 60898-1 oraz PN-HD 60364-4-41:2017-09."
+    }
+  },
+  {
+    "id": 30,
+    "category": "Ochrona przeciwporażeniowa (PN-HD 60364-4-41)",
+    "scope": "ALL",
+    "question": "Czym zasadniczo różni się obwód SELV od obwodu PELV w ochronie przez zastosowanie bardzo niskiego napięcia?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Obwód PELV nie wymaga transformatora bezpieczeństwa, a SELV wymaga baterii"
+      },
+      {
+        "id": "B",
+        "text": "SELV stosuje się wyłącznie na statkach, a PELV w kopalniach"
+      },
+      {
+        "id": "C",
+        "text": "W SELV napięcie wynosi 230 V, a w PELV 24 V"
+      },
+      {
+        "id": "D",
+        "text": "Obwód SELV jest galwanicznie odizolowany od ziemi i innych obwodów, natomiast w obwodzie PELV dopuszczalne jest uziemienie jednego z biegunów lub części przewodzących dostępnych"
+      }
+    ],
+    "correct_option_id": "D",
+    "explanation": {
+      "simple_explanation": "Zarówno SELV (Safety Extra-Low Voltage) jak i PELV (Protective Extra-Low Voltage) zasilane są ze źródła bezpiecznego (np. transformator ochronny wg PN-EN 61558-2-6). Różnica polega na tym, że obwód SELV jest całkowicie odizolowany od ziemi, a w obwodzie PELV obwód lub obudowy odbiorników mogą być uziemione.",
+      "why_others_wrong": "Oba układy pracują na napięciu bardzo niskim <= 50 V AC / 120 V DC (C); oba wymagają bezpiecznego źródła (A); obszary zastosowań nie są ograniczone wyłącznie do statków czy kopalń (B).",
+      "legal_norm": "PN-HD 60364-4-41:2017-09 punkt 414."
+    }
+  },
+  {
+    "id": 31,
+    "category": "Ochrona przeciwporażeniowa (PN-HD 60364-4-41)",
+    "scope": "ALL",
+    "question": "Czym charakteryzują się odbiorniki wykonane w II klasie ochronności (oznaczone symbolem podwójnego kwadratu) i jak należy je podłączać?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Posiadają obudowę metalową, do której należy obowiązkowo podłączyć przewód PE"
+      },
+      {
+        "id": "B",
+        "text": "Posiadają izolację podwójną lub wzmocnioną; posiadają wtyczkę 2-biegunową i KATEGORYCZNIE NIE WOLNO przyłączać do nich przewodu ochronnego PE"
+      },
+      {
+        "id": "C",
+        "text": "Wymagają zasilania z transformatora trójfazowego 400 V"
+      },
+      {
+        "id": "D",
+        "text": "Posiadają zacisk uziemiający, który należy połączyć z instalacją odgromową"
+      }
+    ],
+    "correct_option_id": "B",
+    "explanation": {
+      "simple_explanation": "Klasa II ochronności polega na zastosowaniu izolacji podwójnej (podstawowej + dodatkowej) lub wzmocnionej. Urządzenia te nie mają zacisku ochronnego, a doprowadzenie i połączenie przewodu PE do ich elementów konstrukcyjnych jest surowo wzbronione.",
+      "why_others_wrong": "Obowiązek podłączenia PE dotyczy klasy I (A); zasilanie trójfazowe (C) nie ma związku z klasą izolacji; łączenie z odgromówką (D) stanowi zagrożenie zniszczenia urządzenia i pożaru.",
+      "legal_norm": "PN-HD 60364-4-41:2017-09 punkt 412."
+    }
+  },
+  {
+    "id": 32,
+    "category": "Ochrona przeciwporażeniowa (PN-HD 60364-4-41)",
+    "scope": "ALL",
+    "question": "Jaki minimalny stopień ochrony (kod IP) muszą zapewniać obudowy i osłony stanowiące ochronę podstawową przed dotykiem części czynnych wg PN-HD 60364-4-41?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Co najmniej IP68 (pełna wodoszczelność i pyłoszczelność)"
+      },
+      {
+        "id": "B",
+        "text": "Co najmniej IP1X bez względu na usytuowanie"
+      },
+      {
+        "id": "C",
+        "text": "Co najmniej IP2X lub IPXXB, a dla łatwo dostępnych górnych powierzchni poziomych barier i obudów co najmniej IP4X lub IPXXD"
+      },
+      {
+        "id": "D",
+        "text": "Co najmniej IP00 w każdym przypadku"
+      }
+    ],
+    "correct_option_id": "C",
+    "explanation": {
+      "simple_explanation": "Norma PN-HD 60364-4-41 punkt 416.2 wymaga, aby obudowy/osłony zapewniały ochronę co najmniej IP2X/IPXXB (ochrona przed palcem), natomiast górne powierzchnie łatwo dostępne poziome min. IP4X/IPXXD (ochrona przed drutem o średnicy 1 mm).",
+      "why_others_wrong": "IP00 (D) oznacza całkowity brak ochrony; IP68 (A) to stopień specjalny do zanurzenia w wodzie; IP1X (B) dopuszcza dotknięcie dłonią, co jest niewystarczające w instalacjach dostępnych dla ludzi.",
+      "legal_norm": "PN-HD 60364-4-41:2017-09 punkt 416.2."
+    }
+  },
+  {
+    "id": 33,
+    "category": "Ochrona przeciwporażeniowa (PN-HD 60364-4-41)",
+    "scope": "D",
+    "question": "W jakich obwodach norma PN-HD 60364-4-41 dopuszcza wydłużenie maksymalnego czasu samoczynnego wyłączenia zasilania w układzie TN z 0,4 s do 5,0 s?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Na placach budowy w obwodach elektronarzędzi ręcznych"
+      },
+      {
+        "id": "B",
+        "text": "W obwodach gniazd wtykowych w łazienkach"
+      },
+      {
+        "id": "C",
+        "text": "W obwodach rozdzielczych oraz obwodach końcowych zasilających wyłącznie odbiorniki stacjonarne o prądzie znamionowym powyżej 32 A"
+      },
+      {
+        "id": "D",
+        "text": "W obwodach zasilających zabawki dziecięce"
+      }
+    ],
+    "correct_option_id": "C",
+    "explanation": {
+      "simple_explanation": "Czas wyłączenia do 5 s jest dopuszczalny dla obwodów rozdzielczych (zasilających rozdzielnice) oraz obwodów odbiorników stacjonarnych o prądzie > 32 A, gdzie człowiek nie trzyma odbiornika w dłoni podczas wystąpienia uszkodzenia.",
+      "why_others_wrong": "W łazienkach (B) i na placach budowy dla elektronarzędzi (A) obwiązują rygorystyczne czasy wyłączenia i wymóg RCD <= 30 mA; obwody zabawek (D) muszą być zasilane napięciem SELV do 24 V.",
+      "legal_norm": "PN-HD 60364-4-41:2017-09 punkt 411.3.2.3."
+    }
+  },
+  {
+    "id": 34,
+    "category": "Ochrona przeciwporażeniowa (PN-HD 60364-4-41)",
+    "scope": "E",
+    "question": "Jaki kluczowy warunek musi być spełniony, jeżeli separacja elektryczna jako środek ochrony przy uszkodzeniu zasila więcej niż jeden odbiornik?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Wszystkie odbiorniki muszą być zasilane napięciem 400 V"
+      },
+      {
+        "id": "B",
+        "text": "Części przewodzące dostępne odbiorników muszą być połączone ze sobą izolowanymi, nieuziemionymi przewodami połączeń wyrównawczych, a sam obwód separowany nie może mieć żadnego połączenia z ziemią"
+      },
+      {
+        "id": "C",
+        "text": "Każdy odbiornik musi być uziemiony osobnym uziomem otokowym"
+      },
+      {
+        "id": "D",
+        "text": "Przewód neutralny transformatora separacyjnego musi być bezpośrednio uziemiony"
+      }
+    ],
+    "correct_option_id": "B",
+    "explanation": {
+      "simple_explanation": "Gdy z jednego źródła separowanego zasila się kilka odbiorników, części przewodzące dostępne muszą być połączone nieuziemionymi połączeniami wyrównawczymi. W razie zwarcia na dwóch różnych fazach w dwóch odbiornikach wywoła to zwarcie metaliczne i wyłączenie zabezpieczenia, chroniąc przed różnicą potencjałów między obudowami.",
+      "why_others_wrong": "Napięcie 400 V (A) nie jest wymogiem; uziemienie obudów (C) lub punktu źródła separowanego (D) zniszczyłoby zasadę separacji elektrycznej i spowodowało zagrożenie porażeniem względem ziemi.",
+      "legal_norm": "PN-HD 60364-4-41:2017-09 punkt 413.3."
+    }
+  },
+  {
+    "id": 35,
+    "category": "Ochrona przeciwporażeniowa (PN-HD 60364-4-41)",
+    "scope": "ALL",
+    "question": "Czy wyłącznik różnicowoprądowy (RCD) o prądzie znamionowym IΔn <= 30 mA może stanowić samodzielny, jedyny środek ochrony przeciwporażeniowej?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Tak, ale tylko w instalacjach jednofazowych o poborze mocy do 2 kW"
+      },
+      {
+        "id": "B",
+        "text": "Tak, pod warunkiem regularnego wciskania przycisku TEST raz w tygodniu"
+      },
+      {
+        "id": "C",
+        "text": "Tak, zastępuje on całkowicie uziemienie i izolację przewodów"
+      },
+      {
+        "id": "D",
+        "text": "Nie, wyłącznik RCD o IΔn <= 30 mA jest uznawany wyłącznie za ochronę uzupełniającą (dodatkową) i nie zwalnia ze stosowania podstawowych środków ochrony ani ochrony przy uszkodzeniu"
+      }
+    ],
+    "correct_option_id": "D",
+    "explanation": {
+      "simple_explanation": "Norma PN-HD 60364-4-41 jednoznacznie stanowi, że ochrona uzupełniająca (RCD <= 30 mA) działa dopiero w przypadku zawiedzenia ochrony podstawowej lub ochrony przy uszkodzeniu bądź nieostrożności użytkownika. RCD nie może być jedynym środkiem ochrony.",
+      "why_others_wrong": "RCD nie zastępuje izolacji ani uziemienia (A, B, C); w przypadku dotknięcia jednocześnie przewodu fazowego i neutralnego RCD w ogóle nie zadziała, ponieważ prąd nie odpływa do ziemi.",
+      "legal_norm": "PN-HD 60364-4-41:2017-09 punkt 415.1."
+    }
+  },
+  {
+    "id": 36,
+    "category": "Ochrona przeciwporażeniowa (PN-HD 60364-4-41)",
+    "scope": "D",
+    "question": "Jakie jest dopuszczalne graniczne napięcie dotykowe długotrwałe (UL) w środowiskach o szczególnym zagrożeniu porażeniem (np. gospodarstwa rolne, obiekty hydrotechniczne, ciasne przestrzenie przewodzące)?",
+    "options": [
+      {
+        "id": "A",
+        "text": "25 V AC i 60 V DC"
+      },
+      {
+        "id": "B",
+        "text": "110 V AC i 220 V DC"
+      },
+      {
+        "id": "C",
+        "text": "230 V AC i 400 V DC"
+      },
+      {
+        "id": "D",
+        "text": "50 V AC i 120 V DC"
+      }
+    ],
+    "correct_option_id": "A",
+    "explanation": {
+      "simple_explanation": "W warunkach środowiskowych o zwiększonym zagrożeniu porażeniem (mokre podłoże, pot, kontakt ze zwierzętami o niższej rezystancji ciała) umowne napięcie dotykowe dopuszczalne długotrwale UL obniża się do 25 V dla AC oraz 60 V dla DC bez tętnień.",
+      "why_others_wrong": "50 V AC / 120 V DC (D) to warunki normalne; 110 V i 230 V (B, C) to napięcia sieciowe niebezpieczne dla życia.",
+      "legal_norm": "PN-HD 60364-4-41:2017-09 Załącznik krajowy oraz PN-HD 60364-7-705 (gospodarstwa rolne i ogrodnicze)."
+    }
+  },
+  {
+    "id": 37,
+    "category": "Wyłączniki RCD",
+    "scope": "ALL",
+    "question": "Dlaczego kategorycznie zabrania się stosowania wyłącznika różnicowoprądowego (RCD) w dwuprzewodowej instalacji z układem sieciowym TN-C?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Ponieważ wyłącznik RCD w układzie TN-C wyłącza wyłącznie zwarcia międzyfazowe, pomijając doziemienia"
+      },
+      {
+        "id": "B",
+        "text": "Ponieważ przewód PEN nie może być przerywany zestykiem łącznika, a podłączenie obudów odbiorników do PEN za wyłącznikiem stwarza w razie zadziałania lub upływu bezpośrednie zagrożenie podania potencjału fazy na obudowy"
+      },
+      {
+        "id": "C",
+        "text": "Ponieważ RCD działa wyłącznie przy napięciu międzyfazowym 400 V"
+      },
+      {
+        "id": "D",
+        "text": "Ponieważ w instalacji TN-C wyłącznik RCD powoduje stałe obniżenie współczynnika mocy cos φ i asymetrię napięć"
+      }
+    ],
+    "correct_option_id": "B",
+    "explanation": {
+      "simple_explanation": "W TN-C przewód PEN łączy funkcję ochronną i neutralną. Przewodu ochronnego nie wolno przerywać żadnym łącznikiem. Jeśli przewód PEN zostałby przerwany przez RCD, na obudowach wszystkich odbiorników pojawiłoby się pełne napięcie fazowe 230 V przez elementy grzejne/silniki.",
+      "why_others_wrong": "RCD nie reaguje na zwarcia międzyfazowe bez upływu do ziemi (A); RCD może działać przy 230 V, a nie tylko 400 V (C); wyłącznik różnicowoprądowy nie zmienia współczynnika mocy cos φ (D).",
+      "legal_norm": "PN-HD 60364-4-41:2017-09 punkt 411.4.5 oraz PN-HD 60364-5-53."
+    }
+  },
+  {
+    "id": 38,
+    "category": "Wyłączniki RCD",
+    "scope": "ALL",
+    "question": "Czym różni się wyłącznik różnicowoprądowy Typu A od Typu AC i dlaczego Typ AC jest obecnie odradzany lub wycofywany w nowoczesnych instalacjach?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Typ AC wyłącza w czasie 1 sekundy, a Typ A w czasie 1 milisekundy"
+      },
+      {
+        "id": "B",
+        "text": "Typ A można stosować w wodzie, a Typu AC nie"
+      },
+      {
+        "id": "C",
+        "text": "Typ A jest trójfazowy, a Typ AC jednofazowy"
+      },
+      {
+        "id": "D",
+        "text": "Typ AC reaguje wyłącznie na prądy różnicowe przemienne sinusoidalne, natomiast Typ A reaguje na prądy sinusoidalne oraz pulsujące jednokierunkowe (ze składową stałą DC do 6 mA) pochodzące z powszechnych zasilaczy impulsowych"
+      }
+    ],
+    "correct_option_id": "D",
+    "explanation": {
+      "simple_explanation": "Współczesne urządzenia domowe (komputery, telewizory, pralki z inwerterami, ładowarki) zawierają prostowniki generujące odkształcone prądy upływu ze składową stałą. Składowa stała podmagnesowuje i nasyca rdzeń RCD typu AC, powodując jego 'oślepienie' i brak reakcji na prąd porażeniowy. Typ A jest odporny na ten efekt do 6 mA DC.",
+      "why_others_wrong": "Typ wyłącznika nie określa liczby biegunów (C); czasy wyłączenia wynikają z klasyfikacji bezzwłoczny/selektywny, a nie typu A/AC (A); żaden RCD nie jest montowany w wodzie (B).",
+      "legal_norm": "PN-EN 61008-1:2013, PN-EN 62423 oraz SEP Wytyczne SEP-E-0001."
+    }
+  },
+  {
+    "id": 39,
+    "category": "Wyłączniki RCD",
+    "scope": "ALL",
+    "question": "W jakich instalacjach bezwzględnie wymagane jest zastosowanie wyłącznika różnicowoprądowego Typu B?",
+    "options": [
+      {
+        "id": "A",
+        "text": "W obwodach, w których przy uszkodzeniu mogą pojawić się gładkie prądy stałe (DC), np. w stacjach ładowania pojazdów elektrycznych (EV bez RDC-DD 6mA) oraz beztransformatorowych falownikach PV"
+      },
+      {
+        "id": "B",
+        "text": "W obwodach zasilających dzwonek do drzwi na 12 V"
+      },
+      {
+        "id": "C",
+        "text": "Wyłącznie w stacjach transformatorowych wysokiego napięcia 110 kV"
+      },
+      {
+        "id": "D",
+        "text": "W tradycyjnych obwodach oświetlenia żarowego w sypialni"
+      }
+    ],
+    "correct_option_id": "A",
+    "explanation": {
+      "simple_explanation": "RCD Typu B reaguje na prądy przemienne, pulsujące oraz gładkie prądy różnicowe stałe (DC). Gładki prąd stały nasyca rdzenie RCD typu AC i A. Dlatego w zaawansowanych urządzeniach energoelektronicznych (ładowarki EV, falowniki PV, napędy falownikowe 3-fazowe) norma nakazuje stosowanie Typu B lub Typu A + RDC-DD.",
+      "why_others_wrong": "Żarówki (D) generują czysty prąd przemienny; dzwonki 12 V (B) to obwody SELV; linie 110 kV (C) wykorzystują automatykę elektroenergetyczną EAZ, a nie modułowe aparaty RCD nn.",
+      "legal_norm": "PN-HD 60364-7-722:2019, PN-HD 60364-7-712 oraz PN-EN 62423."
+    }
+  },
+  {
+    "id": 40,
+    "category": "Wyłączniki RCD",
+    "scope": "E",
+    "question": "W jaki sposób działa wbudowany w wyłącznik różnicowoprądowy przycisk kontrolny 'TEST'?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Bada rezystancję uziomu odgromowego obiektu"
+      },
+      {
+        "id": "B",
+        "text": "Zwiera bezpośrednio przewód fazowy L z przewodem ochronnym PE instalacji"
+      },
+      {
+        "id": "C",
+        "text": "Załącza wewnętrzny rezystor włączony między przewód fazowy a przewód neutralny omijając przekładnik Ferrantiego, co wymusza asymetrię prądów i wyzwala mechanizm aparatu"
+      },
+      {
+        "id": "D",
+        "text": "Odcina dopływ zasilania do budynku na 24 godziny"
+      }
+    ],
+    "correct_option_id": "C",
+    "explanation": {
+      "simple_explanation": "Przycisk 'TEST' łączy rezystor testowy między wejściem jednego bieguna a wyjściem drugiego (omijając uzwojenie pierwotne przekładnika). W ten sposób prąd płynący przez rezystor nie wraca przez ten sam tor wewnątrz przekładnika, co symuluje sztuczny prąd różnicowy wyzwalający aparat.",
+      "why_others_wrong": "Obwód testowy nie łączy się z przewodem PE (B); wyłączenie jest natychmiastowe i odwracalne dźwignią (D); przycisk nie mierzy uziemienia (A).",
+      "legal_norm": "PN-EN 61008-1:2013 punkt 8.16."
+    }
+  },
+  {
+    "id": 41,
+    "category": "Wyłączniki RCD",
+    "scope": "ALL",
+    "question": "Czy fakt, że wyłącznik różnicowoprądowy zadziałał po naciśnięciu przycisku 'TEST', dowodzi poprawności podłączenia i ciągłości przewodu ochronnego PE w chronionych gniazdach?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Tak, pod warunkiem że test wykonano w obecności inspektora nadzoru"
+      },
+      {
+        "id": "B",
+        "text": "Nie, ale oznacza to konieczność natychmiastowej wymiany wyłącznika na nowy"
+      },
+      {
+        "id": "C",
+        "text": "Tak, dowodzi pełnej sprawności całej instalacji i uziemienia"
+      },
+      {
+        "id": "D",
+        "text": "Nie, przycisk TEST sprawdza wyłącznie wewnętrzny mechanizm wyzwalacza RCD i nie weryfikuje stanu, podłączenia ani ciągłości przewodu PE w instalacji"
+      }
+    ],
+    "correct_option_id": "D",
+    "explanation": {
+      "simple_explanation": "Przycisk TEST weryfikuje wyłącznie sprawność mechaniczną zamka i elektryczną przekładnika RCD. Obwód przycisku TEST w ogóle nie jest połączony z przewodem PE. Skuteczność ochrony gniazd i ciągłość PE wymaga niezależnego badania miernikiem instalacji.",
+      "why_others_wrong": "Wciskając TEST nie sprawdzamy instalacji zewnętrznej ani uziemienia (A, C); poprawne wyzwolenie oznacza, że aparat jest sprawny mechanicznie, a nie że należy go wymienić (B).",
+      "legal_norm": "PN-HD 60364-6:2016-07 punkt 6.4.3.7."
+    }
+  },
+  {
+    "id": 42,
+    "category": "Wyłączniki RCD",
+    "scope": "D",
+    "question": "Jaką funkcję pełni selektywny wyłącznik różnicowoprądowy (oznaczany symbolem 'S') zainstalowany jako zabezpieczenie główne rozdzielnicy?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Służy wyłącznie do ochrony przed przepięciami atmosferycznymi bez funkcji wyłączania prądów różnicowych"
+      },
+      {
+        "id": "B",
+        "text": "Zastępuje wyłącznik główny przeciwpożarowy (PWP) w strefach pożarowych powyżej 1000 m³"
+      },
+      {
+        "id": "C",
+        "text": "Posiada wbudowaną zwłokę czasową (zwykle 130–500 ms), co zapewnia selektywność wyłączania – przy doziemieniu w obwodzie końcowym najpierw wyłącza bezzwłoczny RCD 30 mA, zapobiegając odcięciu zasilania całego obiektu"
+      },
+      {
+        "id": "D",
+        "text": "Wyłącza obwód w czasie poniżej 5 milisekund"
+      }
+    ],
+    "correct_option_id": "C",
+    "explanation": {
+      "simple_explanation": "Selektywny wyłącznik RCD (symbol S) posiada celowo wprowadzone opóźnienie wyzwolenia (czas niezadziałania min. 130 ms). Dzięki temu w przypadku zwarcia doziemnego w obwodzie odbiorczym zadziała wyłącznik bezzwłoczny tego obwodu, a wyłącznik selektywny na zasilaniu pozostanie załączony.",
+      "why_others_wrong": "Selektywny RCD nie jest superszybki (D), lecz zwłoczny; przed piorunem chronią ograniczniki SPD, a nie RCD (A); nie zastępuje PWP (B).",
+      "legal_norm": "PN-EN 61008-1:2013 oraz PN-HD 60364-5-53 punkt 535.2.2."
+    }
+  },
+  {
+    "id": 43,
+    "category": "Wyłączniki RCD",
+    "scope": "E",
+    "question": "W jakim przedziale prądu pomiarowego powinien zadziałać prawidłowo wyłącznik różnicowoprądowy o prądzie znamionowym IΔn = 30 mA podczas badania prądem narastającym (metodą rampy) wg normy PN-EN 61008?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Od 15 mA do 30 mA (od 0,5 * IΔn do 1,0 * IΔn)"
+      },
+      {
+        "id": "B",
+        "text": "Dokładnie przy 30,0 mA i ani miliampera mniej"
+      },
+      {
+        "id": "C",
+        "text": "Od 30 mA do 60 mA"
+      },
+      {
+        "id": "D",
+        "text": "Od 5 mA do 10 mA"
+      }
+    ],
+    "correct_option_id": "A",
+    "explanation": {
+      "simple_explanation": "Zgodnie z normami przedmiotowymi PN-EN 61008 i PN-EN 61009, prąd wyzwalania wyłącznika różnicowoprądowego dla prądu przemiennego musi zawierać się w granicach od 50% do 100% wartości prądu znamionowego różnicowego, czyli dla 30 mA jest to przedział 15 mA – 30 mA.",
+      "why_others_wrong": "Poniżej 15 mA (D) wyłącznik nie powinien wyzwalać (byłby zbyt czuły na naturalne upływy); wymaganie dokładnie 30,0 mA (B) ignoruje tolerancję produkcyjną; zadziałanie powyżej 30 mA (C) kwalifikuje wyłącznik jako uszkodzony (nie spełnia kryterium ochrony uzupełniającej).",
+      "legal_norm": "PN-EN 61008-1:2013 Tabela 1 oraz PN-HD 60364-6:2016-07."
+    }
+  },
+  {
+    "id": 44,
+    "category": "Wyłączniki RCD",
+    "scope": "ALL",
+    "question": "W jakich obwodach w lokalach mieszkalnych norma PN-HD 60364-4-41 (od aktualizacji w 2017 r.) nakazuje obligatoryjne stosowanie wyłączników RCD o prądzie IΔn <= 30 mA?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Wyłącznie w gnieździe pralki w łazience"
+      },
+      {
+        "id": "B",
+        "text": "We wszystkich obwodach gniazd wtykowych ogólnego przeznaczenia o prądzie do 32 A oraz we wszystkich obwodach oświetleniowych"
+      },
+      {
+        "id": "C",
+        "text": "Wyłącznie w obwodach o napięciu 400 V zasilających płytę indukcyjną"
+      },
+      {
+        "id": "D",
+        "text": "Wyłącznie w instalacjach prowadzonych na zewnątrz budynku"
+      }
+    ],
+    "correct_option_id": "B",
+    "explanation": {
+      "simple_explanation": "Norma PN-HD 60364-4-41:2017 rozszerzyła wymóg ochrony uzupełniającej za pomocą RCD <= 30 mA. Obecnie obejmuje ona wszystkie gniazda wtykowe do 32 A obsługiwane przez osoby niewykwalifikowane, urządzenia ruchome na zewnątrz do 32 A oraz obwody oświetleniowe w lokalach mieszkalnych.",
+      "why_others_wrong": "Ograniczenie do samej pralki (A) to nieaktualne przepisy sprzed kilkudziesięciu lat; płyta indukcyjna podłączona na stałe (C) może nie wymagać RCD 30 mA (jeśli spełniony jest SWZ); ograniczenie do zewnątrz (D) ignoruje wnętrze mieszkań.",
+      "legal_norm": "PN-HD 60364-4-41:2017-09 punkt 411.3.3 i 411.3.4."
+    }
+  },
+  {
+    "id": 45,
+    "category": "Wyłączniki RCD",
+    "scope": "E",
+    "question": "Jakie jest podstawowe przeznaczenie wyłączników różnicowoprądowych o prądzie znamionowym IΔn = 300 mA lub 500 mA?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Ochrona przeciwpożarowa (ograniczenie energii wydzielanej w miejscu uszkodzenia izolacji do poziomu niepowodującego zapłonu materiałów palnych)"
+      },
+      {
+        "id": "B",
+        "text": "Zastąpienie bezpieczników topikowych w zabezpieczeniu przed zwarciami metalicznymi"
+      },
+      {
+        "id": "C",
+        "text": "Pomiar zużycia energii czynnej w taryfie nocnej"
+      },
+      {
+        "id": "D",
+        "text": "Ochrona bezpośrednia człowieka przed skutkami dotknięcia części czynnej pod napięciem"
+      }
+    ],
+    "correct_option_id": "A",
+    "explanation": {
+      "simple_explanation": "Prąd różnicowy 300 mA lub 500 mA jest zbyt wysoki, by uchronić człowieka przed migotaniem komór serca przy dotyku bezpośrednim. Wyłączniki te stosuje się jako ochronę przeciwpożarową – prąd doziemny o wartości powyżej 300 mA może wytworzyć moc wystarczającą do zaprószenia ognia w elementach konstrukcyjnych.",
+      "why_others_wrong": "Do ochrony przed dotykiem bezpośrednim służy wyłącznie IΔn <= 30 mA (D); RCD nie zabezpiecza przed zwarciem metalicznym L-N (B - do tego służy wyłącznik nadprądowy); RCD nie jest licznikiem energii (C).",
+      "legal_norm": "PN-HD 60364-4-42:2011 oraz PN-HD 60364-5-53."
+    }
+  },
+  {
+    "id": 46,
+    "category": "Wyłączniki RCD",
+    "scope": "D",
+    "question": "Jakie zjawisko w nowoczesnych biurach wyposażonych w setki komputerów i opraw LED może powodować notoryczne wyzwalanie wyłączników różnicowoprądowych?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Okresowe obniżenie napięcia fazowego w godzinach pracy biura do poziomu 215 V"
+      },
+      {
+        "id": "B",
+        "text": "Zbyt wysoka wartość rezystancji izolacji przewodów zasilających powyżej 500 MΩ"
+      },
+      {
+        "id": "C",
+        "text": "Sumowanie się naturalnych prądów upływu generowanych przez filtry przeciwzakłóceniowe EMC (kondensatory dołączone między przewody robocze a PE) w zasilaczach impulsowych"
+      },
+      {
+        "id": "D",
+        "text": "Zastosowanie przewodów o zbyt dużym przekroju żyły neutralnej N względem przewodów fazowych"
+      }
+    ],
+    "correct_option_id": "C",
+    "explanation": {
+      "simple_explanation": "Filtry wejściowe EMC zasilaczy impulsowych odprowadzają do przewodu PE prąd o wartości ok. 0,5–1,5 mA na każde urządzenie. Przy podłączeniu kilkunastu komputerów do jednego RCD 30 mA suma tych prądów przekracza próg zadziałania (ok. 20 mA), powodując niepożądane wyzwolenie.",
+      "why_others_wrong": "Wysoka rezystancja izolacji (B) świadczy o bardzo dobrym stanie izolacji, a nie o upływie; większy przekrój N (D) jest wręcz korzystny przy wyższych harmonicznych; spadek napięcia do 215 V (A) mieści się w tolerancji sieci i nie wyzwala RCD.",
+      "legal_norm": "PN-EN 61140:2016 oraz Poradnik Inżyniera Elektryka SEP."
+    }
+  },
+  {
+    "id": 47,
+    "category": "Wyłączniki RCD",
+    "scope": "E",
+    "question": "W jaki sposób należy prawidłowo podłączyć przewody robocze do 4-biegunowego wyłącznika RCD zasilającego obwody 1-fazowe, aby przycisk TEST funkcjonował poprawnie?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Przewód neutralny należy podłączyć do uziemienia obudowy"
+      },
+      {
+        "id": "B",
+        "text": "Należy zmostkować wszystkie trzy tory fazowe na wejściu i wyjściu jednym cienkim drucikiem"
+      },
+      {
+        "id": "C",
+        "text": "Przewody można podłączyć pod dowolne zaciski losowo"
+      },
+      {
+        "id": "D",
+        "text": "Należy sprawdzić schemat nadrukowany na obudowie aparatu i upewnić się, że przewód fazowy i neutralny podłączone są pod tory, między którymi wpięty jest wewnętrzny rezystor testowy"
+      }
+    ],
+    "correct_option_id": "D",
+    "explanation": {
+      "simple_explanation": "W wyłącznikach 4-biegunowych rezystor przycisku TEST jest wpięty między konkretny zacisk fazowy (np. L3) a zacisk N. Jeśli obwód 1-fazowy zostanie podłączony do innej fazy (np. L1 i N), aparat będzie chronił przed upływem, ale przycisk TEST nie zadziała z powodu braku napięcia na obwodzie testowym.",
+      "why_others_wrong": "Losowe podłączenie (C) może uniemożliwić działanie przycisku TEST; łączenie N z uziemieniem (A) natychmiast wyzwoli aparat; mostkowanie faz cienkim drucikiem (B) grozi pożarem.",
+      "legal_norm": "DTR producentów aparatury modułowej (np. Hager, Schneider, Eaton) oraz PN-EN 61008-1."
+    }
+  },
+  {
+    "id": 48,
+    "category": "Wyłączniki RCD",
+    "scope": "ALL",
+    "question": "Jaki jest maksymalny dopuszczalny czas wyłączenia bezzwłocznego wyłącznika RCD ogólnego przeznaczenia przy prądzie pomiarowym równym 5 * IΔn wg PN-EN 61008-1?",
+    "options": [
+      {
+        "id": "A",
+        "text": "150 ms"
+      },
+      {
+        "id": "B",
+        "text": "40 ms (0,04 s)"
+      },
+      {
+        "id": "C",
+        "text": "2 sekundy"
+      },
+      {
+        "id": "D",
+        "text": "300 ms"
+      }
+    ],
+    "correct_option_id": "B",
+    "explanation": {
+      "simple_explanation": "Dla prądu różnicowego o wartości 5 * IΔn (czyli 150 mA dla wyłącznika 30 mA) norma PN-EN 61008-1 wymaga, aby czas zadziałania aparatu bezzwłocznego nie przekraczał 40 ms (0,04 s), co gwarantuje odcięcie zasilania przed wystąpieniem migotania komór.",
+      "why_others_wrong": "300 ms (D) to maksymalny czas dla prądu 1 * IΔn; 150 ms (A) to dopuszczalny czas dla 2 * IΔn; 2 sekundy (C) to czas niedopuszczalnie długi stwarzający bezpośrednie zagrożenie życia.",
+      "legal_norm": "PN-EN 61008-1:2013 Tabela 1."
+    }
+  },
+  {
+    "id": 49,
+    "category": "Pomiary ochronne (PN-HD 60364-6)",
+    "scope": "ALL",
+    "question": "Jaka jest prawidłowa sekwencja czynności podczas wykonywania badań odbiorczych instalacji elektrycznej zgodnie z PN-HD 60364-6?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Załączenie zasilania i sprawdzenie czy wyzwoli zabezpieczenie główne stacji"
+      },
+      {
+        "id": "B",
+        "text": "Próby działania pod pełnym obciążeniem -> Pomiary pętli zwarcia -> Oględziny na samym końcu po oddaniu obiektu"
+      },
+      {
+        "id": "C",
+        "text": "Oględziny (przy wyłączonym napięciu) -> Próby i pomiary (ciągłość, rezystancja izolacji, SWZ, próby funkcjonalne) -> Sporządzenie protokołu"
+      },
+      {
+        "id": "D",
+        "text": "Pomiar napięcia w gniazdach -> Podpisanie protokołu bez oględzin"
+      }
+    ],
+    "correct_option_id": "C",
+    "explanation": {
+      "simple_explanation": "Norma PN-HD 60364-6 nakazuje w pierwszej kolejności wykonanie szczegółowych oględzin instalacji przy wyłączonym napięciu. Dopiero po pozytywnym wyniku oględzin przeprowadza się próby ciągłości i pomiar rezystancji izolacji, a po podaniu napięcia – badanie skuteczności SWZ i próby funkcjonalne.",
+      "why_others_wrong": "Wykonywanie prób pod obciążeniem przed sprawdzeniem ciągłości i izolacji (A, B) grozi porażeniem i pożarem; pomijanie oględzin (D) jest rażącym naruszeniem prawa budowlanego.",
+      "legal_norm": "PN-HD 60364-6:2016-07 punkt 6.4.1 i 6.4.2."
+    }
+  },
+  {
+    "id": 50,
+    "category": "Pomiary ochronne (PN-HD 60364-6)",
+    "scope": "ALL",
+    "question": "Jakie jest wymagane minimalne napięcie probiercze prądu stałego oraz minimalna dopuszczalna wartość rezystancji izolacji (Riso) dla obwodów instalacji nn o napięciu znamionowym 230/400 V wg normy PN-HD 60364-6?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Napięcie 500 V DC, rezystancja minimalna 1,0 MΩ"
+      },
+      {
+        "id": "B",
+        "text": "Napięcie 1000 V AC, rezystancja minimalna 0,5 MΩ"
+      },
+      {
+        "id": "C",
+        "text": "Napięcie 50 V DC, rezystancja minimalna 10 MΩ"
+      },
+      {
+        "id": "D",
+        "text": "Napięcie 250 V DC, rezystancja minimalna 0,25 MΩ"
+      }
+    ],
+    "correct_option_id": "A",
+    "explanation": {
+      "simple_explanation": "Zgodnie z Tabelą 6.1 normy PN-HD 60364-6:2016-07, dla instalacji o napięciu znamionowym do 500 V (w tym 230/400 V) napięcie pomiarowe prądu stałego wynosi 500 V DC, a minimalna dopuszczalna rezystancja izolacji wynosi 1,0 MΩ (w starszych normach było to 0,5 MΩ).",
+      "why_others_wrong": "Napięcie probiercze 250 V DC (D) jest nadal stosowane w Tabeli 6.1 normy PN-HD 60364-6:2016-07, ale wyłącznie dla obwodów SELV i PELV i przy wymaganej rezystancji minimalnej 0,5 MΩ (wartość 0,25 MΩ pochodziła z wycofanej normy PN-IEC 60364-6-61:2000), natomiast dla obwodów 230/400 V (do 500 V) wymagane jest 500 V DC i min. 1,0 MΩ; 1000 V AC (B) stosuje się w próbach wytrzymałości dielektrycznej, a nie pomiarach Riso (gdzie używa się wyłącznie DC); 50 V DC (C) to napięcie zbyt niskie, nieujęte w Tabeli 6.1 jako probiercze.",
+      "legal_norm": "PN-HD 60364-6:2016-07 Tabela 6.1."
+    }
+  },
+  {
+    "id": 51,
+    "category": "Pomiary ochronne (PN-HD 60364-6)",
+    "scope": "E",
+    "question": "W jaki sposób należy prawidłowo wykonać pomiar rezystancji izolacji w obwodzie, w którym podłączone są wrażliwe urządzenia elektroniczne, których odłączenie jest technicznie niemożliwe?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Odłączyć przewód PE od instalacji i zrezygnować z pomiaru"
+      },
+      {
+        "id": "B",
+        "text": "Mierzyć rezystancję zwykłym omomierzem bateryjnym 1,5 V"
+      },
+      {
+        "id": "C",
+        "text": "Zwiększyć napięcie pomiarowe do 2500 V, aby 'przebić' elektronikę"
+      },
+      {
+        "id": "D",
+        "text": "Zewrzeć ze sobą przewody fazowe (L) i neutralny (N), a pomiar rezystancji izolacji wykonać między połączonymi przewodami roboczymi (L+N) a przewodem ochronnym PE przy dopuszczalnym obniżeniu napięcia pomiarowego do 250 V DC"
+      }
+    ],
+    "correct_option_id": "D",
+    "explanation": {
+      "simple_explanation": "Norma PN-HD 60364-6 dopuszcza zwarcie przewodów roboczych L i N i pomiar między nimi a PE. Dzięki temu potencjał probierczy na obu biegunach zasilania urządzeń elektronicznych jest identyczny (różnica potencjałów L-N wynosi 0 V), co całkowicie chroni elektronikę przed zniszczeniem.",
+      "why_others_wrong": "Zwiększenie do 2500 V (C) zniszczy urządzenia; rezygnacja z pomiaru (A) uniemożliwia odbiór instalacji; omomierz 1,5 V (B) nie wykryje zjawisk upływności pod napięciem roboczym.",
+      "legal_norm": "PN-HD 60364-6:2016-07 punkt 6.4.3.3."
+    }
+  },
+  {
+    "id": 52,
+    "category": "Pomiary ochronne (PN-HD 60364-6)",
+    "scope": "D",
+    "question": "Dlaczego przy ocenie skuteczności samoczynnego wyłączenia zasilania (SWZ) na podstawie pomiaru impedancji pętli zwarcia w temperaturze pokojowej norma PN-HD 60364-6 nakazuje stosowanie uproszczonego współczynnika bezpieczeństwa 2/3 (odpowiadającego mnożnikowi 1,5 dla przyrostu rezystancji) lub uwzględnienie współczynnika temperaturowego?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Ponieważ miernik zaniża wynik impedancji o 33% wskutek indukcyjności własnej przewodów pomiarowych"
+      },
+      {
+        "id": "B",
+        "text": "Ponieważ podczas przepływu prądu zwarciowego temperatura żył przewodów gwałtownie wzrasta, co zwiększa ich rezystancję i obniża rzeczywisty prąd zwarciowy w porównaniu z pomiarem 'na zimno'"
+      },
+      {
+        "id": "C",
+        "text": "Aby skompensować dopuszczalne odchylenie częstotliwości sieci elektroenergetycznej w granicach ±1%"
+      },
+      {
+        "id": "D",
+        "text": "Ponieważ wyłączniki nadprądowe wymagają dodatkowego zapasu prądowego na rozruch silników klatkowych"
+      }
+    ],
+    "correct_option_id": "B",
+    "explanation": {
+      "simple_explanation": "Rezystancja metali rośnie wraz z temperaturą. Podczas zwarcia żyły przewodu nagrzewają się od temperatury roboczej do dopuszczalnej zwarciowej (np. 160°C dla izolacji PVC). Zwiększa to impedancję pętli zwarcia, zmniejszając rzeczywisty prąd zwarciowy Ik (podczas gdy prąd wyłączający Ia zabezpieczenia pozostaje stały, więc Ik może spaść poniżej wymaganego Ia). Dlatego zmierzona na zimno impedancja musi spełniać uproszczony warunek Zs(m) <= (2/3) * (U0/Ia), co odpowiada uwzględnieniu wzrostu rezystancji o czynnik 1,5.",
+      "why_others_wrong": "Przewody pomiarowe kompensuje się przez zerowanie/kalibrację miernika (A); odchylenia częstotliwości ±1% (C) mają pomijalny wpływ na impedancję pętli przy 50 Hz; rozruch silników (D) uwzględnia się przy doborze charakterystyki zabezpieczeń, a nie temperaturowej korekcji Zs.",
+      "legal_norm": "PN-HD 60364-6:2016-07 Załącznik C oraz PN-HD 60364-4-41."
+    }
+  },
+  {
+    "id": 53,
+    "category": "Pomiary ochronne (PN-HD 60364-6)",
+    "scope": "E",
+    "question": "Jakie parametry źródła zasilania musi zapewniać przyrząd pomiarowy przy badaniu ciągłości przewodów ochronnych i połączeń wyrównawczych zgodnie z PN-EN 61557-4?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Napięcie 1,5 V i prąd mikroamperowy"
+      },
+      {
+        "id": "B",
+        "text": "Napięcie bez obciążenia od 4 V do 24 V (DC lub AC) oraz prąd pomiarowy o natężeniu co najmniej 0,2 A (200 mA)"
+      },
+      {
+        "id": "C",
+        "text": "Napięcie 230 V AC i prąd 16 A"
+      },
+      {
+        "id": "D",
+        "text": "Napięcie 1000 V DC i prąd 1 mA"
+      }
+    ],
+    "correct_option_id": "B",
+    "explanation": {
+      "simple_explanation": "Zgodnie z normą przyrządową PN-EN 61557-4, miernik ciągłości przewodów ochronnych musi wymuszać prąd o natężeniu co najmniej 200 mA przy napięciu 4–24 V. Taki prąd gwarantuje 'przebicie' ewentualnych cienkich warstw tlenków na stykach i rzetelny wynik pomiaru małych rezystancji.",
+      "why_others_wrong": "230 V / 16 A (C) mogłoby uszkodzić instalację i stwarza zagrożenie; 1000 V / 1 mA (D) to parametry do pomiaru izolacji, a nie ciągłości; 1,5 V / mikroampery (A) nie spełniają wymagań normy i dają fałszywe wyniki na złączach śrubowych.",
+      "legal_norm": "PN-EN 61557-4:2007 oraz PN-HD 60364-6:2016-07 punkt 6.4.3.2."
+    }
+  },
+  {
+    "id": 54,
+    "category": "Pomiary ochronne (PN-HD 60364-6)",
+    "scope": "ALL",
+    "question": "Jak często zgodnie z art. 62 ust. 1 pkt 2 Ustawy Prawo Budowlane należy przeprowadzać okresową kontrolę stanu technicznego instalacji elektrycznej i piorunochronnej w typowych obiektach budowlanych?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Co 10 lat"
+      },
+      {
+        "id": "B",
+        "text": "Wyłącznie w razie wystąpienia pożaru lub awarii"
+      },
+      {
+        "id": "C",
+        "text": "Co najmniej raz w roku"
+      },
+      {
+        "id": "D",
+        "text": "Co najmniej raz na 5 lat"
+      }
+    ],
+    "correct_option_id": "D",
+    "explanation": {
+      "simple_explanation": "Prawo Budowlane (art. 62 ust. 1 pkt 2) nakłada na właściciela lub zarządcę obiektu budowlanego obowiązek przeprowadzania okresowej kontroli stanu technicznego instalacji elektrycznej i piorunochronnej co najmniej raz na 5 lat.",
+      "why_others_wrong": "Raz w roku (C) dotyczy obiektów szczególnych (narażonych na czynniki szkodliwe); 10 lat (A) i tylko po awarii (B) są niezgodne z polskim prawem budowlanym.",
+      "legal_norm": "Ustawa z dnia 7 lipca 1994 r. – Prawo budowlane (Dz.U. 2023 poz. 682 z późn. zm.) art. 62 ust. 1 pkt 2."
+    }
+  },
+  {
+    "id": 55,
+    "category": "Pomiary ochronne (PN-HD 60364-6)",
+    "scope": "D",
+    "question": "W jakich obiektach budowlanych lub środowiskach pomiary okresowe instalacji elektrycznej należy przeprowadzać częściej niż co 5 lat – co najmniej raz w roku?",
+    "options": [
+      {
+        "id": "A",
+        "text": "W biurach księgowych i kancelariach prawnych"
+      },
+      {
+        "id": "B",
+        "text": "W typowych budynkach mieszkalnych jednorodzinnych"
+      },
+      {
+        "id": "C",
+        "text": "W obiektach i na terenach narażonych na szkodliwe wpływy atmosferyczne, niszczące czynniki środowiskowe, stacjach paliw, placach budowy oraz pomieszczeniach zagrożonych wybuchem"
+      },
+      {
+        "id": "D",
+        "text": "W bibliotekach i archiwach papierowych"
+      }
+    ],
+    "correct_option_id": "C",
+    "explanation": {
+      "simple_explanation": "W środowiskach agresywnych chemicznie, wilgotnych, na wolnym powietrzu (place budowy, stacje paliw, strefy Ex) procesy korozyjne i narażenia mechaniczne postępują znacznie szybciej. Zgodnie z Prawem Budowlanym i przepisami BHP kontrola w tych obiektach jest wymagana co najmniej raz w roku.",
+      "why_others_wrong": "Domy jednorodzinne (B), biblioteki (D) i biura (A) to środowiska o typowych warunkach eksploatacji, podlegające kontroli 5-letniej.",
+      "legal_norm": "Ustawa Prawo budowlane art. 62 ust. 1 pkt 1 oraz Rozporządzenie Ministra Pracy i Polityki Socjalnej w sprawie ogólnych przepisów BHP."
+    }
+  },
+  {
+    "id": 56,
+    "category": "Pomiary ochronne (PN-HD 60364-6)",
+    "scope": "E",
+    "question": "Na czym polega zasada pomiaru rezystancji uziemienia metodą techniczną 3-przewodową (spadku potencjału) i jaka jest reguła odległości 62%?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Wymusza się prąd między uziomem E a odległą sondą prądową H, a sondę napięciową S umieszcza w strefie zerowego potencjału w odległości wynoszącej ok. 61,8% (62%) odległości między uziomem badanym a sondą prądową"
+      },
+      {
+        "id": "B",
+        "text": "Mierzy się prąd zwarcia z instalacją wodociągową sąsiada"
+      },
+      {
+        "id": "C",
+        "text": "Wszystkie sondy wbija się bezpośrednio obok uziomu w odległości 10 cm"
+      },
+      {
+        "id": "D",
+        "text": "Sonda napięciowa S musi znajdować się dokładnie w połowie drogi (50%) między uziomem a transformatorem"
+      }
+    ],
+    "correct_option_id": "A",
+    "explanation": {
+      "simple_explanation": "W metodzie spadku potencjału uziom badany E i sonda prądowa H wytwarzają leje potencjału. Aby zmierzyć rzeczywisty spadek napięcia bez wpływu rezystancji przejścia sond, sonda napięciowa S musi znaleźć się w strefie potencjału zerowego (płaski fragment krzywej potencjału), co dla uziomów punktowych odpowiada odległości ok. 62% od uziomu badanego.",
+      "why_others_wrong": "50% (D) może wypaść w strefie nakładania się lejów potencjału, dając zaniżony wynik; rury sąsiada (B) to kardynalny błąd pomiarowy; wbicie sond w odległości 10 cm (C) uniemożliwia jakikolwiek pomiar.",
+      "legal_norm": "PN-EN 62305-3 oraz PN-HD 60364-6:2016-07 Załącznik B."
+    }
+  },
+  {
+    "id": 57,
+    "category": "Pomiary ochronne (PN-HD 60364-6)",
+    "scope": "ALL",
+    "question": "Jaka jest zalecana w normie PN-EN 62305-3 maksymalna wartość rezystancji uziemienia dla urządzenia piorunochronnego (LPS) obiektu budowlanego?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Dokładnie 0,1 Ω"
+      },
+      {
+        "id": "B",
+        "text": "Nie większa niż 100 Ω"
+      },
+      {
+        "id": "C",
+        "text": "Dopuszczalna jest dowolna wartość powyżej 1000 Ω"
+      },
+      {
+        "id": "D",
+        "text": "Nie większa niż 10 Ω"
+      }
+    ],
+    "correct_option_id": "D",
+    "explanation": {
+      "simple_explanation": "Norma odgromowa PN-EN 62305-3 (pkt 5.4.1) zaleca, aby wypadkowa rezystancja uziemienia układu odgromowego mierzona przy małej częstotliwości nie przekraczała 10 Ω, co ogranicza niebezpieczne przeskoki iskrowe i wzrost potencjału podczas odprowadzania prądu piorunowego. Wartość 10 Ω ma charakter zalecenia — w trudnych warunkach gruntowych (wysoka rezystywność gruntu) norma dopuszcza alternatywnie spełnienie minimalnej długości i geometrii elektrod uziemiających.",
+      "why_others_wrong": "0,1 Ω (A) jest wartością nierealną dla uziemień odgromowych; 100 Ω i 1000 Ω (B, C) to wartości zbyt wysokie, stwarzające ryzyko porażeń i pożaru od wyładowania atmosferycznego.",
+      "legal_norm": "PN-EN 62305-3:2011 Ochrona odgromowa - Część 3: Uszkodzenia fizyczne obiektów i zagrożenie życia."
+    }
+  },
+  {
+    "id": 58,
+    "category": "Pomiary ochronne (PN-HD 60364-6)",
+    "scope": "D",
+    "question": "Kto zgodnie z przepisami Ustawy Prawo Budowlane jest uprawniony do sporządzenia i podpisania protokołu z kontroli stanu technicznego instalacji elektrycznej obiektu?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Dowolna osoba po ukończeniu technikum elektrycznego bez świadectw kwalifikacyjnych"
+      },
+      {
+        "id": "B",
+        "text": "Osoba posiadająca kwalifikacje wymagane przy wykonywaniu dozoru nad eksploatacją urządzeń, instalacji oraz sieci energetycznych (świadectwo kwalifikacyjne 'D' z zakresem kontrolno-pomiarowym) lub uprawnienia budowlane w odpowiedniej specjalności elektrycznej"
+      },
+      {
+        "id": "C",
+        "text": "Wyłącznie biegły sądowy z listy prezesa sądu okręgowego"
+      },
+      {
+        "id": "D",
+        "text": "Kierownik budowy posiadający wyłącznie uprawnienia konstrukcyjno-budowlane"
+      }
+    ],
+    "correct_option_id": "B",
+    "explanation": {
+      "simple_explanation": "Zgodnie z art. 62 ust. 4 i ust. 5 Prawa budowlanego kontrole stanu technicznego instalacji elektrycznych i piorunochronnych mogą przeprowadzać osoby posiadające uprawnienia budowlane w odpowiedniej specjalności (instalacyjnej elektrycznej – art. 62 ust. 4) oraz osoby posiadające kwalifikacje wymagane przy wykonywaniu dozoru nad eksploatacją urządzeń, instalacji oraz sieci energetycznych (świadectwo kwalifikacyjne 'D' w odpowiednim zakresie – art. 62 ust. 5).",
+      "why_others_wrong": "Wykształcenie kierunkowe bez uprawnień budowlanych w specjalności elektrycznej ani świadectwa D (A) nie nadaje prawa do kontroli; biegły sądowy (C) sporządza opinie na potrzeby postępowań sądowych, a nie rutynowe protokoły okresowe; uprawnienia konstrukcyjno-budowlane (D) dotyczą innej specjalności niż instalacje elektryczne i nie uprawniają do ich kontroli.",
+      "legal_norm": "Ustawa z dnia 7 lipca 1994 r. Prawo budowlane art. 62 ust. 4 i ust. 5."
+    }
+  },
+  {
+    "id": 59,
+    "category": "Pomiary ochronne (PN-HD 60364-6)",
+    "scope": "E",
+    "question": "W jaki sposób nowoczesny miernik instalacji elektrycznych wykonuje pomiar impedancji pętli zwarcia Zs w obwodzie chronionym wyłącznikiem RCD 30 mA bez wyzwalania tego aparatu?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Miernik stosuje prąd pomiarowy o wartości niższej niż próg wyzwalania (np. 15 mA) lub generuje impuls pomiarowy prądu stałego DC podmagnesowujący rdzeń RCD na czas trwania pomiaru"
+      },
+      {
+        "id": "B",
+        "text": "Zwiera się obudowę RCD przewodem o przekroju 16 mm²"
+      },
+      {
+        "id": "C",
+        "text": "Miernik tymczasowo odłącza zasilanie sieci na 5 minut"
+      },
+      {
+        "id": "D",
+        "text": "Wyjmuje się bezpiecznik przed RCD na czas pomiaru"
+      }
+    ],
+    "correct_option_id": "A",
+    "explanation": {
+      "simple_explanation": "Funkcja pomiaru pętli 'bez wyzwalania RCD' (NoTrip) polega na zastosowaniu małego prądu pomiarowego (zwykle poniżej połowy IΔn, np. 12-15 mA) lub na wysłaniu prądu stałego nasycającego rdzeń przekładnika RCD na ułamek sekundy, co uniemożliwia zarejestrowanie prądu probierczego przez wyzwalacz.",
+      "why_others_wrong": "Wyjęcie bezpiecznika (D) pozbawi obwód napięcia uniemożliwiając pomiar Zs; zwarcie RCD z zewnątrz (B) lub wyłączanie zasilania na minuty (C) to metody błędne i niszczące.",
+      "legal_norm": "PN-EN 61557-3:2007 Przyrządy do sprawdzania impedancji pętli zwarcia."
+    }
+  },
+  {
+    "id": 60,
+    "category": "Pomiary ochronne (PN-HD 60364-6)",
+    "scope": "ALL",
+    "question": "Jakie elementy są bezwzględnie wymagane w prawidłowo sporządzonym protokole z pomiarów ochronnych instalacji elektrycznej?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Wyłącznie zestawienie obwodów z wartościami zabezpieczeń nadprądowych bez zmierzonych parametrów i orzeczenia"
+      },
+      {
+        "id": "B",
+        "text": "Wyłącznie faktura VAT za wykonaną usługę wraz z kartą gwarancyjną miernika"
+      },
+      {
+        "id": "C",
+        "text": "Dane identyfikacyjne obiektu i zleceniodawcy, wykaz przyrządów pomiarowych z numerami seryjnymi i datami ważnych świadectw wzorcowania, schemat lub wykaz badanych obwodów z wynikami pomiarów i wartościami dopuszczalnymi, jednoznaczne orzeczenie o zdatności instalacji do eksploatacji oraz podpisy osób wykonującej (E) i sprawdzającej/dozorującej (D)"
+      },
+      {
+        "id": "D",
+        "text": "Jedynie oświadczenie kierownika budowy o wykonaniu instalacji zgodnie ze sztuką budowlaną"
+      }
+    ],
+    "correct_option_id": "C",
+    "explanation": {
+      "simple_explanation": "Protokół pomiarowy jest dokumentem formalno-prawnym. Musi zawierać jednoznaczne dane obiektu, numery mierników z ważnymi świadectwami wzorcowania (zgodnie z ustawą o miarach), wartości zmierzone i dopuszczalne wg norm, orzeczenie oraz numery świadectw kwalifikacyjnych E i D osób wykonujących i zatwierdzających badanie.",
+      "why_others_wrong": "Faktura z kartą gwarancyjną (B), ogólne oświadczenie kierownika budowy (D) czy wykaz obwodów bez wyników pomiarów i orzeczenia (A) nie spełniają wymagań formalnych protokołu z badań odbiorczych i okresowych wg PN-HD 60364-6 i Prawa budowlanego.",
+      "legal_norm": "PN-HD 60364-6:2016-07 punkt 6.5 oraz Prawo budowlane art. 62."
+    }
+  },
+  {
+    "id": 61,
+    "category": "Specyfika dla Dozoru (D)",
+    "scope": "D",
+    "question": "Jaki akt prawny określa obecnie szczegółowe wymagania bezpieczeństwa i higieny pracy przy urządzeniach elektroenergetycznych w Polsce?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Rozporządzenie Ministra Gospodarki z dnia 28 marca 2013 r. w sprawie bezpieczeństwa i higieny pracy przy urządzeniach energetycznych"
+      },
+      {
+        "id": "B",
+        "text": "Ustawa z dnia 21 grudnia 2000 r. o dozorze technicznym"
+      },
+      {
+        "id": "C",
+        "text": "Rozporządzenie Ministra Pracy i Polityki Socjalnej w sprawie prac na wysokości oraz budowy rusztowań"
+      },
+      {
+        "id": "D",
+        "text": "Rozporządzenie Ministra Energii z dnia 28 sierpnia 2019 r. w sprawie bezpieczeństwa i higieny pracy przy urządzeniach energetycznych (t.j. Dz.U. 2021 poz. 1210)"
+      }
+    ],
+    "correct_option_id": "D",
+    "explanation": {
+      "simple_explanation": "Podstawowym i aktualnym aktem wykonawczym regulującym organizację bezpiecznej pracy przy urządzeniach elektroenergetycznych jest Rozporządzenie Ministra Energii z dnia 28 sierpnia 2019 r. (t.j. Dz.U. 2021 poz. 1210).",
+      "why_others_wrong": "Rozporządzenie Ministra Gospodarki z 28 marca 2013 r. (A) zostało uchylone i zastąpione rozporządzeniem z 2019 r.; Ustawa o dozorze technicznym (B) dotyczy urządzeń podlegających UDT (dźwigi, kotły, zbiorniki ciśnieniowe), a przepisy o pracach na wysokości (C) nie regulują specyfiki prac przy urządzeniach elektroenergetycznych.",
+      "legal_norm": "Rozporządzenie Ministra Energii z dnia 28 sierpnia 2019 r. w sprawie BHP przy urządzeniach energetycznych (Dz.U. 2019 poz. 1830, t.j. Dz.U. 2021 poz. 1210)."
+    }
+  },
+  {
+    "id": 62,
+    "category": "Specyfika dla Dozoru (D)",
+    "scope": "D",
+    "question": "Kim zgodnie z Rozporządzeniem ME z 2019 r. w sprawie BHP przy urządzeniach energetycznych jest 'Poleceniodawca'?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Pracownik służby BHP bez świadectw kwalifikacyjnych grupy G1, prowadzący szkolenie wstępne"
+      },
+      {
+        "id": "B",
+        "text": "Dyspozytor ruchu sieciowego nieposiadający pisemnego upoważnienia prowadzącego eksploatację do wydawania poleceń"
+      },
+      {
+        "id": "C",
+        "text": "Osoba uprawniona i upoważniona pisemnie przez prowadzącego eksploatację, posiadająca ważne świadectwo kwalifikacyjne na stanowisku Dozoru (D), która wydaje polecenie wykonania pracy"
+      },
+      {
+        "id": "D",
+        "text": "Kierujący zespołem wykonujący bezpośrednio prace montażowe, posiadający wyłącznie uprawnienia Eksploatacji (E)"
+      }
+    ],
+    "correct_option_id": "C",
+    "explanation": {
+      "simple_explanation": "Poleceniodawca to osoba posiadająca kwalifikacje grupy D, wyznaczona przez prowadzącego eksploatację do decydowania o konieczności, zakresie i warunkach bezpiecznego wykonania prac na urządzeniach energetycznych oraz wystawiająca polecenie pisemne.",
+      "why_others_wrong": "Kierujący zespołem tylko z uprawnieniami E (D) nie może wydawać poleceń pisemnych; pracownik służby BHP bez kwalifikacji G1 (A) pełni funkcję doradczo-kontrolną, a nie techniczno-ruchową; dyspozytor bez upoważnienia prowadzącego eksploatację (B) nie ma statusu poleceniodawcy.",
+      "legal_norm": "Rozporządzenie ME z dnia 28 sierpnia 2019 r. (t.j. Dz.U. 2021 poz. 1210) § 2 pkt 5."
+    }
+  },
+  {
+    "id": 63,
+    "category": "Specyfika dla Dozoru (D)",
+    "scope": "D",
+    "question": "Czy osoba pełniąca funkcję Poleceniodawcy może w ramach tego samego polecenia pisemnego pełnić jednocześnie inną funkcję w organizacji bezpiecznej pracy?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Nie, przepisy bezwzględnie zakazują łączenia jakichkolwiek funkcji"
+      },
+      {
+        "id": "B",
+        "text": "Tak, przepisy dopuszczają, aby Poleceniodawca był jednocześnie koordynującym lub dopuszczającym do pracy"
+      },
+      {
+        "id": "C",
+        "text": "Tak, poleceniodawca może pełnić jednocześnie wszystkie funkcje, włącznie z kierującym zespołem, dopuszczającym i nadzorującym w każdym przypadku bez ograniczeń"
+      },
+      {
+        "id": "D",
+        "text": "Tak, dopuszczający może być jednocześnie kierującym zespołem przy każdej pracy wykonywanej przy wyłączonym napięciu"
+      }
+    ],
+    "correct_option_id": "B",
+    "explanation": {
+      "simple_explanation": "Zgodnie z § 30 ust. 3 Rozporządzenia Ministra Energii z dnia 28 sierpnia 2019 r. (t.j. Dz.U. 2021 poz. 1210), zabrania się łączenia więcej niż dwóch funkcji jednocześnie oraz zakazuje się łączenia funkcji dopuszczającego i kierującego zespołem (z wyjątkiem prac wykonywanych w technologii prac pod napięciem – PPN). Natomiast poleceniodawca może być jednocześnie koordynującym lub dopuszczającym.",
+      "why_others_wrong": "Całkowity zakaz (A) nie obowiązuje, gdyż dopuszczalne jest łączenie do dwóch funkcji (np. poleceniodawca i dopuszczający); pełnienie wszystkich ról naraz (C) łamie limit maksymalnie dwóch funkcji i podział odpowiedzialności; łączenie funkcji dopuszczającego i kierującego zespołem przy wyłączonym napięciu (D) jest obecnie zakazane przez § 30 ust. 3 (było dopuszczalne dopiero w uchylonym rozporządzeniu z 2013 r., dziś wyjątkiem jest wyłącznie technologia PPN).",
+      "legal_norm": "Rozporządzenie ME z dnia 28 sierpnia 2019 r. w sprawie BHP przy urządzeniach energetycznych (t.j. Dz.U. 2021 poz. 1210) § 30 ust. 3."
+    }
+  },
+  {
+    "id": 64,
+    "category": "Specyfika dla Dozoru (D)",
+    "scope": "D",
+    "question": "W jakiej formie zgodnie z przepisami BHP wydaje się polecenie wykonania prac szczególnie niebezpiecznych przy urządzeniach energetycznych?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Wyłącznie w formie pisemnej"
+      },
+      {
+        "id": "B",
+        "text": "Wyłącznie w formie ustnej przekazywanej bezpośrednio przez mistrza zmianowego przed rozpoczęciem prac"
+      },
+      {
+        "id": "C",
+        "text": "W formie wpisu do książki raportowej dopiero po zakończeniu prac i przywróceniu napięcia"
+      },
+      {
+        "id": "D",
+        "text": "Prace szczególnie niebezpieczne nie wymagają żadnego polecenia"
+      }
+    ],
+    "correct_option_id": "A",
+    "explanation": {
+      "simple_explanation": "Prace stwarzające możliwość wystąpienia szczególnego zagrożenia dla zdrowia lub życia ludzkiego muszą być bezwzględnie wykonywane na podstawie polecenia pisemnego. Polecenie pisemne precyzyjnie definiuje zakres, miejsce, środki techniczne i organizacyjne.",
+      "why_others_wrong": "Forma ustna (B) jest dopuszczalna tylko dla rutynowych prac niewymagających szczególnych rygorów; wpis po fakcie (C) oraz całkowity brak polecenia (D) naruszają przepisy § 26–28 rozporządzenia BHP.",
+      "legal_norm": "Rozporządzenie ME z dnia 28 sierpnia 2019 r. (t.j. Dz.U. 2021 poz. 1210) § 26 i § 27."
+    }
+  },
+  {
+    "id": 65,
+    "category": "Specyfika dla Dozoru (D)",
+    "scope": "D",
+    "question": "Jak Rozporządzenie Ministra Energii z dnia 28 sierpnia 2019 r. w sprawie BHP przy urządzeniach energetycznych reguluje czas obowiązywania polecenia pisemnego na wykonanie pracy?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Polecenie pisemne jest bezterminowe i zawiera wyłącznie datę wydania bez określania terminu zakończenia prac"
+      },
+      {
+        "id": "B",
+        "text": "Polecenie pisemne jest ważne ustawowo maksymalnie przez jedną zmianę roboczą (8 godzin), niezależnie od zakresu prac"
+      },
+      {
+        "id": "C",
+        "text": "Rozporządzenie nie narzuca sztywnego ustawowego limitu dni – poleceniodawca określa w poleceniu planowany termin rozpoczęcia i zakończenia pracy (ewentualne limity maksymalne, np. 30 dni, wynikają wyłącznie z wewnętrznych instrukcji IOBP zakładu)"
+      },
+      {
+        "id": "D",
+        "text": "Rozporządzenie nakazuje wystawianie polecenia pisemnego sztywno na okres dokładnie 30 dni"
+      }
+    ],
+    "correct_option_id": "C",
+    "explanation": {
+      "simple_explanation": "Rozporządzenie ME z dnia 28 sierpnia 2019 r. (t.j. Dz.U. 2021 poz. 1210, § 28) nie wprowadza ustawowego limitu 30 dni ważności polecenia pisemnego – wymaga natomiast wskazania w poleceniu planowanego terminu rozpoczęcia i zakończenia pracy. Ewentualny maksymalny limit (np. 30 dni) bywa wprowadzany w wewnętrznych Instrukcjach Organizacji Bezpiecznej Pracy (IOBP) operatorów. Z kolei 30 dni w uchylonym rozporządzeniu z 2013 r. dotyczyło okresu przechowywania poleceń (obecnie min. 90 dni wg § 28 ust. 4).",
+      "why_others_wrong": "Ograniczenie do 8 godzin (B) oraz sztywny nakaz 30 dni (D) nie wynikają z treści rozporządzenia; polecenie bezterminowe bez daty zakończenia (A) jest sprzeczne z § 28 rozporządzenia wymagającym podania planowanego terminu zakończenia pracy.",
+      "legal_norm": "Rozporządzenie ME z dnia 28 sierpnia 2019 r. (t.j. Dz.U. 2021 poz. 1210) § 28 oraz zakładowe Instrukcje Organizacji Bezpiecznej Pracy (IOBP)."
+    }
+  },
+  {
+    "id": 66,
+    "category": "Specyfika dla Dozoru (D)",
+    "scope": "D",
+    "question": "Jak długo poleceniodawca ma obowiązek przechowywać egzemplarz polecenia pisemnego po zakończeniu prac i ich ostatecznym rozliczeniu?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Przez okres 7 dni od daty zakończenia prac"
+      },
+      {
+        "id": "B",
+        "text": "Przez okres co najmniej 90 dni od dnia zakończenia prac (lub dłużej, np. w razie wypadku)"
+      },
+      {
+        "id": "C",
+        "text": "Przez okres 30 dni od dnia zakończenia prac (zgodnie z dawnym rozporządzeniem z 2013 r.)"
+      },
+      {
+        "id": "D",
+        "text": "Przez okres 5 lat, równolegle z terminem ważności świadectw kwalifikacyjnych"
+      }
+    ],
+    "correct_option_id": "B",
+    "explanation": {
+      "simple_explanation": "Standardowe procedury energetyczne i przepisy wykonawcze nakazują archiwizowanie zrealizowanych poleceń pisemnych przez okres minimum 90 dni od daty zamknięcia polecenia. W przypadku zaistnienia wypadku przy pracy dokumentacja przechowywana jest do zakończenia postępowania powypadkowego.",
+      "why_others_wrong": "Okres 7 dni (A) jest krótszy niż wymagane minimum; 30 dni (C) obowiązywało w uchylonym rozporządzeniu z 2013 r.; 5 lat (D) to ważność świadectw kwalifikacyjnych, a nie minimalny ustawowy czas przechowywania zrealizowanych poleceń.",
+      "legal_norm": "Rozporządzenie ME z dnia 28 sierpnia 2019 r. (t.j. Dz.U. 2021 poz. 1210) § 28 ust. 4."
+    }
+  },
+  {
+    "id": 67,
+    "category": "Specyfika dla Dozoru (D)",
+    "scope": "D",
+    "question": "Co zgodnie z § 5 Rozporządzenia ME z 2019 r. musi zawierać instrukcja eksploatacji urządzeń energetycznych opracowywana w przedsiębiorstwie?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Charakterystykę urządzeń, opis układów, procedury czynności łączeniowych, zasady BHP i ochrony ppoż., wymagania kwalifikacyjne dla personelu oraz zasady postępowania w przypadku awarii i pożaru"
+      },
+      {
+        "id": "B",
+        "text": "Zbiór protokołów z okresowych pomiarów rezystancji izolacji wraz z fakturami zakupu materiałów"
+      },
+      {
+        "id": "C",
+        "text": "Wyłącznie deklaracje zgodności CE urządzeń oraz harmonogram przeglądów gwarancyjnych"
+      },
+      {
+        "id": "D",
+        "text": "Wyłącznie karta katalogowa producenta (DTR) jednego wybranego aparatu bez opisu powiązań ruchowych i procedur łączeniowych"
+      }
+    ],
+    "correct_option_id": "A",
+    "explanation": {
+      "simple_explanation": "Instrukcja eksploatacji jest podstawowym dokumentem technicznym określającym zasady bezpiecznego użytkowania urządzeń. Musi zawierać opis instalacji, zasady sterowania, łączeń, procedury BHP, ppoż. oraz wytyczne postępowania w stanach awaryjnych.",
+      "why_others_wrong": "Sama karta DTR pojedynczego aparatu (D), archiwum protokołów z fakturami (B) czy deklaracje CE (C) nie zastępują kompletnej instrukcji eksploatacji obejmującej procedury ruchowe, łączeniowe, BHP i postępowania awaryjnego całego układu urządzeń.",
+      "legal_norm": "Rozporządzenie ME z dnia 28 sierpnia 2019 r. (t.j. Dz.U. 2021 poz. 1210) § 5."
+    }
+  },
+  {
+    "id": 68,
+    "category": "Specyfika dla Dozoru (D)",
+    "scope": "D",
+    "question": "W jakich warunkach pracownicy nieposiadający świadectwa kwalifikacyjnego (np. pracownicy budowlani, malarze) mogą wykonywać prace w pobliżu urządzeń elektroenergetycznych pod napięciem?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Po odbyciu jednorazowego instruktażu stanowiskowego, bez konieczności zapewnienia dalszego nadzoru podczas robót"
+      },
+      {
+        "id": "B",
+        "text": "Wyłącznie na podstawie ustnej zgody kierownika budowy i oświadczenia pracownika o wzięciu odpowiedzialności na siebie"
+      },
+      {
+        "id": "C",
+        "text": "Mogą pracować samodzielnie bez żadnych ograniczeń"
+      },
+      {
+        "id": "D",
+        "text": "Wyłącznie pod stałym nadzorem osoby uprawnionej (posiadającej odpowiednie świadectwo kwalifikacyjne E lub D), wyznaczonej imiennie jako 'Nadzorujący'"
+      }
+    ],
+    "correct_option_id": "D",
+    "explanation": {
+      "simple_explanation": "Osoby bez kwalifikacji energetycznych mogą przebywać i pracować w strefie urządzeń elektroenergetycznych wyłącznie pod ciągłym nadzorem imiennie wyznaczonego Nadzorującego (z uprawnieniami E lub D), który odpowiada za niedopuszczenie do zbliżenia się pracowników do części pod napięciem.",
+      "why_others_wrong": "Samodzielna praca bez kwalifikacji (C) oraz po samym instruktażu bez nadzoru (A) jest zabroniona; oświadczenie pracownika o 'własnej odpowiedzialności' (B) jest nieważne prawnie i nie zwalnia pracodawcy z odpowiedzialności.",
+      "legal_norm": "Rozporządzenie ME z dnia 28 sierpnia 2019 r. (t.j. Dz.U. 2021 poz. 1210) § 2 pkt 8 i § 28."
+    }
+  },
+  {
+    "id": 69,
+    "category": "Specyfika dla Dozoru (D)",
+    "scope": "D",
+    "question": "Jaki jest minimalny skład zespołu wykonującego prace przy urządzeniach elektroenergetycznych w warunkach szczególnego zagrożenia (np. w ciasnych kanałach, studzienkach kablowych)?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Co najmniej jedna osoba pracująca samotnie"
+      },
+      {
+        "id": "B",
+        "text": "Co najmniej dwie osoby, w tym co najmniej jedna z wymaganymi kwalifikacjami, z zapewnieniem stałej asekuracji z zewnątrz"
+      },
+      {
+        "id": "C",
+        "text": "Co najmniej pięć osób z uprawnieniami budowlanymi"
+      },
+      {
+        "id": "D",
+        "text": "Skład zespołu jest dowolny i zależy wyłącznie od chęci pracowników"
+      }
+    ],
+    "correct_option_id": "B",
+    "explanation": {
+      "simple_explanation": "W pracach w warunkach szczególnego zagrożenia (np. w komorach kablowych, wykopach, ciasnych przestrzeniach metalowych) zespół musi liczyć co najmniej 2 osoby. Jedna osoba wykonuje pracę, a druga (asekurująca) czuwa z zewnątrz nad bezpieczeństwem i jest gotowa do natychmiastowego udzielenia pomocy.",
+      "why_others_wrong": "Praca w pojedynkę w takich warunkach (A) jest zakazana przez BHP; wymaganie pięciu osób (C) jest nieuzasadnione organizacyjnie; dowolność (D) to łamanie przepisów bezpieczeństwa.",
+      "legal_norm": "Rozporządzenie ME z dnia 28 sierpnia 2019 r. (Dz.U. 2019 poz. 1830) § 24."
+    }
+  },
+  {
+    "id": 70,
+    "category": "Specyfika dla Dozoru (D)",
+    "scope": "D",
+    "question": "Jakie są podstawowe obowiązki Dopuszczającego przed formalnym podpisaniem dopuszczenia do pracy na poleceniu pisemnym?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Przygotowanie miejsca pracy (wyłączenie napięcia, zablokowanie napędów, sprawdzenie braku napięcia, uziemienie i zwarcie, wygrodzenie strefy pracy), wskazanie kierującemu zespołem strefy bezpiecznej oraz udowodnienie braku napięcia w jego obecności"
+      },
+      {
+        "id": "B",
+        "text": "Przekazanie kluczy do rozdzielnicy kierującemu zespołem z ustnym zapewnieniem, że obwód został odłączony w stacji"
+      },
+      {
+        "id": "C",
+        "text": "Uzgodnienie telefoniczne wyłączenia linii i zezwolenie zespołowi na rozpoczęcie prac bez sprawdzenia braku napięcia i uziemienia"
+      },
+      {
+        "id": "D",
+        "text": "Wystawienie i podpisanie polecenia pisemnego w biurze, bez osobistego wyjazdu i sprawdzenia miejsca pracy"
+      }
+    ],
+    "correct_option_id": "A",
+    "explanation": {
+      "simple_explanation": "Dopuszczający odpowiada za techniczne przygotowanie stanowiska pracy. Przed podpisaniem rubryki 'Dopuszczenie' musi w obecności kierującego zespołem potwierdzić brak napięcia (wskaźnikiem), wskazać uziemiacze, granice bezpiecznej strefy pracy oraz sąsiednie obwody pozostające pod napięciem.",
+      "why_others_wrong": "Wystawienie polecenia z biura (D) to rola poleceniodawcy, a nie dopuszczającego na miejscu; przekazanie kluczy bez oględzin (B) lub zdanie się na rozmowę telefoniczną bez fizycznego sprawdzenia braku napięcia i uziemienia (C) stanowi rażące naruszenie procedury dopuszczenia.",
+      "legal_norm": "Rozporządzenie ME z dnia 28 sierpnia 2019 r. (t.j. Dz.U. 2021 poz. 1210) § 30."
+    }
+  },
+  {
+    "id": 71,
+    "category": "Specyfika dla Dozoru (D)",
+    "scope": "D",
+    "question": "Przez jaki okres jest ważne świadectwo kwalifikacyjne uprawniające do zajmowania się eksploatacją lub dozorem urządzeń energetycznych (SEP G1 E/D) wydane po zdanym egzaminie państwowym?",
+    "options": [
+      {
+        "id": "A",
+        "text": "10 lat"
+      },
+      {
+        "id": "B",
+        "text": "Bezterminowo (na całe życie)"
+      },
+      {
+        "id": "C",
+        "text": "1 rok"
+      },
+      {
+        "id": "D",
+        "text": "5 lat"
+      }
+    ],
+    "correct_option_id": "D",
+    "explanation": {
+      "simple_explanation": "Zgodnie z art. 54 ust. 1 Ustawy Prawo Energetyczne oraz Rozporządzeniem MKiŚ z dnia 1 lipca 2022 r., świadectwa kwalifikacyjne wydaje się na okres 5 lat. Po upływie tego terminu należy ponownie przystąpić do egzaminu sprawdzającego.",
+      "why_others_wrong": "1 rok (C) jest okresem zbyt krótkim; 10 lat (A) nie występuje w polskim prawie energetycznym; uprawnienia bezterminowe (B) zostały całkowicie zniesione nowelizacją Prawa Energetycznego.",
+      "legal_norm": "Ustawa z dnia 10 kwietnia 1997 r. Prawo energetyczne art. 54 oraz Rozporządzenie MKiŚ z 1 lipca 2022 r. (Dz.U. 2022 poz. 1392)."
+    }
+  },
+  {
+    "id": 72,
+    "category": "Specyfika dla Dozoru (D)",
+    "scope": "D",
+    "question": "Jaka odpowiedzialność karna grozi osobie odpowiedzialnej za bezpieczeństwo i higienę pracy (kierownikowi, osobie dozoru D), która dopuszcza pracownika do pracy bez wymaganych środków ochrony lub z naruszeniem przepisów BHP, narażając go na bezpośrednie niebezpieczeństwo utraty życia?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Wyłącznie grzywna w postępowaniu mandatowym z Kodeksu wykroczeń, bez zagrożenia karą pozbawienia wolności"
+      },
+      {
+        "id": "B",
+        "text": "Wyłącznie odpowiedzialność cywilna odszkodowawcza pracodawcy wobec poszkodowanego pracownika"
+      },
+      {
+        "id": "C",
+        "text": "Odpowiedzialność karna z art. 220 Kodeksu Karnego – kara grzywny, ograniczenia wolności albo pozbawienia wolności do lat 3"
+      },
+      {
+        "id": "D",
+        "text": "Wyłącznie kara porządkowa upomnienia lub nagany z Kodeksu pracy, bez możliwości odpowiedzialności karnej"
+      }
+    ],
+    "correct_option_id": "C",
+    "explanation": {
+      "simple_explanation": "Zgodnie z art. 220 § 1 Kodeksu Karnego: 'Kto, będąc odpowiedzialny za bezpieczeństwo i higienę pracy, nie dopełnia wynikającego stąd obowiązku i przez to naraża pracownika na bezpośrednie niebezpieczeństwo utraty życia albo ciężkiego uszczerbku na zdrowiu, podlega karze pozbawienia wolności do lat 3'.",
+      "why_others_wrong": "Ograniczenie konsekwencji do kary porządkowej z Kodeksu pracy (D), wykroczenia mandatowego (A) lub wyłącznie odpowiedzialności cywilnej (B) nie wyłącza odpowiedzialności karnej z art. 220 KK za narażenie pracownika na bezpośrednie niebezpieczeństwo utraty życia.",
+      "legal_norm": "Ustawa z dnia 6 czerwca 1997 r. – Kodeks Karny (Dz.U. 2024 poz. 17) art. 220."
+    }
+  },
+  {
+    "id": 73,
+    "category": "Nowoczesne instalacje 2026 (PV, BESS, EV, PWP)",
+    "scope": "ALL",
+    "question": "Zgodnie z Ustawą Prawo Budowlane (art. 29 ust. 4 pkt 3c), od jakiej zainstalowanej mocy elektrycznej mikroinstalacji fotowoltaicznej (fotowoltaika, PV) wymagane jest uzgodnienie projektu z rzeczoznawcą ds. zabezpieczeń ppoż. oraz zawiadomienie organów Państwowej Straży Pożarnej?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Powyżej 6,5 kWp"
+      },
+      {
+        "id": "B",
+        "text": "Powyżej 50 kWp"
+      },
+      {
+        "id": "C",
+        "text": "Powyżej 500 kWp"
+      },
+      {
+        "id": "D",
+        "text": "Powyżej 3,68 kWp"
+      }
+    ],
+    "correct_option_id": "A",
+    "explanation": {
+      "simple_explanation": "Zgodnie z art. 29 ust. 4 pkt 3c Prawa Budowlanego, do urządzeń fotowoltaicznych o mocy zainstalowanej elektrycznej większej niż 6,5 kW stosuje się obowiązek uzgodnienia z rzeczoznawcą ds. zabezpieczeń przeciwpożarowych oraz zawiadomienia komendanta powiatowego (miejskiego) PSP.",
+      "why_others_wrong": "3,68 kWp (D) to granica dla instalacji 1-fazowych w energetyce; 50 kWp (B) to granica mikroinstalacji; 500 kWp (C) to próg koncesji lub pozwolenia na budowę.",
+      "legal_norm": "Ustawa z dnia 7 lipca 1994 r. Prawo budowlane (art. 29 ust. 4 pkt 3c)."
+    }
+  },
+  {
+    "id": 74,
+    "category": "Nowoczesne instalacje 2026 (PV, BESS, EV, PWP)",
+    "scope": "ALL",
+    "question": "Dlaczego wyłączenie zabezpieczenia nadprądowego AC falownika fotowoltaicznego w słoneczny dzień NIE likwiduje zagrożenia porażeniem prądem elektrycznym na dachu budynku?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Ponieważ w kondensatorach falownika ładunek utrzymuje się na przewodach DC przez kilka miesięcy po wyłączeniu"
+      },
+      {
+        "id": "B",
+        "text": "Ponieważ przewód uziemiający konstrukcji wsporczej przenosi napięcie robocze sieci z rozdzielnicy głównej"
+      },
+      {
+        "id": "C",
+        "text": "Ponieważ po odłączeniu strony AC falownik automatycznie przełącza się w tryb wyspowy i zasila dach napięciem 230 V AC"
+      },
+      {
+        "id": "D",
+        "text": "Ponieważ moduły fotowoltaiczne oświetlone promieniowaniem słonecznym nieustannie wytwarzają napięcie stałe DC (nawet do 600–1000 V w stringu) na kablach solarnych aż do zacisków rozłącznika falownika"
+      }
+    ],
+    "correct_option_id": "D",
+    "explanation": {
+      "simple_explanation": "Moduł PV jest źródłem prądotwórczym działającym na zasadzie zjawiska fotoelektrycznego. Dopóki na ogniwa pada światło, na zaciskach modułów i kablach DC utrzymuje się wysokie napięcie stałe. Wyłączenie strony AC odcina jedynie zasilanie sieciowe falownika, nie wpływając na generację DC.",
+      "why_others_wrong": "Standardowy falownik sieciowy po zaniku AC wyłącza się zgodnie z zabezpieczeniem anti-islanding (C); kondensatory falownika rozładowują się w ciągu kilku minut zgodnie z normami bezpieczeństwa (A); uziemienie ochronne konstrukcji ma potencjał bliski ziemi, a nie napięcie robocze sieci (B).",
+      "legal_norm": "PN-HD 60364-7-712:2016 Instalacje fotowoltaiczne oraz wytyczne CNBOP-PIB."
+    }
+  },
+  {
+    "id": 75,
+    "category": "Nowoczesne instalacje 2026 (PV, BESS, EV, PWP)",
+    "scope": "E",
+    "question": "Jaki typ wyłącznika różnicowoprądowego należy zainstalować po stronie AC beztransformatorowego falownika fotowoltaicznego, jeśli producent falownika w instrukcji DTR nie gwarantuje braku upływu prądów stałych DC > 6 mA (zgodnie z PN-HD 60364-7-712)?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Wyłącznik RCD Typu A"
+      },
+      {
+        "id": "B",
+        "text": "Wyłącznik RCD Typu B"
+      },
+      {
+        "id": "C",
+        "text": "Żaden wyłącznik RCD nie może być stosowany przy falownikach"
+      },
+      {
+        "id": "D",
+        "text": "Wyłącznik RCD Typu AC"
+      }
+    ],
+    "correct_option_id": "B",
+    "explanation": {
+      "simple_explanation": "Zgodnie z PN-HD 60364-7-712 punkt 712.411.3.2.1.2, jeżeli falownik nie posiada transformatora zapewniającego separację galwaniczną między stroną AC i DC i producent nie zadeklarował konstrukcyjnego ograniczenia upływu DC do 6 mA, należy zastosować wyłącznik RCD Typu B.",
+      "why_others_wrong": "Typ AC (D) i Typ A (A) mogą zostać nasycone i zablokowane ('oślepione') przez składową stałą DC pochodzącą ze strony fotowoltaicznej; zakaz stosowania RCD (C) jest nieprawdziwy.",
+      "legal_norm": "PN-HD 60364-7-712:2016 punkt 712.411.3.2.1.2."
+    }
+  },
+  {
+    "id": 76,
+    "category": "Nowoczesne instalacje 2026 (PV, BESS, EV, PWP)",
+    "scope": "ALL",
+    "question": "Jakie wymagania stawia norma PN-HD 60364-7-722 dotyczące ochrony różnicowoprądowej każdego indywidualnego punktu ładowania pojazdów elektrycznych (EV)?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Wymagany jest wyłącznie bezpiecznik topikowy DII 25 A"
+      },
+      {
+        "id": "B",
+        "text": "Wystarczy jeden wyłącznik RCD Typu AC o prądzie 500 mA na całą stację ładowania"
+      },
+      {
+        "id": "C",
+        "text": "Każdy punkt ładowania musi być zabezpieczony wyłącznikiem RCD Typu B, ALBO wyłącznikiem RCD Typu A współpracującym z urządzeniem wykrywającym prąd upływu stałego RDC-DD (wyłączającym przy DC >= 6 mA wg IEC 62955)"
+      },
+      {
+        "id": "D",
+        "text": "Nie wolno stosować żadnych wyłączników różnicowoprądowych"
+      }
+    ],
+    "correct_option_id": "C",
+    "explanation": {
+      "simple_explanation": "W stacjach ładowania EV układ prostowniczy pojazdu może wygenerować gładki prąd upływu DC. Aby nie 'oślepić' wyłączników RCD typu A w instalacji, norma PN-HD 60364-7-722 nakazuje dla każdego punktu stosowanie aparatu Typu B lub Typu A wraz z modułem RDC-DD wyłączającym przy prądzie DC >= 6 mA.",
+      "why_others_wrong": "Typ AC 500 mA (B) jest niedopuszczalny (nie chroni przed DC ani porażeniem); brak RCD (D) jest rażącym naruszeniem normy; sam topik (A) nie chroni przed dotykiem pośrednim i upływami DC.",
+      "legal_norm": "PN-HD 60364-7-722:2019-01 punkt 722.531.3.101."
+    }
+  },
+  {
+    "id": 77,
+    "category": "Nowoczesne instalacje 2026 (PV, BESS, EV, PWP)",
+    "scope": "ALL",
+    "question": "Jaki współczynnik jednoczesności (k) należy obligatoryjnie przyjąć przy doborze kabli zasilających i zabezpieczeń dla obwodu dedykowanego stacji ładowania pojazdów elektrycznych EV zgodnie z PN-HD 60364-7-722?",
+    "options": [
+      {
+        "id": "A",
+        "text": "k = 1,5"
+      },
+      {
+        "id": "B",
+        "text": "k = 0,2"
+      },
+      {
+        "id": "C",
+        "text": "k = 0,5"
+      },
+      {
+        "id": "D",
+        "text": "k = 1,0 (pełne obciążenie długotrwałe)"
+      }
+    ],
+    "correct_option_id": "D",
+    "explanation": {
+      "simple_explanation": "Ładowanie pojazdu elektrycznego jest procesem długotrwałym (trwającym wiele godzin) z maksymalnym poborem mocy znamionowej. Zgodnie z PN-HD 60364-7-722 punkt 722.311, współczynnik jednoczesności dla obwodu zasilającego wynosi k = 1,0.",
+      "why_others_wrong": "Współczynniki poniżej 1 (B, C) doprowadziłyby do przegrzania kabli i zadziałania wyzwalaczy termicznych podczas wielogodzinnego ładowania; współczynnik k nie przyjmuje wartości > 1 (A).",
+      "legal_norm": "PN-HD 60364-7-722:2019-01 punkt 722.311."
+    }
+  },
+  {
+    "id": 78,
+    "category": "Nowoczesne instalacje 2026 (PV, BESS, EV, PWP)",
+    "scope": "D",
+    "question": "Jaką kluczową rolę pełni funkcja zabezpieczenia przed pracą wyspową (anti-islanding) w falownikach PV i stacjonarnych magazynach energii (magazyn energii BESS) przyłączonych do publicznej sieci elektroenergetycznej?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Natychmiast automatycznie odłącza źródło od sieci elektroenergetycznej w przypadku zaniku w niej napięcia, chroniąc pracowników pogotowia energetycznego pracujących na linii przed porażeniem prądem podanym wstecznie"
+      },
+      {
+        "id": "B",
+        "text": "Automatycznie przełącza domową instalację na zasilanie rezerwowe z sieci sąsiedniego transformatora"
+      },
+      {
+        "id": "C",
+        "text": "Stabilizuje temperaturę pracy falownika poprzez okresowe wyłączanie stringów DC przy dużym nasłonecznieniu"
+      },
+      {
+        "id": "D",
+        "text": "Ogranicza moc czynną oddawaną do sieci przy wzroście napięcia w sieci powyżej 253 V (regulacja P(U))"
+      }
+    ],
+    "correct_option_id": "A",
+    "explanation": {
+      "simple_explanation": "Zabezpieczenie wyspowe (zgodne z PN-EN 50549-1 oraz kodeksem sieciowym NC RfG) wykrywa zanik napięcia sieci OSD i w czasie ułamka sekundy odcina falownik. Gdyby mikroinstalacja nadal zasilała sieć zewnętrzną, monterzy usuwający awarię na rzekomo odłączonej linii ulegliby śmiertelnemu porażeniu.",
+      "why_others_wrong": "Redukcja mocy przy przepięciach w sieci to funkcja regulacji P(U)/Q(U), a nie anti-islanding (D); przełączanie między transformatorami OSD nie leży po stronie prosumenckiego falownika (B); ograniczenie termiczne falownika to derating mocowy, a nie ochrona przed pracą wyspową (C).",
+      "legal_norm": "Kodeks Sieciowy NC RfG oraz norma PN-EN 50549-1:2019."
+    }
+  },
+  {
+    "id": 79,
+    "category": "Nowoczesne instalacje 2026 (PV, BESS, EV, PWP)",
+    "scope": "D",
+    "question": "Jakie specyficzne zjawisko termochemiczne w magazynach energii (BESS) opartych na ogniwach litowo-jonowych stwarza największe zagrożenie pożarowo-wybuchowe?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Zjawisko naskórkowości w szynoprzewodach niskiego napięcia przy pracy buforowej"
+      },
+      {
+        "id": "B",
+        "text": "Korozja miedzianych zacisków pod wpływem wilgoci"
+      },
+      {
+        "id": "C",
+        "text": "Zjawisko niekontrolowanego rozbiegu termicznego (tzw. thermal runaway), prowadzące do samopodtrzymującej się reakcji łańcuchowej, gwałtownego wzrostu temperatury powyżej 600-800°C oraz emisji palnych i wysoce toksycznych gazów (np. fluorowodoru HF)"
+      },
+      {
+        "id": "D",
+        "text": "Powolne zasiarczanie płyt ołowiowych prowadzące do spadku pojemności poniżej 50% pojemności znamionowej"
+      }
+    ],
+    "correct_option_id": "C",
+    "explanation": {
+      "simple_explanation": "Thermal runaway (ucieczka termiczna) to proces, w którym wewnętrzne zwarcie, przeładowanie lub przegrzanie ogniwa Li-Ion wywołuje egzotermiczny rozkład chemiczny. Ogniwo samo wytwarza tlen i ciepło, co uniemożliwia proste ugaszenie i generuje niebezpieczne gazy toksyczne i wybuchowe.",
+      "why_others_wrong": "Korozja zacisków (B) to usterka połączeniowa; zasiarczanie (D) dotyczy akumulatorów kwasowo-ołowiowych, a nie litowo-jonowych; naskórkowość (A) jest zjawiskiem prądu przemiennego wysokiej częstotliwości, nie ogniw DC.",
+      "legal_norm": "PN-EN IEC 62619, NFPA 855 oraz wytyczne Stowarzyszenia Inżynierów i Techników Pożarnictwa (SITP)."
+    }
+  },
+  {
+    "id": 80,
+    "category": "Nowoczesne instalacje 2026 (PV, BESS, EV, PWP)",
+    "scope": "ALL",
+    "question": "Jakie obwody instalacji elektrycznej w obiekcie budowlanym NIE MOGĄ zostać odłączone przez zadziałanie Przeciwpożarowego Wyłącznika Prądu (PWP)?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Obwody zasilające oświetlenie ogólne i reklamę zewnętrzną"
+      },
+      {
+        "id": "B",
+        "text": "Obwody zasilające urządzenia pożarowe, których funkcjonowanie jest niezbędne podczas akcji gaśniczej (np. pompy pożarowe tryskaczowe, wentylatory oddymiające, oświetlenie awaryjne i ewakuacyjne, windy dla ekip ratowniczych)"
+      },
+      {
+        "id": "C",
+        "text": "Obwody klimatyzacji bytowej, gniazd socjalnych oraz oświetlenia dekoracyjnego elewacji"
+      },
+      {
+        "id": "D",
+        "text": "Obwody gniazd wtykowych w biurach i serwerowniach"
+      }
+    ],
+    "correct_option_id": "B",
+    "explanation": {
+      "simple_explanation": "Przeciwpożarowy Wyłącznik Prądu ma za zadanie odciąć zasilanie urządzeń użytkowych (aby strażacy mogli bezpiecznie gasić budynek wodą), ale MUSI zachować ciągłość zasilania urządzeń przeciwpożarowych ratujących życie (oddymianie, pompy tryskaczy, oświetlenie ewakuacyjne).",
+      "why_others_wrong": "Gniazda, serwery (D), oświetlenie ogólne (A) oraz klimatyzacja (C) muszą zostać bezwzględnie odłączone przez PWP.",
+      "legal_norm": "Rozporządzenie Ministra Spraw Wewnętrznych i Administracji z dnia 7 czerwca 2010 r. w sprawie ochrony przeciwpożarowej budynków (Dz.U. 2010 nr 109 poz. 719) § 18."
+    }
+  },
+  {
+    "id": 81,
+    "category": "Nowoczesne instalacje 2026 (PV, BESS, EV, PWP)",
+    "scope": "E",
+    "question": "Gdzie zgodnie z przepisami technicznobudowlanymi i normami pożarowymi powinien być umieszczony ręczny przycisk uruchamiający Przeciwpożarowy Wyłącznik Prądu (PWP)?",
+    "options": [
+      {
+        "id": "A",
+        "text": "W pomieszczeniu technicznym kotłowni lub maszynowni wentylacji na tyłach budynku"
+      },
+      {
+        "id": "B",
+        "text": "Na najwyższej kondygnacji budynku w szafie rozdzielczej klatki schodowej"
+      },
+      {
+        "id": "C",
+        "text": "W pobliżu głównego wejścia do budynku lub w złączu zasilającym, w miejscu łatwo dostępnym dla ekip ratowniczych, odpowiednio oznakowany tabliczką informacyjną"
+      },
+      {
+        "id": "D",
+        "text": "Wewnątrz zamkniętej na klucz rozdzielnicy głównej nn bez zewnętrznego oznaczenia i dostępu"
+      }
+    ],
+    "correct_option_id": "C",
+    "explanation": {
+      "simple_explanation": "Przycisk PWP (wyzwalacz) musi być zlokalizowany w pobliżu głównego wejścia do budynku lub w pobliżu złącza zasilającego, w miejscu widocznym, dobrze oświetlonym, oznakowanym znormalizowaną tablicą bezpieczeństwa i uzgodnionym z rzeczoznawcą ds. zabezpieczeń ppoż.",
+      "why_others_wrong": "Umieszczenie na najwyższej kondygnacji (B), za zamkniętymi drzwiami rozdzielnicy bez dostępu (D) czy na tyłach kotłowni (A) opóźniłoby lub uniemożliwiło strażakom natychmiastowe odcięcie zasilania przed rozpoczęciem akcji gaśniczej.",
+      "legal_norm": "Warunki Techniczne jakim powinny odpowiadać budynki i ich usytuowanie § 183 ust. 2 oraz PN-EN 60947-3."
+    }
+  },
+  {
+    "id": 82,
+    "category": "Nowoczesne instalacje 2026 (PV, BESS, EV, PWP)",
+    "scope": "D",
+    "question": "W jakich strefach pożarowych obiektów budowlanych stosowanie Przeciwpożarowego Wyłącznika Prądu (PWP) jest obligatoryjne z mocy prawa?",
+    "options": [
+      {
+        "id": "A",
+        "text": "W każdym budynku mieszkalnym jednorodzinnym o powierzchni użytkowej powyżej 100 m²"
+      },
+      {
+        "id": "B",
+        "text": "W strefach pożarowych o kubaturze przekraczającej 1000 m³ lub zawierających strefy zagrożone wybuchem"
+      },
+      {
+        "id": "C",
+        "text": "Wyłącznie w obiektach przemysłowych i magazynach o kubaturze przekraczającej 5000 m³"
+      },
+      {
+        "id": "D",
+        "text": "Wyłącznie w budynkach wysokościowych (powyżej 55 m) oraz w garażach podziemnych"
+      }
+    ],
+    "correct_option_id": "B",
+    "explanation": {
+      "simple_explanation": "Zgodnie z § 183 ust. 2 Rozporządzenia Ministra Infrastruktury w sprawie warunków technicznych jakim powinny odpowiadać budynki, PWP jest wymagany w strefach pożarowych o kubaturze ponad 1000 m³ lub zawierających strefy zagrożenia wybuchem.",
+      "why_others_wrong": "Typowy dom jednorodzinny 100 m² (A) nie przekracza progu 1000 m³ kubatury; próg 5000 m³ (C) oraz zawężenie tylko do budynków wysokościowych i garaży (D) są niezgodne z § 183 ust. 2 Warunków Technicznych.",
+      "legal_norm": "Rozporządzenie Ministra Infrastruktury w sprawie warunków technicznych, jakim powinny odpowiadać budynki i ich usytuowanie (Dz.U. 2022 poz. 1225) § 183 ust. 2."
+    }
+  },
+  {
+    "id": 83,
+    "category": "Nowoczesne instalacje 2026 (PV, BESS, EV, PWP)",
+    "scope": "E",
+    "question": "Jakie specjalne właściwości i certyfikację muszą posiadać dedykowane przewody instalacji fotowoltaicznej po stronie prądu stałego DC (np. H1Z2Z2-K)?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Przewody w podwójnej izolacji z usieciowanego poliolefinu, odporne na promieniowanie UV, ozon, ekstremalne temperatury (od -40°C do +90°C, max +120°C) oraz bezhalogenowe (zgodne z normą PN-EN 50618)"
+      },
+      {
+        "id": "B",
+        "text": "Kable energetyczne ziemne YKY bez podwyższonej odporności temperaturowej na dachu (>70°C)"
+      },
+      {
+        "id": "C",
+        "text": "Przewody sterownicze nieekranowane o napięciu znamionowym 300/500 V"
+      },
+      {
+        "id": "D",
+        "text": "Standardowe przewody instalacyjne w izolacji PVC (np. YDYp) układane w peszlu bez ochrony UV"
+      }
+    ],
+    "correct_option_id": "A",
+    "explanation": {
+      "simple_explanation": "Przewody solarne DC pracują na dachu w ekstremalnych warunkach (wysokie nasłonecznienie, mróz, upał, deszcz, napięcie do 1500 V DC). Norma PN-EN 50618 wymaga przewodów dedykowanych H1Z2Z2-K z usieciowaną podwójną izolacją odporną na promieniowanie ultrafioletowe (UV) i bezhalogenową.",
+      "why_others_wrong": "YDYp w izolacji PVC (D) ulega degradacji pod wpływem UV i wysokich temperatur; ziemne kable YKY (B) mają zbyt niską dopuszczalną temperaturę pracy żył dla warunków dachowych; przewody 300/500 V (C) nie wytrzymują napięć stringów DC sięgających 1000–1500 V.",
+      "legal_norm": "PN-EN 50618:2015 Kable i przewody do systemów fotowoltaicznych."
+    }
+  },
+  {
+    "id": 84,
+    "category": "Nowoczesne instalacje 2026 (PV, BESS, EV, PWP)",
+    "scope": "D",
+    "question": "Jakie kluczowe funkcje bezpieczeństwa musi realizować System Zarządzania Baterią (BMS - Battery Management System) w domowych i przemysłowych magazynach energii (BESS)?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Wyłącznie zdalne wyłączanie pożarowe modułów fotowoltaicznych na dachu budynku (Rapid Shutdown)"
+      },
+      {
+        "id": "B",
+        "text": "Wyłącznie kompensacja mocy biernej i stabilizacja częstotliwości w złączu kablowym przyłącza AC"
+      },
+      {
+        "id": "C",
+        "text": "Wyłącznie przekształcanie prądu stałego (DC) z ogniw na prąd przemienny (AC) 50 Hz synchronizowany z siecią OSD"
+      },
+      {
+        "id": "D",
+        "text": "Ciągłe monitorowanie napięć pojedynczych ogniw, prądu ładowania/rozładowania i temperatury pakietów ogniw, balansowanie ogniw oraz sterowanie elementami odłączającymi (stycznikami/bezpiecznikami DC) w przypadku przekroczenia bezpiecznych parametrów (przeładowanie, głębokie rozładowanie, przegrzanie)"
+      }
+    ],
+    "correct_option_id": "D",
+    "explanation": {
+      "simple_explanation": "BMS jest mózgiem i podstawowym systemem bezpieczeństwa magazynu energii BESS. Niedopuszczenie do rozbiegu termicznego wymaga ciągłego nadzoru nad parametrami krytycznymi (U, I, T). W razie awarii BMS natychmiast izoluje baterię za pomocą styczników DC.",
+      "why_others_wrong": "Konwersja DC/AC (C) oraz kompensacja mocy biernej na przyłączu AC (B) to zadania falownika/inwertera, a nie systemu BMS baterii; zdalne wyłączanie modułów na dachu (A) to funkcja systemu Rapid Shutdown instalacji PV.",
+      "legal_norm": "PN-EN IEC 62619:2022 oraz PN-HD 60364-5-55 punkt 551 (Zespoły prądotwórcze niskiego napięcia i magazyny energii)."
+    }
+  }
+]

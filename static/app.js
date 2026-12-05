@@ -1,0 +1,1678 @@
+/**
+ * Egzamin Elektryka SEP G1 (E + D) 2026
+ * Main ES Module Orchestrator with Persistent Server Session (SQLite) & Event Delegation
+ */
+
+import { escapeHtml, renderLucide, soundfx } from './js/utils.js';
+import {
+  KEYS,
+  safeStorageSet,
+  safeStorageRemove,
+  readLocalMistakes,
+  readLocalBookmarks,
+  readLocalStats,
+  readLocalTheme,
+  createSessionApi
+} from './js/storage.js';
+import { showToast } from './js/components.js';
+import { updateLearnScopeButtonsUI, renderLearnView } from './js/views/learn.js';
+import {
+  updateExamScopeCardsUI,
+  renderExamStartScreenView,
+  renderExamGridView,
+  renderExamQuestionView,
+  renderExamResultsView
+} from './js/views/exam.js';
+import { renderReviewListView } from './js/views/review.js';
+import { filterKnowledgeQuestions, renderKnowledgeView } from './js/views/knowledge.js';
+import { renderStatsViewPanel, openExamHistoryDetailModal } from './js/views/stats.js';
+
+let pendingConfirmAction = null;
+
+const app = {
+  // State
+  currentView: 'learn',
+  allQuestions: [],
+  categories: [],
+  syncStatus: 'synced',
+  KEYS,
+
+  // Persistent Server Session Mirror
+  sessionState: {
+    session_id: 'default',
+    session_name: 'Sesja główna',
+    is_empty: true,
+    stats: {
+      totalAnswered: 0,
+      totalCorrect: 0,
+      examsAttempted: 0,
+      examsPassed: 0,
+      categories: {}
+    },
+    mistakes: {},
+    bookmarks: [],
+    learn_state: {
+      scope: 'ALL',
+      category: 'ALL',
+      currentIndex: 0,
+      currentQuestionId: null,
+      answeredMap: {}
+    },
+    active_exam: null,
+    exam_history: [],
+    theme: null,
+    updated_at: null
+  },
+
+  // Learn Mode State
+  learnState: {
+    scope: 'ALL',
+    category: 'ALL',
+    filteredQuestions: [],
+    currentIndex: 0,
+    selectedOption: null,
+    answered: false,
+    answeredMap: {}
+  },
+
+  // Exam Mode State
+  examState: {
+    status: 'idle', // 'idle' | 'running' | 'completed'
+    examId: null,
+    scope: 'ALL',
+    questions: [],
+    currentIndex: 0,
+    userAnswers: {},
+    flagged: {},
+    durationSeconds: 20 * 60,
+    remainingSeconds: 20 * 60,
+    timerInterval: null,
+    startedAt: null,
+    finishedAt: null,
+    score: 0,
+    passed: false,
+    mistakes: []
+  },
+
+  // Review / Mistakes State
+  reviewState: {
+    activeDrill: false,
+    drillQuestions: [],
+    drillIndex: 0,
+    drillAnswered: false,
+    drillSelectedOption: null
+  },
+
+  // Knowledge Base State
+  knowledgeState: {
+    searchTerm: '',
+    scope: 'ALL',
+    category: 'ALL',
+    filtered: []
+  },
+
+  sessionApi: null,
+
+  // --- INITIALIZATION ---
+  async init() {
+    this.sessionApi = createSessionApi({
+      onSyncStatusChange: (status) => this.setSyncStatus(status)
+    });
+
+    this.initTheme();
+    this.initEventDelegation();
+    this.initKeyboardShortcuts();
+    this.initLifecycleListeners();
+
+    // Load question bank first without rendering learn view yet (prevents jump/double-render)
+    await this.loadData({ skipInitialRender: true });
+    await this.initServerSession();
+    this.updateReviewBadges();
+    this.navigate('learn');
+    renderLucide();
+  },
+
+  // --- SERVER SESSION SYNC & MIGRATION ---
+  setSyncStatus(status) {
+    this.syncStatus = status;
+    const badge = document.getElementById('session-sync-badge');
+    const dot = document.getElementById('session-sync-dot');
+    const text = document.getElementById('session-sync-text');
+    const shortText = document.getElementById('session-sync-text-short');
+    if (!badge || !dot) return;
+
+    if (status === 'saving') {
+      badge.className = 'flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/70 transition-colors';
+      dot.className = 'w-2 h-2 rounded-full bg-amber-500 animate-pulse shrink-0';
+      if (text) text.textContent = 'Zapisywanie...';
+      if (shortText) shortText.textContent = 'Zapis...';
+    } else if (status === 'offline') {
+      badge.className = 'flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/70 transition-colors';
+      dot.className = 'w-2 h-2 rounded-full bg-rose-500 shrink-0';
+      if (text) text.textContent = 'Tryb lokalny (brak połączenia)';
+      if (shortText) shortText.textContent = 'Offline';
+    } else {
+      badge.className = 'flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/70 transition-colors';
+      dot.className = 'w-2 h-2 rounded-full bg-emerald-500 shrink-0';
+      if (text) text.textContent = 'Sesja aktywna (Zapis na serwerze)';
+      if (shortText) shortText.textContent = 'Serwer OK';
+    }
+  },
+
+  async initServerSession() {
+    const session = await this.sessionApi.getSession();
+    if (!session) {
+      this.loadLocalCacheIntoSession();
+      this.filterLearnQuestions({ skipRender: true });
+      return;
+    }
+
+    let activeSession = session;
+
+    // One-time migration from legacy browser localStorage if server session is empty
+    if (session.is_empty && typeof window.localStorage !== 'undefined') {
+      const localStats = readLocalStats();
+      const localMistakes = readLocalMistakes();
+      const localBookmarks = readLocalBookmarks();
+      const localTheme = readLocalTheme();
+
+      const hasLegacyData =
+        (localStats.totalAnswered > 0) ||
+        (localStats.examsAttempted > 0) ||
+        (Object.keys(localMistakes).length > 0) ||
+        (localBookmarks.length > 0) ||
+        (localTheme === 'light' || localTheme === 'dark');
+
+      if (hasLegacyData) {
+        const imported = await this.sessionApi.importSession({
+          stats: localStats,
+          mistakes: localMistakes,
+          bookmarks: localBookmarks,
+          theme: localTheme
+        });
+        if (imported) {
+          activeSession = imported;
+          if (imported.imported) {
+            showToast('Zsynchronizowano lokalne postępy z sesją serwerową', 'success');
+          }
+        }
+      }
+    }
+
+    this.applyServerSession(activeSession, { restoreLearnPosition: true, applyTheme: true, skipRender: true });
+  },
+
+  loadLocalCacheIntoSession() {
+    this.sessionState.stats = readLocalStats();
+    this.sessionState.mistakes = readLocalMistakes();
+    this.sessionState.bookmarks = readLocalBookmarks();
+    this.sessionState.theme = readLocalTheme();
+  },
+
+  mirrorSessionToLocalCache() {
+    safeStorageSet(KEYS.STATS, this.sessionState.stats);
+    safeStorageSet(KEYS.MISTAKES, this.sessionState.mistakes);
+    safeStorageSet(KEYS.BOOKMARKS, this.sessionState.bookmarks);
+    if (this.sessionState.theme === 'light' || this.sessionState.theme === 'dark') {
+      safeStorageSet(KEYS.THEME, this.sessionState.theme);
+    }
+  },
+
+  applyServerSession(data, options = {}) {
+    if (!data || typeof data !== 'object') return;
+    const {
+      restoreLearnPosition = false,
+      applyTheme = false,
+      skipActiveExam = false,
+      skipRender = false
+    } = options;
+
+    this.sessionState.session_id = data.session_id || 'default';
+    this.sessionState.session_name = data.session_name || 'Sesja główna';
+    this.sessionState.is_empty = Boolean(data.is_empty);
+    this.sessionState.stats = (data.stats && typeof data.stats === 'object') ? data.stats : this.sessionState.stats;
+    this.sessionState.mistakes = (data.mistakes && typeof data.mistakes === 'object') ? data.mistakes : {};
+    this.sessionState.bookmarks = Array.isArray(data.bookmarks) ? data.bookmarks.map(String) : [];
+    this.sessionState.learn_state = (data.learn_state && typeof data.learn_state === 'object')
+      ? data.learn_state
+      : { scope: 'ALL', category: 'ALL', currentIndex: 0, currentQuestionId: null, answeredMap: {} };
+
+    if (!skipActiveExam) {
+      this.sessionState.active_exam = (data.active_exam && typeof data.active_exam === 'object') ? data.active_exam : null;
+    }
+    this.sessionState.exam_history = Array.isArray(data.exam_history) ? data.exam_history : [];
+    this.sessionState.theme = (data.theme === 'light' || data.theme === 'dark') ? data.theme : this.sessionState.theme;
+    this.sessionState.updated_at = data.updated_at || this.sessionState.updated_at;
+
+    this.learnState.answeredMap = (this.sessionState.learn_state.answeredMap && typeof this.sessionState.learn_state.answeredMap === 'object')
+      ? this.sessionState.learn_state.answeredMap
+      : {};
+
+    if (applyTheme && (data.theme === 'light' || data.theme === 'dark')) {
+      this.applyThemeClass(data.theme === 'dark');
+    }
+
+    if (restoreLearnPosition) {
+      const ls = this.sessionState.learn_state;
+      const validScope = ['ALL', 'E', 'D'].includes(String(ls.scope || '').toUpperCase())
+        ? String(ls.scope).toUpperCase()
+        : 'ALL';
+      this.learnState.scope = validScope;
+      updateLearnScopeButtonsUI(validScope);
+
+      const availableCats = new Set(this.categories.map(c => c.category || c.name || c));
+      const restoredCat = (ls.category && (ls.category === 'ALL' || availableCats.has(ls.category)))
+        ? ls.category
+        : 'ALL';
+      this.learnState.category = restoredCat;
+      const catSelect = document.getElementById('learn-category-select');
+      if (catSelect) catSelect.value = restoredCat;
+
+      this.filterLearnQuestions({
+        preservePosition: true,
+        targetIndex: Number(ls.currentIndex) || 0,
+        targetQuestionId: ls.currentQuestionId ? String(ls.currentQuestionId) : null,
+        skipRender
+      });
+    }
+
+    this.mirrorSessionToLocalCache();
+    this.updateReviewBadges();
+  },
+
+  initLifecycleListeners() {
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        this.refreshSessionOnResume();
+      }
+    });
+
+    const flushActiveExam = () => {
+      if (this.examState.status === 'running') {
+        const payload = JSON.stringify({ active_exam: this.buildActiveExamPayload() });
+        if (navigator.sendBeacon) {
+          try {
+            const blob = new Blob([payload], { type: 'application/json' });
+            navigator.sendBeacon('/api/session/active-exam', blob);
+            return;
+          } catch (e) {}
+        }
+        try {
+          fetch('/api/session/active-exam', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: payload,
+            keepalive: true
+          });
+        } catch (e) {}
+      }
+    };
+
+    window.addEventListener('pagehide', flushActiveExam);
+    window.addEventListener('beforeunload', flushActiveExam);
+  },
+
+  async refreshSessionOnResume() {
+    const data = await this.sessionApi.getSession();
+    if (!data) return;
+
+    if (data.updated_at && data.updated_at === this.sessionState.updated_at) {
+      return;
+    }
+
+    const isExamRunning = this.examState.status === 'running';
+    this.applyServerSession(data, {
+      restoreLearnPosition: !isExamRunning && (this.currentView !== 'learn' || !this.learnState.answered),
+      applyTheme: true,
+      skipActiveExam: isExamRunning
+    });
+
+    if (this.currentView === 'learn') {
+      this.renderLearnQuestion();
+    } else if (this.currentView === 'exam' && this.examState.status === 'idle') {
+      renderExamStartScreenView(this.sessionState.active_exam);
+    } else if (this.currentView === 'review' && !this.reviewState.activeDrill) {
+      this.renderReviewView();
+    } else if (this.currentView === 'knowledge') {
+      this.filterKnowledgeBase();
+    } else if (this.currentView === 'stats') {
+      this.renderStatsView();
+    }
+  },
+
+  // --- THEME MANAGEMENT ---
+  applyThemeClass(isDark) {
+    if (isDark) {
+      document.documentElement.classList.add('dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+    }
+  },
+
+  initTheme() {
+    try {
+      const savedTheme = readLocalTheme();
+      const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      this.applyThemeClass(savedTheme === 'dark' || (!savedTheme && prefersDark));
+    } catch (e) {
+      console.warn('Theme init fallback', e);
+    }
+  },
+
+  async toggleTheme() {
+    const isDark = document.documentElement.classList.toggle('dark');
+    const themeVal = isDark ? 'dark' : 'light';
+    this.sessionState.theme = themeVal;
+    safeStorageSet(KEYS.THEME, themeVal);
+    renderLucide();
+
+    const updated = await this.sessionApi.updateTheme(themeVal);
+    if (updated) {
+      this.applyServerSession(updated);
+    }
+  },
+
+  // --- SESSION-BACKED ACCESSORS & MUTATIONS ---
+  getMistakes() {
+    return this.sessionState.mistakes || {};
+  },
+
+  getBookmarks() {
+    return this.sessionState.bookmarks || [];
+  },
+
+  getStats() {
+    return this.sessionState.stats || {
+      totalAnswered: 0,
+      totalCorrect: 0,
+      examsAttempted: 0,
+      examsPassed: 0,
+      categories: {}
+    };
+  },
+
+  isBookmarked(questionId) {
+    return this.getBookmarks().includes(String(questionId));
+  },
+
+  async recordMistake(questionId) {
+    const qIdStr = String(questionId);
+    const mistakes = this.getMistakes();
+    const current = mistakes[qIdStr] || { count: 0, date: new Date().toISOString() };
+    current.count = (Number(current.count) || 0) + 1;
+    current.date = new Date().toISOString();
+    current.mastered = false;
+    mistakes[qIdStr] = current;
+    this.sessionState.mistakes = mistakes;
+    this.mirrorSessionToLocalCache();
+    this.updateReviewBadges();
+
+    const updated = await this.sessionApi.addMistake(qIdStr);
+    if (updated) {
+      this.applyServerSession(updated);
+    }
+  },
+
+  async removeMistake(questionId) {
+    const qIdStr = String(questionId);
+    if (this.sessionState.mistakes[qIdStr]) {
+      delete this.sessionState.mistakes[qIdStr];
+      this.mirrorSessionToLocalCache();
+      this.updateReviewBadges();
+    }
+
+    const updated = await this.sessionApi.removeMistake(qIdStr);
+    if (updated) {
+      this.applyServerSession(updated);
+    }
+    if (this.currentView === 'review') {
+      this.renderReviewView();
+    }
+  },
+
+  clearAllMistakes() {
+    this.showConfirmModal({
+      title: 'Wyczyścić Centrum Powtórek?',
+      message: 'Wszystkie zapisane błędne pytania zostaną usunięte z listy powtórek na wszystkich urządzeniach.',
+      confirmLabel: 'Tak, wyczyść listę',
+      onConfirm: async () => {
+        this.sessionState.mistakes = {};
+        safeStorageRemove(KEYS.MISTAKES);
+        this.updateReviewBadges();
+        this.renderReviewView();
+
+        const updated = await this.sessionApi.clearMistakes();
+        if (updated) {
+          this.applyServerSession(updated);
+        }
+        showToast('Wyczyszczono listę powtórek', 'info');
+      }
+    });
+  },
+
+  async toggleBookmark(questionId) {
+    const qIdStr = String(questionId);
+    const bookmarks = [...this.getBookmarks()];
+    const index = bookmarks.indexOf(qIdStr);
+    let added = false;
+    if (index >= 0) {
+      bookmarks.splice(index, 1);
+    } else {
+      bookmarks.push(qIdStr);
+      added = true;
+    }
+    this.sessionState.bookmarks = bookmarks;
+    this.mirrorSessionToLocalCache();
+    this.updateReviewBadges();
+
+    if (this.currentView === 'learn') this.renderLearnQuestion();
+    if (this.currentView === 'review') this.renderReviewView();
+    if (this.currentView === 'knowledge') this.filterKnowledgeBase();
+
+    const updated = await this.sessionApi.toggleBookmark(qIdStr);
+    if (updated) {
+      this.applyServerSession(updated);
+      added = Boolean(updated.bookmarked);
+      if (this.currentView === 'learn') this.renderLearnQuestion();
+      if (this.currentView === 'review') this.renderReviewView();
+      if (this.currentView === 'knowledge') this.filterKnowledgeBase();
+    }
+    showToast(added ? 'Dodano do zakładek' : 'Usunięto z zakładek', added ? 'success' : 'info');
+  },
+
+  resetAllStats() {
+    this.showConfirmModal({
+      title: 'Zresetować statystyki postępu?',
+      message: 'Licznik rozwiązanych pytań, skuteczność oraz statystyki wg działów zostaną wyzerowane.',
+      confirmLabel: 'Tak, zresetuj',
+      onConfirm: async () => {
+        this.sessionState.stats = {
+          totalAnswered: 0,
+          totalCorrect: 0,
+          examsAttempted: 0,
+          examsPassed: 0,
+          categories: {}
+        };
+        safeStorageRemove(KEYS.STATS);
+        this.renderStatsView();
+
+        const updated = await this.sessionApi.resetStats();
+        if (updated) {
+          this.applyServerSession(updated);
+          this.renderStatsView();
+        }
+        showToast('Statystyki zostały zresetowane', 'info');
+      }
+    });
+  },
+
+  clearExamHistory() {
+    this.showConfirmModal({
+      title: 'Wyczyścić historię egzaminów?',
+      message: 'Wszystkie zapisane wyniki i podglądy wcześniejszych symulacji egzaminów zostaną trwale usunięte.',
+      confirmLabel: 'Tak, wyczyść historię',
+      onConfirm: async () => {
+        this.sessionState.exam_history = [];
+        this.renderStatsView();
+
+        const updated = await this.sessionApi.clearExamHistory();
+        if (updated) {
+          this.applyServerSession(updated);
+          this.renderStatsView();
+        }
+        showToast('Historia egzaminów została wyczyszczona', 'info');
+      }
+    });
+  },
+
+  updateReviewBadges() {
+    const mistakeIds = Object.keys(this.getMistakes());
+    const bookmarkIds = this.getBookmarks();
+    const total = new Set([...mistakeIds, ...bookmarkIds]).size;
+
+    const badge = document.getElementById('review-badge');
+    const mobileBadge = document.getElementById('mobile-review-badge');
+    const reviewPill = document.getElementById('review-count-pill');
+
+    if (badge) {
+      if (total > 0) {
+        badge.textContent = total;
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+    }
+
+    if (mobileBadge) {
+      if (total > 0) {
+        mobileBadge.classList.remove('hidden');
+      } else {
+        mobileBadge.classList.add('hidden');
+      }
+    }
+
+    if (reviewPill) {
+      reviewPill.textContent = `${total} pytań`;
+    }
+  },
+
+  // --- DATA LOADING ---
+  async loadData({ skipInitialRender = false } = {}) {
+    try {
+      const catRes = await fetch('/api/categories');
+      if (catRes.ok) {
+        const catData = await catRes.json();
+        this.categories = Array.isArray(catData) ? catData : (catData.categories || []);
+      }
+    } catch (e) {
+      console.warn('API /api/categories unavailable, extracting from questions.', e);
+    }
+
+    try {
+      const qRes = await fetch('/api/questions');
+      if (qRes.ok) {
+        const qData = await qRes.json();
+        this.allQuestions = Array.isArray(qData) ? qData : (qData.questions || []);
+      } else {
+        throw new Error(`HTTP ${qRes.status}`);
+      }
+    } catch (e) {
+      console.error('Failed to load questions from /api/questions:', e);
+      showToast('Nie udało się pobrać bazy pytań z serwera', 'error');
+    }
+
+    if ((!this.categories || this.categories.length === 0) && this.allQuestions.length > 0) {
+      const catMap = {};
+      this.allQuestions.forEach(q => {
+        catMap[q.category] = (catMap[q.category] || 0) + 1;
+      });
+      this.categories = Object.keys(catMap).map(c => ({ category: c, count: catMap[c] }));
+    }
+
+    this.populateCategorySelects();
+    this.filterLearnQuestions({ skipRender: skipInitialRender });
+    this.filterKnowledgeBase({ skipRender: skipInitialRender });
+  },
+
+  populateCategorySelects() {
+    const learnSelect = document.getElementById('learn-category-select');
+    const knowSelect = document.getElementById('knowledge-category-select');
+    if (!learnSelect || !knowSelect) return;
+
+    const optsHtml = [`<option value="ALL">Wszystkie działy (${this.allQuestions.length} pytań)</option>`];
+    this.categories.forEach(cat => {
+      const name = cat.category || cat.name || cat;
+      const count = cat.count !== undefined ? cat.count : this.allQuestions.filter(q => q.category === name).length;
+      optsHtml.push(`<option value="${escapeHtml(name)}">${escapeHtml(name)} (${count})</option>`);
+    });
+
+    learnSelect.innerHTML = optsHtml.join('');
+    knowSelect.innerHTML = optsHtml.join('');
+  },
+
+  // --- NAVIGATION ---
+  navigate(view) {
+    this.currentView = view;
+
+    const views = ['learn', 'exam', 'review', 'knowledge', 'stats'];
+    views.forEach(v => {
+      const btn = document.getElementById(`nav-btn-${v}`);
+      const sec = document.getElementById(`view-${v}`);
+      if (btn) {
+        if (v === view) {
+          btn.className = 'nav-tab px-3.5 py-1.5 rounded-lg text-sm font-semibold flex items-center gap-2 transition-all text-blue-700 dark:text-blue-300 bg-white dark:bg-slate-700 shadow-sm';
+        } else {
+          btn.className = 'nav-tab px-3.5 py-1.5 rounded-lg text-sm font-semibold flex items-center gap-2 transition-all text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white';
+        }
+      }
+      if (sec) {
+        sec.classList.toggle('hidden', v !== view);
+      }
+    });
+
+    document.querySelectorAll('.mobile-nav-btn').forEach(btn => {
+      const btnView = btn.getAttribute('data-view');
+      if (btnView === view) {
+        btn.className = 'mobile-nav-btn flex flex-col items-center gap-0.5 text-blue-600 dark:text-blue-400';
+      } else {
+        btn.className = 'mobile-nav-btn flex flex-col items-center gap-0.5 text-slate-500 dark:text-slate-400';
+      }
+    });
+
+    if (view === 'learn') {
+      this.renderLearnQuestion();
+    } else if (view === 'exam') {
+      if (this.examState.status === 'idle') {
+        renderExamStartScreenView(this.sessionState.active_exam);
+      }
+    } else if (view === 'review') {
+      this.renderReviewView();
+    } else if (view === 'knowledge') {
+      this.filterKnowledgeBase();
+    } else if (view === 'stats') {
+      this.renderStatsView();
+    }
+
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    renderLucide();
+  },
+
+  // --- TRYB NAUKI ---
+  setLearnScope(scope) {
+    this.learnState.scope = scope;
+    updateLearnScopeButtonsUI(scope);
+    this.filterLearnQuestions();
+    this.syncLearnPositionToServer();
+  },
+
+  setLearnCategory(cat) {
+    this.learnState.category = cat;
+    this.filterLearnQuestions();
+    this.syncLearnPositionToServer();
+  },
+
+  resetLearnFilters() {
+    this.learnState.scope = 'ALL';
+    this.learnState.category = 'ALL';
+    updateLearnScopeButtonsUI('ALL');
+    const catSelect = document.getElementById('learn-category-select');
+    if (catSelect) catSelect.value = 'ALL';
+    this.filterLearnQuestions();
+    this.syncLearnPositionToServer();
+    showToast('Zresetowano filtry trybu nauki', 'info');
+  },
+
+  filterLearnQuestions(options = {}) {
+    const { preservePosition = false, targetIndex = 0, targetQuestionId = null, skipRender = false } = options;
+    const { scope, category } = this.learnState;
+    let filtered = [...this.allQuestions];
+
+    if (scope !== 'ALL') {
+      filtered = filtered.filter(q => q.scope === scope || q.scope === 'ALL');
+    }
+
+    if (category !== 'ALL') {
+      filtered = filtered.filter(q => q.category === category);
+    }
+
+    this.learnState.filteredQuestions = filtered;
+
+    let nextIndex = 0;
+    if (preservePosition && filtered.length > 0) {
+      if (targetQuestionId !== null) {
+        const foundIdx = filtered.findIndex(q => String(q.id) === String(targetQuestionId));
+        nextIndex = foundIdx >= 0 ? foundIdx : Math.max(0, Math.min(targetIndex, filtered.length - 1));
+      } else {
+        nextIndex = Math.max(0, Math.min(targetIndex, filtered.length - 1));
+      }
+    }
+
+    this.learnState.currentIndex = nextIndex;
+    this.learnState.selectedOption = null;
+    this.learnState.answered = false;
+
+    if (!skipRender) {
+      this.renderLearnQuestion();
+    }
+  },
+
+  async syncLearnPositionToServer() {
+    const { scope, category, filteredQuestions, currentIndex } = this.learnState;
+    const currentQ = filteredQuestions[currentIndex] || null;
+    const updated = await this.sessionApi.updateLearnPosition({
+      scope,
+      category,
+      currentIndex,
+      currentQuestionId: currentQ ? String(currentQ.id) : null
+    });
+    if (updated) {
+      this.applyServerSession(updated);
+    }
+  },
+
+  renderLearnQuestion() {
+    renderLearnView({
+      learnState: this.learnState,
+      isBookmarked: (qId) => this.isBookmarked(qId)
+    });
+  },
+
+  async selectLearnOption(optId) {
+    if (this.learnState.answered) return;
+    const { filteredQuestions, currentIndex } = this.learnState;
+    const q = filteredQuestions[currentIndex];
+    if (!q) return;
+
+    const isCorrect = String(optId) === String(q.correct_option_id);
+    this.learnState.selectedOption = optId;
+    this.learnState.answered = true;
+
+    if (isCorrect) {
+      soundfx.playSuccess();
+    } else {
+      soundfx.playError();
+    }
+
+    const qIdStr = String(q.id);
+    this.learnState.answeredMap[qIdStr] = {
+      selectedOption: String(optId),
+      isCorrect,
+      updatedAt: new Date().toISOString()
+    };
+    this.applyLocalAnswerStats(q, isCorrect);
+    if (!isCorrect) {
+      const existing = this.sessionState.mistakes[qIdStr] || { count: 0, date: new Date().toISOString() };
+      this.sessionState.mistakes[qIdStr] = {
+        count: (Number(existing.count) || 0) + 1,
+        date: new Date().toISOString(),
+        mastered: false
+      };
+    }
+    this.mirrorSessionToLocalCache();
+    this.updateReviewBadges();
+    this.renderLearnQuestion();
+
+    const updated = await this.sessionApi.postLearnAnswer({
+      questionId: qIdStr,
+      selectedOption: String(optId),
+      isCorrect,
+      category: q.category
+    });
+    if (updated) {
+      this.applyServerSession(updated);
+    }
+  },
+
+  applyLocalAnswerStats(question, isCorrect) {
+    const stats = this.getStats();
+    stats.totalAnswered = (Number(stats.totalAnswered) || 0) + 1;
+    if (isCorrect) stats.totalCorrect = (Number(stats.totalCorrect) || 0) + 1;
+    if (question && question.category) {
+      if (!stats.categories[question.category]) {
+        stats.categories[question.category] = { answered: 0, correct: 0 };
+      }
+      stats.categories[question.category].answered += 1;
+      if (isCorrect) stats.categories[question.category].correct += 1;
+    }
+    this.sessionState.stats = stats;
+  },
+
+  nextLearnQuestion() {
+    const { filteredQuestions, currentIndex } = this.learnState;
+    if (currentIndex < filteredQuestions.length - 1) {
+      this.learnState.currentIndex += 1;
+      this.learnState.selectedOption = null;
+      this.learnState.answered = false;
+      this.renderLearnQuestion();
+      this.syncLearnPositionToServer();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  },
+
+  prevLearnQuestion() {
+    const { currentIndex } = this.learnState;
+    if (currentIndex > 0) {
+      this.learnState.currentIndex -= 1;
+      this.learnState.selectedOption = null;
+      this.learnState.answered = false;
+      this.renderLearnQuestion();
+      this.syncLearnPositionToServer();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  },
+
+  randomLearnQuestion() {
+    const { filteredQuestions } = this.learnState;
+    if (filteredQuestions.length <= 1) return;
+    const newIdx = Math.floor(Math.random() * filteredQuestions.length);
+    this.learnState.currentIndex = newIdx;
+    this.learnState.selectedOption = null;
+    this.learnState.answered = false;
+    this.renderLearnQuestion();
+    this.syncLearnPositionToServer();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  },
+
+  // --- TRYB SYMULACJI EGZAMINU ---
+  selectExamScope(val) {
+    updateExamScopeCardsUI(val);
+  },
+
+  buildActiveExamPayload() {
+    return {
+      examId: this.examState.examId,
+      scope: this.examState.scope,
+      questions: this.examState.questions,
+      currentIndex: this.examState.currentIndex,
+      userAnswers: this.examState.userAnswers,
+      flagged: this.examState.flagged,
+      durationSeconds: this.examState.durationSeconds,
+      remainingSeconds: this.examState.remainingSeconds,
+      startedAt: this.examState.startedAt,
+      updatedAt: new Date().toISOString()
+    };
+  },
+
+  async syncActiveExamToServer() {
+    if (this.examState.status !== 'running') return;
+    const payload = this.buildActiveExamPayload();
+    this.sessionState.active_exam = payload;
+    const updated = await this.sessionApi.syncActiveExam(payload);
+    if (updated && this.examState.status === 'running') {
+      this.applyServerSession(updated, { skipActiveExam: false });
+    }
+  },
+
+  resumeActiveExam() {
+    const active = this.sessionState.active_exam;
+    if (!active || !Array.isArray(active.questions) || active.questions.length === 0) {
+      showToast('Brak aktywnego egzaminu do wznowienia.', 'warning');
+      renderExamStartScreenView(this.sessionState.active_exam);
+      return;
+    }
+
+    this.sessionApi.bumpExamGeneration();
+    this.examState.status = 'running';
+    this.examState.examId = active.examId || ('exam-' + Date.now());
+    this.examState.scope = active.scope || 'ALL';
+    this.examState.questions = active.questions;
+    this.examState.currentIndex = Math.max(0, Math.min(Number(active.currentIndex) || 0, active.questions.length - 1));
+    this.examState.userAnswers = (active.userAnswers && typeof active.userAnswers === 'object') ? { ...active.userAnswers } : {};
+    this.examState.flagged = (active.flagged && typeof active.flagged === 'object') ? { ...active.flagged } : {};
+    this.examState.durationSeconds = Number(active.durationSeconds) || 20 * 60;
+    this.examState.remainingSeconds = Math.max(1, Number(active.remainingSeconds) || 20 * 60);
+    this.examState.startedAt = active.startedAt || new Date().toISOString();
+
+    document.getElementById('exam-screen-start').classList.add('hidden');
+    document.getElementById('exam-screen-results').classList.add('hidden');
+    document.getElementById('exam-screen-running').classList.remove('hidden');
+
+    this.startExamTimer();
+    renderExamQuestionView(this.examState);
+    renderExamGridView(this.examState);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    showToast('Wznowiono zapisany egzamin', 'info');
+  },
+
+  abandonActiveExam() {
+    this.showConfirmModal({
+      title: 'Porzucić zapisany egzamin?',
+      message: 'Niezakończona symulacja egzaminu zostanie usunięta bez zapisywania wyniku.',
+      confirmLabel: 'Tak, porzuć egzamin',
+      onConfirm: async () => {
+        this.sessionState.active_exam = null;
+        const updated = await this.sessionApi.clearActiveExam();
+        if (updated) {
+          this.applyServerSession(updated);
+        }
+        renderExamStartScreenView(this.sessionState.active_exam);
+        showToast('Porzucono poprzedni egzamin', 'info');
+      }
+    });
+  },
+
+  async startExam() {
+    const selectedScopeEl = document.querySelector('input[name="exam-scope-choice"]:checked');
+    const scope = selectedScopeEl ? selectedScopeEl.value : 'ALL';
+
+    let examQuestions = [];
+    try {
+      const res = await fetch(`/api/exam?scope=${encodeURIComponent(scope)}`);
+      if (res.ok) {
+        const data = await res.json();
+        examQuestions = data.questions || [];
+      } else {
+        throw new Error(`HTTP ${res.status}`);
+      }
+    } catch (e) {
+      console.warn('Fallback to local balanced generation for exam', e);
+      examQuestions = this.generateLocalExam(scope, 15);
+    }
+
+    if (examQuestions.length === 0) {
+      showToast('Brak pytań do wygenerowania egzaminu!', 'error');
+      return;
+    }
+
+    this.sessionApi.bumpExamGeneration();
+    this.examState.examId = 'exam-' + Date.now();
+    this.examState.scope = scope;
+    this.examState.status = 'running';
+    this.examState.questions = examQuestions;
+    this.examState.userAnswers = {};
+    this.examState.flagged = {};
+    this.examState.currentIndex = 0;
+    this.examState.durationSeconds = 20 * 60;
+    this.examState.remainingSeconds = 20 * 60;
+    this.examState.startedAt = new Date().toISOString();
+
+    document.getElementById('exam-screen-start').classList.add('hidden');
+    document.getElementById('exam-screen-results').classList.add('hidden');
+    document.getElementById('exam-screen-running').classList.remove('hidden');
+
+    this.startExamTimer();
+    renderExamQuestionView(this.examState);
+    renderExamGridView(this.examState);
+    this.syncActiveExamToServer();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  },
+
+  generateLocalExam(scope, count = 15) {
+    let pool = this.allQuestions;
+    if (scope !== 'ALL') {
+      pool = pool.filter(q => q.scope === scope || q.scope === 'ALL');
+    }
+
+    const catMap = {};
+    pool.forEach(q => {
+      if (!catMap[q.category]) catMap[q.category] = [];
+      catMap[q.category].push(q);
+    });
+
+    const categories = Object.keys(catMap);
+    const selected = [];
+    let catIdx = 0;
+
+    const shuffledPool = {};
+    categories.forEach(c => {
+      shuffledPool[c] = [...catMap[c]].sort(() => 0.5 - Math.random());
+    });
+
+    while (selected.length < count && selected.length < pool.length) {
+      const cat = categories[catIdx % categories.length];
+      if (shuffledPool[cat] && shuffledPool[cat].length > 0) {
+        selected.push(shuffledPool[cat].pop());
+      }
+      catIdx++;
+    }
+
+    return selected;
+  },
+
+  startExamTimer() {
+    if (this.examState.timerInterval) clearInterval(this.examState.timerInterval);
+
+    const updateDisplay = () => {
+      const remaining = this.examState.remainingSeconds;
+      const minutes = Math.floor(remaining / 60);
+      const seconds = remaining % 60;
+      const textEl = document.getElementById('exam-timer-text');
+      const badgeEl = document.getElementById('exam-timer-badge');
+
+      if (textEl) {
+        textEl.textContent = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+      }
+
+      if (badgeEl) {
+        if (remaining <= 3 * 60) {
+          badgeEl.className = 'px-3.5 py-1.5 rounded-xl bg-rose-100 dark:bg-rose-950/80 border border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-300 pulse-danger flex items-center gap-2';
+        } else {
+          badgeEl.className = 'px-3.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center gap-2 text-slate-800 dark:text-slate-200';
+        }
+      }
+
+      if (remaining <= 0) {
+        clearInterval(this.examState.timerInterval);
+        showToast('Czas minął! Egzamin został automatycznie zakończony.', 'warning');
+        this.finishExamNow();
+      }
+    };
+
+    updateDisplay();
+    this.examState.timerInterval = setInterval(() => {
+      this.examState.remainingSeconds -= 1;
+      updateDisplay();
+      if (this.examState.remainingSeconds > 0 && this.examState.remainingSeconds % 10 === 0) {
+        this.syncActiveExamToServer();
+      }
+    }, 1000);
+  },
+
+  jumpToExamQuestion(index) {
+    if (index >= 0 && index < this.examState.questions.length) {
+      this.examState.currentIndex = index;
+      renderExamQuestionView(this.examState);
+      renderExamGridView(this.examState);
+      this.syncActiveExamToServer();
+    }
+  },
+
+  selectExamOption(optId) {
+    const { questions, currentIndex } = this.examState;
+    const q = questions[currentIndex];
+    if (!q) return;
+
+    this.examState.userAnswers[String(q.id)] = optId;
+    renderExamQuestionView(this.examState);
+    renderExamGridView(this.examState);
+    this.syncActiveExamToServer();
+  },
+
+  toggleExamFlag() {
+    const { questions, currentIndex, flagged } = this.examState;
+    const q = questions[currentIndex];
+    if (!q) return;
+
+    const qid = String(q.id);
+    flagged[qid] = !flagged[qid];
+    renderExamQuestionView(this.examState);
+    renderExamGridView(this.examState);
+    this.syncActiveExamToServer();
+  },
+
+  nextExamQuestion() {
+    const { questions, currentIndex } = this.examState;
+    if (currentIndex < questions.length - 1) {
+      this.examState.currentIndex += 1;
+      renderExamQuestionView(this.examState);
+      renderExamGridView(this.examState);
+      this.syncActiveExamToServer();
+    } else {
+      this.confirmEndExam();
+    }
+  },
+
+  prevExamQuestion() {
+    const { currentIndex } = this.examState;
+    if (currentIndex > 0) {
+      this.examState.currentIndex -= 1;
+      renderExamQuestionView(this.examState);
+      renderExamGridView(this.examState);
+      this.syncActiveExamToServer();
+    }
+  },
+
+  confirmEndExam() {
+    const { questions, userAnswers } = this.examState;
+    const answeredCount = Object.keys(userAnswers).length;
+    const unanswered = questions.length - answeredCount;
+
+    const modal = document.getElementById('modal-confirm-exam-end');
+    const warningText = document.getElementById('modal-unanswered-warning');
+
+    if (warningText) {
+      if (unanswered > 0) {
+        warningText.textContent = `Uwaga: Masz jeszcze ${unanswered} pytań bez udzielonej odpowiedzi!`;
+        warningText.classList.remove('hidden');
+      } else {
+        warningText.classList.add('hidden');
+      }
+    }
+
+    if (modal) {
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+  },
+
+  closeConfirmExamEndModal() {
+    const modal = document.getElementById('modal-confirm-exam-end');
+    if (modal) {
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+  },
+
+  async finishExamNow() {
+    if (this.examState.status !== 'running') return;
+    this.closeConfirmExamEndModal();
+    if (this.examState.timerInterval) clearInterval(this.examState.timerInterval);
+
+    this.examState.status = 'completed';
+    this.examState.finishedAt = new Date().toISOString();
+
+    const { examId, scope, questions, userAnswers, durationSeconds, remainingSeconds, startedAt, finishedAt } = this.examState;
+    const timeSpentSeconds = Math.max(0, (Number(durationSeconds) || 1200) - Math.max(0, Number(remainingSeconds) || 0));
+
+    let score = 0;
+    const mistakesThisExam = [];
+
+    questions.forEach(q => {
+      const userChoice = userAnswers[String(q.id)];
+      const isCorrect = userChoice !== undefined && String(userChoice) === String(q.correct_option_id);
+      if (isCorrect) {
+        score += 1;
+      } else {
+        mistakesThisExam.push(q);
+        const existing = this.sessionState.mistakes[String(q.id)] || { count: 0, date: finishedAt };
+        this.sessionState.mistakes[String(q.id)] = {
+          count: (Number(existing.count) || 0) + 1,
+          date: finishedAt,
+          mastered: false
+        };
+      }
+      this.applyLocalAnswerStats(q, isCorrect);
+    });
+
+    const total = questions.length;
+    const percent = total > 0 ? Math.round((score / total) * 100) : 0;
+    const passed = percent >= 80;
+
+    this.sessionState.stats.examsAttempted = (Number(this.sessionState.stats.examsAttempted) || 0) + 1;
+    if (passed) {
+      this.sessionState.stats.examsPassed = (Number(this.sessionState.stats.examsPassed) || 0) + 1;
+    }
+    this.sessionState.active_exam = null;
+
+    this.examState.score = score;
+    this.examState.passed = passed;
+    this.examState.mistakes = mistakesThisExam;
+
+    this.mirrorSessionToLocalCache();
+    this.updateReviewBadges();
+
+    document.getElementById('exam-screen-running').classList.add('hidden');
+    document.getElementById('exam-screen-results').classList.remove('hidden');
+
+    renderExamResultsView(this.examState, { score, total, percent, passed, timeSpentSeconds });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+
+    const updated = await this.sessionApi.completeExam({
+      examId,
+      scope,
+      questions,
+      userAnswers,
+      durationSeconds,
+      remainingSeconds: Math.max(0, Number(remainingSeconds) || 0),
+      timeSpentSeconds,
+      startedAt,
+      finishedAt
+    });
+    if (updated) {
+      this.applyServerSession(updated);
+    }
+  },
+
+  async addExamErrorsToReview() {
+    const mistakes = this.examState.mistakes || [];
+    if (mistakes.length === 0) {
+      showToast('Brak błędnych pytań w tym podejściu! Wszystko zaliczone.', 'success');
+      return;
+    }
+
+    const qids = mistakes.map(q => String(q.id));
+    const updated = await this.sessionApi.addMistakesBatch(qids);
+    if (updated) {
+      this.applyServerSession(updated);
+    }
+    showToast(`Zapisano ${mistakes.length} błędnych pytań w Centrum Powtórek!`, 'success');
+  },
+
+  resetExamToStart() {
+    document.getElementById('exam-screen-results').classList.add('hidden');
+    document.getElementById('exam-screen-running').classList.add('hidden');
+    document.getElementById('exam-screen-start').classList.remove('hidden');
+    this.examState.status = 'idle';
+    renderExamStartScreenView(this.sessionState.active_exam);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  },
+
+  // --- CENTRUM POWTÓREK ---
+  renderReviewView() {
+    renderReviewListView({
+      allQuestions: this.allQuestions,
+      mistakes: this.getMistakes(),
+      bookmarks: this.getBookmarks(),
+      reviewState: this.reviewState
+    });
+  },
+
+  startReviewDrill() {
+    const mistakes = this.getMistakes();
+    const bookmarks = this.getBookmarks();
+    const questionIdSet = new Set([...Object.keys(mistakes), ...bookmarks]);
+    const questions = this.allQuestions.filter(q => questionIdSet.has(String(q.id)));
+
+    if (questions.length === 0) return;
+
+    this.reviewState.activeDrill = true;
+    this.reviewState.drillQuestions = questions.sort(() => 0.5 - Math.random());
+    this.reviewState.drillIndex = 0;
+    this.reviewState.drillAnswered = false;
+    this.reviewState.drillSelectedOption = null;
+
+    this.renderReviewView();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  },
+
+  stopReviewDrill() {
+    this.reviewState.activeDrill = false;
+    this.renderReviewView();
+  },
+
+  async masterAndAdvanceReviewDrill(qId) {
+    await this.removeMistake(qId);
+    this.nextReviewDrillQuestion();
+  },
+
+  selectReviewDrillOption(optId) {
+    if (this.reviewState.drillAnswered) return;
+    const { drillQuestions, drillIndex } = this.reviewState;
+    const q = drillQuestions[drillIndex];
+    if (!q) return;
+
+    const isCorrect = String(optId) === String(q.correct_option_id);
+    this.reviewState.drillSelectedOption = optId;
+    this.reviewState.drillAnswered = true;
+
+    if (isCorrect) {
+      soundfx.playSuccess();
+    } else {
+      soundfx.playError();
+      this.recordMistake(q.id);
+    }
+
+    this.renderReviewView();
+  },
+
+  nextReviewDrillQuestion() {
+    const { drillQuestions, drillIndex } = this.reviewState;
+    if (drillIndex < drillQuestions.length - 1) {
+      this.reviewState.drillIndex += 1;
+      this.reviewState.drillAnswered = false;
+      this.reviewState.drillSelectedOption = null;
+      this.renderReviewView();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } else {
+      showToast('Gratulacje! Ukończyłeś sesję powtórkową.', 'success');
+      this.stopReviewDrill();
+    }
+  },
+
+  // --- BAZA WIEDZY ---
+  handleKnowledgeSearch(term) {
+    this.knowledgeState.searchTerm = term.trim();
+    const clearBtn = document.getElementById('btn-clear-search');
+    if (clearBtn) {
+      clearBtn.classList.toggle('hidden', this.knowledgeState.searchTerm.length === 0);
+    }
+    this.filterKnowledgeBase();
+  },
+
+  clearKnowledgeSearch() {
+    const input = document.getElementById('knowledge-search-input');
+    if (input) input.value = '';
+    this.knowledgeState.searchTerm = '';
+    const clearBtn = document.getElementById('btn-clear-search');
+    if (clearBtn) clearBtn.classList.add('hidden');
+    this.filterKnowledgeBase();
+  },
+
+  clearAllKnowledgeFilters() {
+    this.clearKnowledgeSearch();
+    const scopeEl = document.getElementById('knowledge-scope-select');
+    const catEl = document.getElementById('knowledge-category-select');
+    if (scopeEl) scopeEl.value = 'ALL';
+    if (catEl) catEl.value = 'ALL';
+    this.knowledgeState.scope = 'ALL';
+    this.knowledgeState.category = 'ALL';
+    this.filterKnowledgeBase();
+    showToast('Wyczyszczono filtry wyszukiwania', 'info');
+  },
+
+  handleKnowledgeFilterChange() {
+    const scopeEl = document.getElementById('knowledge-scope-select');
+    const catEl = document.getElementById('knowledge-category-select');
+    if (scopeEl) this.knowledgeState.scope = scopeEl.value;
+    if (catEl) this.knowledgeState.category = catEl.value;
+    this.filterKnowledgeBase();
+  },
+
+  applyKnowledgeTag(term) {
+    const input = document.getElementById('knowledge-search-input');
+    if (input) input.value = term;
+    this.handleKnowledgeSearch(term);
+  },
+
+  filterKnowledgeBase({ skipRender = false } = {}) {
+    this.knowledgeState.filtered = filterKnowledgeQuestions(this.allQuestions, this.knowledgeState);
+    if (!skipRender) {
+      renderKnowledgeView({
+        knowledgeState: this.knowledgeState,
+        isBookmarked: (qId) => this.isBookmarked(qId)
+      });
+    }
+  },
+
+  copyQuestionText(qId) {
+    const q = this.allQuestions.find(item => String(item.id) === String(qId));
+    if (!q) return;
+
+    const opts = (q.options || []).map((opt, i) => {
+      const id = typeof opt === 'object' ? opt.id : String.fromCharCode(65 + i);
+      const text = typeof opt === 'object' ? opt.text : opt;
+      return `${id}) ${text}`;
+    }).join('\n');
+
+    const textToCopy = `Pytanie SEP G1: ${q.question}\n\nOpcje:\n${opts}\n\nPrawidłowa odpowiedź: ${q.correct_option_id}\nNorma: ${q.explanation?.legal_norm || '-'}`;
+
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(textToCopy).then(() => {
+        showToast('Skopiowano treść pytania do schowka', 'success');
+      }).catch(() => {
+        showToast('Nie udało się skopiować do schowka', 'error');
+      });
+    }
+  },
+
+  // --- STATYSTYKI I HISTORIA ---
+  renderStatsView() {
+    renderStatsViewPanel({
+      stats: this.getStats(),
+      mistakes: this.getMistakes(),
+      history: this.sessionState.exam_history || [],
+      categories: this.categories,
+      uniqueLearnCount: Object.keys(this.learnState.answeredMap || {}).length,
+      totalPoolCount: this.allQuestions.length
+    });
+  },
+
+  viewExamHistoryDetail(examId) {
+    const history = this.sessionState.exam_history || [];
+    const entry = history.find(item => String(item.id) === String(examId));
+    if (!entry) {
+      showToast('Nie znaleziono szczegółów wybranego egzaminu.', 'error');
+      return;
+    }
+    openExamHistoryDetailModal(entry);
+  },
+
+  closeExamHistoryDetail() {
+    const modal = document.getElementById('modal-exam-history-detail');
+    if (modal) {
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+  },
+
+  // --- MODALS ---
+  showInfoModal() {
+    const modal = document.getElementById('modal-info');
+    if (modal) {
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+  },
+
+  closeInfoModal() {
+    const modal = document.getElementById('modal-info');
+    if (modal) {
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+  },
+
+  showConfirmModal({ title, message, confirmLabel = 'Potwierdź', onConfirm }) {
+    const modal = document.getElementById('modal-confirm-action');
+    const titleEl = document.getElementById('modal-confirm-action-title');
+    const msgEl = document.getElementById('modal-confirm-action-message');
+    const btnEl = document.getElementById('modal-confirm-action-submit');
+
+    if (titleEl) titleEl.textContent = title || 'Potwierdź operację';
+    if (msgEl) msgEl.textContent = message || '';
+    if (btnEl) btnEl.textContent = confirmLabel;
+
+    pendingConfirmAction = typeof onConfirm === 'function' ? onConfirm : null;
+
+    if (modal) {
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+    renderLucide();
+  },
+
+  closeConfirmModal() {
+    pendingConfirmAction = null;
+    const modal = document.getElementById('modal-confirm-action');
+    if (modal) {
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+  },
+
+  async executeConfirmModal() {
+    const action = pendingConfirmAction;
+    this.closeConfirmModal();
+    if (action) {
+      await action();
+    }
+  },
+
+  // --- CENTRALIZED EVENT DELEGATION ---
+  initEventDelegation() {
+    document.addEventListener('click', (e) => {
+      const target = e.target.closest('[data-action]');
+      if (!target) return;
+
+      const action = target.getAttribute('data-action');
+      switch (action) {
+        case 'navigate':
+          this.navigate(target.getAttribute('data-view'));
+          break;
+        case 'toggle-theme':
+          this.toggleTheme();
+          break;
+        case 'show-info-modal':
+          this.showInfoModal();
+          break;
+        case 'close-info-modal':
+          this.closeInfoModal();
+          break;
+        case 'set-learn-scope':
+          this.setLearnScope(target.getAttribute('data-scope'));
+          break;
+        case 'random-learn-question':
+          this.randomLearnQuestion();
+          break;
+        case 'prev-learn-question':
+          this.prevLearnQuestion();
+          break;
+        case 'next-learn-question':
+          this.nextLearnQuestion();
+          break;
+        case 'reset-learn-filters':
+          this.resetLearnFilters();
+          break;
+        case 'select-learn-option':
+          this.selectLearnOption(target.getAttribute('data-opt'));
+          break;
+        case 'toggle-bookmark':
+          this.toggleBookmark(target.getAttribute('data-id'));
+          break;
+        case 'select-exam-scope':
+          this.selectExamScope(target.getAttribute('data-scope'));
+          break;
+        case 'start-exam':
+          this.startExam();
+          break;
+        case 'resume-active-exam':
+          this.resumeActiveExam();
+          break;
+        case 'abandon-active-exam':
+          this.abandonActiveExam();
+          break;
+        case 'toggle-exam-flag':
+          this.toggleExamFlag();
+          break;
+        case 'confirm-end-exam':
+          this.confirmEndExam();
+          break;
+        case 'close-confirm-exam-end':
+          this.closeConfirmExamEndModal();
+          break;
+        case 'finish-exam-now':
+          this.finishExamNow();
+          break;
+        case 'jump-exam-question':
+          this.jumpToExamQuestion(Number(target.getAttribute('data-idx')));
+          break;
+        case 'select-exam-option':
+          this.selectExamOption(target.getAttribute('data-opt'));
+          break;
+        case 'prev-exam-question':
+          this.prevExamQuestion();
+          break;
+        case 'next-exam-question':
+          this.nextExamQuestion();
+          break;
+        case 'add-exam-errors-to-review':
+          this.addExamErrorsToReview();
+          break;
+        case 'print-page':
+          window.print();
+          break;
+        case 'reset-exam-to-start':
+          this.resetExamToStart();
+          break;
+        case 'start-review-drill':
+          this.startReviewDrill();
+          break;
+        case 'clear-all-mistakes':
+          this.clearAllMistakes();
+          break;
+        case 'remove-mistake':
+          this.removeMistake(target.getAttribute('data-id'));
+          break;
+        case 'select-review-option':
+          this.selectReviewDrillOption(target.getAttribute('data-opt'));
+          break;
+        case 'master-review-question':
+          this.masterAndAdvanceReviewDrill(target.getAttribute('data-id'));
+          break;
+        case 'next-review-drill':
+          this.nextReviewDrillQuestion();
+          break;
+        case 'stop-review-drill':
+          this.stopReviewDrill();
+          break;
+        case 'clear-knowledge-search':
+          this.clearKnowledgeSearch();
+          break;
+        case 'clear-knowledge-filters':
+          this.clearAllKnowledgeFilters();
+          break;
+        case 'apply-knowledge-tag':
+          this.applyKnowledgeTag(target.getAttribute('data-tag'));
+          break;
+        case 'copy-question':
+          this.copyQuestionText(target.getAttribute('data-id'));
+          break;
+        case 'reset-all-stats':
+          this.resetAllStats();
+          break;
+        case 'clear-exam-history':
+          this.clearExamHistory();
+          break;
+        case 'view-exam-history':
+          this.viewExamHistoryDetail(target.getAttribute('data-id'));
+          break;
+        case 'close-exam-history-detail':
+          this.closeExamHistoryDetail();
+          break;
+        case 'close-confirm-action':
+          this.closeConfirmModal();
+          break;
+        case 'execute-confirm-action':
+          this.executeConfirmModal();
+          break;
+        case 'dismiss-toast':
+          if (target.parentElement) target.parentElement.remove();
+          break;
+        default:
+          break;
+      }
+    });
+
+    document.addEventListener('input', (e) => {
+      const target = e.target.closest('[data-action]');
+      if (!target) return;
+      if (target.getAttribute('data-action') === 'knowledge-search') {
+        this.handleKnowledgeSearch(target.value);
+      }
+    });
+
+    document.addEventListener('change', (e) => {
+      const target = e.target.closest('[data-action]');
+      if (!target) return;
+      const action = target.getAttribute('data-action');
+      if (action === 'set-learn-category') {
+        this.setLearnCategory(target.value);
+      } else if (action === 'knowledge-filter-change') {
+        this.handleKnowledgeFilterChange();
+      }
+    });
+  },
+
+  // --- KEYBOARD SHORTCUTS ---
+  initKeyboardShortcuts() {
+    const keyToIndex = {
+      '1': 0, 'A': 0,
+      '2': 1, 'B': 1,
+      '3': 2, 'C': 2,
+      '4': 3, 'D': 3
+    };
+    const fallbackIds = ['A', 'B', 'C', 'D'];
+
+    const resolveOptionId = (question, idx) => {
+      if (!question || !Array.isArray(question.options)) return fallbackIds[idx];
+      const opt = question.options[idx];
+      if (opt && typeof opt === 'object' && opt.id !== undefined) {
+        return String(opt.id);
+      }
+      return fallbackIds[idx];
+    };
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        this.closeInfoModal();
+        this.closeConfirmExamEndModal();
+        this.closeExamHistoryDetail();
+        this.closeConfirmModal();
+        return;
+      }
+
+      if (e.target && (
+        e.target.tagName === 'INPUT' ||
+        e.target.tagName === 'TEXTAREA' ||
+        e.target.tagName === 'SELECT' ||
+        e.target.isContentEditable
+      )) {
+        return;
+      }
+
+      const key = e.key.toUpperCase();
+
+      if (this.currentView === 'learn') {
+        if (key in keyToIndex) {
+          const q = this.learnState.filteredQuestions[this.learnState.currentIndex];
+          if (q) this.selectLearnOption(resolveOptionId(q, keyToIndex[key]));
+        } else if (key === 'ARROWLEFT') {
+          this.prevLearnQuestion();
+        } else if (key === 'ARROWRIGHT' || key === ' ' || (key === 'ENTER' && this.learnState.answered)) {
+          e.preventDefault();
+          this.nextLearnQuestion();
+        }
+      } else if (this.currentView === 'exam' && this.examState.status === 'running') {
+        if (key in keyToIndex) {
+          const q = this.examState.questions[this.examState.currentIndex];
+          if (q) this.selectExamOption(resolveOptionId(q, keyToIndex[key]));
+        } else if (key === 'ARROWLEFT') {
+          this.prevExamQuestion();
+        } else if (key === 'ARROWRIGHT') {
+          this.nextExamQuestion();
+        }
+      }
+    });
+  },
+
+  // --- UTILITIES ---
+  escapeHtml,
+  showToast,
+  renderLucide
+};
+
+window.app = app;
+
+document.addEventListener('DOMContentLoaded', () => {
+  app.init();
+});

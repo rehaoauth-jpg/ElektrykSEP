@@ -1,0 +1,50 @@
+# Version control
+.git
+.gitignore
+
+# Python cache & compiled files
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+env.bak/
+venv.bak/
+
+# Testing & coverage
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+tests/
+
+# Temporary & editor files
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# Docker & CI
+Dockerfile*
+docker-compose*
+.dockerignore
+
+# Documentation & scratch
+*.md
+!README.md
+scratch/
+
+# Local SQLite database runtime files (persisted via volume in docker-compose)
+*.db
+*.db-wal
+*.db-shm
+*.sqlite*

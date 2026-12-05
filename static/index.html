@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="pl" class="h-full">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Egzamin Elektryka SEP G1 (E + D) 2026 - Symulator & Baza Wiedzy</title>
+  <meta name="description" content="Nowoczesna aplikacja przygotowująca do państwowego egzaminu kwalifikacyjnego SEP Grupa 1 (Eksploatacja i Dozór) na rok 2026. Tryb nauki, symulacja egzaminu 20 min, trening błędów i baza wiedzy.">
+  <meta name="theme-color" content="#2563eb">
+
+  <!-- Tailwind CSS CDN + External Config (CSP-compliant, zero inline scripts) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="/static/tailwind-config.js"></script>
+
+  <!-- Local Lucide Icons (offline-ready, no external CDN dependency) -->
+  <script src="/static/vendor/lucide.min.js"></script>
+
+  <!-- Custom CSS -->
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="h-full bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 flex flex-col transition-colors duration-200">
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
+
+  <!-- Header -->
+  <header class="sticky top-0 z-40 bg-white/90 dark:bg-slate-900/90 backdrop-blur border-b border-slate-200 dark:border-slate-800 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+
+      <!-- Brand Logo -->
+      <div class="flex items-center gap-3 cursor-pointer" data-action="navigate" data-view="learn">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 via-indigo-600 to-amber-500 flex items-center justify-center text-white shadow-md shadow-blue-500/20">
+          <i data-lucide="zap" class="w-6 h-6 fill-amber-300 stroke-white"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="font-extrabold text-lg tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-blue-700 via-indigo-700 to-amber-600 dark:from-blue-400 dark:via-indigo-300 dark:to-amber-400">
+              SEP G1 2026
+            </span>
+            <span class="text-xs px-2 py-0.5 font-bold uppercase rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border border-amber-300 dark:border-amber-800">
+              E + D
+            </span>
+          </div>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-none">Eksploatacja &amp; Dozór • Normy 2026</p>
+        </div>
+      </div>
+
+      <!-- Desktop Nav Tabs -->
+      <nav class="hidden md:flex items-center gap-1 bg-slate-100 dark:bg-slate-800/80 p-1.5 rounded-xl border border-slate-200 dark:border-slate-700/60">
+        <button type="button" id="nav-btn-learn" data-action="navigate" data-view="learn" class="nav-tab px-3.5 py-1.5 rounded-lg text-sm font-semibold flex items-center gap-2 transition-all text-blue-700 dark:text-blue-300 bg-white dark:bg-slate-700 shadow-sm">
+          <i data-lucide="book-open" class="w-4 h-4"></i>
+          <span>Tryb Nauki</span>
+        </button>
+        <button type="button" id="nav-btn-exam" data-action="navigate" data-view="exam" class="nav-tab px-3.5 py-1.5 rounded-lg text-sm font-semibold flex items-center gap-2 transition-all text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">
+          <i data-lucide="timer" class="w-4 h-4"></i>
+          <span>Symulacja Egzaminu</span>
+        </button>
+        <button type="button" id="nav-btn-review" data-action="navigate" data-view="review" class="nav-tab px-3.5 py-1.5 rounded-lg text-sm font-semibold flex items-center gap-2 transition-all text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white relative">
+          <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+          <span>Centrum Powtórek</span>
+          <span id="review-badge" class="hidden ml-1 px-1.5 py-0.2 text-[10px] font-bold rounded-full bg-rose-500 text-white">0</span>
+        </button>
+        <button type="button" id="nav-btn-knowledge" data-action="navigate" data-view="knowledge" class="nav-tab px-3.5 py-1.5 rounded-lg text-sm font-semibold flex items-center gap-2 transition-all text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">
+          <i data-lucide="search" class="w-4 h-4"></i>
+          <span>Baza Wiedzy</span>
+        </button>
+        <button type="button" id="nav-btn-stats" data-action="navigate" data-view="stats" class="nav-tab px-3.5 py-1.5 rounded-lg text-sm font-semibold flex items-center gap-2 transition-all text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">
+          <i data-lucide="bar-chart-2" class="w-4 h-4"></i>
+          <span>Postęp</span>
+        </button>
+      </nav>
+
+      <!-- Action items: Session Sync Status + Dark Mode + Info button -->
+      <div class="flex items-center gap-2">
+        <!-- Active Server Session Status Pill -->
+        <div id="session-sync-badge" class="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/70 transition-colors" title="Wspólna sesja aktywna — postępy zapisują się automatycznie na serwerze i są dostępne na każdym urządzeniu">
+          <span id="session-sync-dot" class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
+          <span id="session-sync-text" class="hidden lg:inline whitespace-nowrap">Sesja aktywna (Zapis na serwerze)</span>
+          <span id="session-sync-text-short" class="inline lg:hidden whitespace-nowrap">Serwer OK</span>
+        </div>
+
+        <!-- Theme toggle -->
+        <button type="button" id="theme-toggle" data-action="toggle-theme" class="p-2 rounded-xl text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition" title="Przełącz motyw (Jasny/Ciemny)">
+          <i data-lucide="moon" class="w-5 h-5 hidden dark:block"></i>
+          <i data-lucide="sun" class="w-5 h-5 block dark:hidden"></i>
+        </button>
+
+        <!-- Quick Info / Help button -->
+        <button type="button" data-action="show-info-modal" class="hidden sm:flex p-2 rounded-xl text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition" title="O normach i wymaganiach 2026">
+          <i data-lucide="help-circle" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+    </div>
+  </header>
+
+  <!-- Mobile Bottom Navigation Bar -->
+  <div id="mobile-nav" class="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-t border-slate-200 dark:border-slate-800 py-2 px-3 flex justify-around items-center shadow-lg">
+    <button type="button" data-action="navigate" data-view="learn" class="mobile-nav-btn flex flex-col items-center gap-0.5 text-blue-600 dark:text-blue-400">
+      <i data-lucide="book-open" class="w-5 h-5"></i>
+      <span class="text-[10px] font-medium">Nauka</span>
+    </button>
+    <button type="button" data-action="navigate" data-view="exam" class="mobile-nav-btn flex flex-col items-center gap-0.5 text-slate-500 dark:text-slate-400">
+      <i data-lucide="timer" class="w-5 h-5"></i>
+      <span class="text-[10px] font-medium">Egzamin</span>
+    </button>
+    <button type="button" data-action="navigate" data-view="review" class="mobile-nav-btn flex flex-col items-center gap-0.5 text-slate-500 dark:text-slate-400 relative">
+      <i data-lucide="rotate-ccw" class="w-5 h-5"></i>
+      <span class="text-[10px] font-medium">Powtórki</span>
+      <span id="mobile-review-badge" class="hidden absolute top-0 right-2 w-2 h-2 rounded-full bg-rose-500"></span>
+    </button>
+    <button type="button" data-action="navigate" data-view="knowledge" class="mobile-nav-btn flex flex-col items-center gap-0.5 text-slate-500 dark:text-slate-400">
+      <i data-lucide="search" class="w-5 h-5"></i>
+      <span class="text-[10px] font-medium">Baza</span>
+    </button>
+    <button type="button" data-action="navigate" data-view="stats" class="mobile-nav-btn flex flex-col items-center gap-0.5 text-slate-500 dark:text-slate-400">
+      <i data-lucide="bar-chart-2" class="w-5 h-5"></i>
+      <span class="text-[10px] font-medium">Postęp</span>
+    </button>
+  </div>
+
+  <!-- Main Content Container -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-24 md:pb-8">
+
+    <!-- ========================================== -->
+    <!-- VIEW 1: TRYB NAUKI (KROK PO KROKU)        -->
+    <!-- ========================================== -->
+    <section id="view-learn" class="space-y-6 animate-fade-in">
+
+      <!-- Top Filters & Status Bar -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col md:flex-row gap-4 items-stretch md:items-center justify-between">
+
+        <!-- Scope filter pills -->
+        <div class="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
+          <button type="button" data-action="set-learn-scope" data-scope="ALL" id="scope-btn-ALL" class="learn-scope-btn px-3 py-1.5 text-xs font-bold rounded-lg bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-sm transition">
+            Wszystkie (E+D)
+          </button>
+          <button type="button" data-action="set-learn-scope" data-scope="E" id="scope-btn-E" class="learn-scope-btn px-3 py-1.5 text-xs font-medium rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition">
+            Eksploatacja (E)
+          </button>
+          <button type="button" data-action="set-learn-scope" data-scope="D" id="scope-btn-D" class="learn-scope-btn px-3 py-1.5 text-xs font-medium rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition">
+            Dozór (D)
+          </button>
+        </div>
+
+        <!-- Category Dropdown Select -->
+        <div class="flex-1 max-w-md flex items-center gap-2">
+          <label for="learn-category-select" class="text-xs font-medium text-slate-500 dark:text-slate-400 whitespace-nowrap">Kategoria:</label>
+          <select id="learn-category-select" data-action="set-learn-category" class="w-full bg-slate-100 dark:bg-slate-800 border-none text-slate-800 dark:text-slate-200 text-xs sm:text-sm rounded-xl px-3 py-2 focus:ring-2 focus:ring-blue-500 font-medium">
+            <option value="ALL">Wszystkie działy (Komplet pytań)</option>
+          </select>
+        </div>
+
+        <!-- Question Tracker & Random button -->
+        <div class="flex items-center justify-between sm:justify-end gap-3">
+          <div class="text-right">
+            <div id="learn-progress-counter" class="text-xs font-bold text-slate-700 dark:text-slate-300">Pytanie 0 z 0</div>
+            <div class="w-28 sm:w-36 bg-slate-200 dark:bg-slate-700 h-2 rounded-full overflow-hidden mt-1">
+              <div id="learn-progress-bar" class="progress-fill bg-blue-600 h-full rounded-full" style="width: 0%"></div>
+            </div>
+          </div>
+          <button type="button" data-action="random-learn-question" title="Wylosuj inne pytanie" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 transition">
+            <i data-lucide="shuffle" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+      </div>
+
+      <!-- Question Card Container -->
+      <div id="learn-card-container" class="space-y-4">
+        <!-- Rendered dynamically via JS -->
+      </div>
+
+      <!-- Navigation buttons -->
+      <div class="flex items-center justify-between pt-2">
+        <button type="button" id="learn-btn-prev" data-action="prev-learn-question" class="px-5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold text-sm flex items-center gap-2 shadow-sm disabled:opacity-40 disabled:cursor-not-allowed transition">
+          <i data-lucide="chevron-left" class="w-4 h-4"></i>
+          <span>Poprzednie</span>
+        </button>
+
+        <div class="hidden sm:flex items-center gap-2 text-xs text-slate-400">
+          <span>Klawisze: <kbd class="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800 font-mono text-[11px]">1-4</kbd> wybór, <kbd class="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800 font-mono text-[11px]">Spacja / →</kbd> dalej</span>
+        </div>
+
+        <button type="button" id="learn-btn-next" data-action="next-learn-question" class="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm flex items-center gap-2 shadow-md shadow-blue-500/20 disabled:opacity-40 disabled:cursor-not-allowed transition">
+          <span>Następne</span>
+          <i data-lucide="chevron-right" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+    </section>
+
+    <!-- ========================================== -->
+    <!-- VIEW 2: TRYB SYMULACJI EGZAMINU            -->
+    <!-- ========================================== -->
+    <section id="view-exam" class="hidden space-y-6 animate-fade-in">
+
+      <!-- Exam Screen 1: Start Screen -->
+      <div id="exam-screen-start" class="max-w-2xl mx-auto space-y-6">
+
+        <!-- Unfinished Exam Resume Banner -->
+        <div id="exam-resume-banner" class="hidden bg-gradient-to-br from-amber-50 via-white to-blue-50 dark:from-amber-950/40 dark:via-slate-900 dark:to-blue-950/30 rounded-3xl p-5 sm:p-6 border-2 border-amber-400/70 dark:border-amber-600/60 shadow-lg space-y-4 animate-fade-in">
+          <!-- Populated dynamically when active_exam exists on server -->
+        </div>
+
+        <div class="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 border border-slate-200 dark:border-slate-800 shadow-xl text-center space-y-6">
+
+          <div class="w-16 h-16 mx-auto rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+            <i data-lucide="award" class="w-10 h-10"></i>
+          </div>
+
+          <div class="space-y-2">
+            <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight">Symulacja Egzaminu Państwowego SEP G1</h2>
+            <p class="text-sm text-slate-600 dark:text-slate-400">Zgodna ze standardami komisji kwalifikacyjnych (SEP, SIMP, NOT) wg stanu prawnego i norm na rok 2026.</p>
+          </div>
+
+          <!-- Exam Rules Cards -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-left">
+            <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/60">
+              <div class="flex items-center gap-2 text-blue-600 dark:text-blue-400 mb-1">
+                <i data-lucide="list-ordered" class="w-4 h-4"></i>
+                <span class="text-xs font-bold uppercase">Pytania</span>
+              </div>
+              <p class="text-lg font-extrabold">15 pytań</p>
+              <p class="text-[11px] text-slate-500">Wyważone proporcje ze wszystkich 7 działów</p>
+            </div>
+
+            <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/60">
+              <div class="flex items-center gap-2 text-amber-600 dark:text-amber-400 mb-1">
+                <i data-lucide="clock" class="w-4 h-4"></i>
+                <span class="text-xs font-bold uppercase">Czas</span>
+              </div>
+              <p class="text-lg font-extrabold">20 minut</p>
+              <p class="text-[11px] text-slate-500">Odliczanie w czasie rzeczywistym</p>
+            </div>
+
+            <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/60">
+              <div class="flex items-center gap-2 text-emerald-600 dark:text-emerald-400 mb-1">
+                <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                <span class="text-xs font-bold uppercase">Próg Zdania</span>
+              </div>
+              <p class="text-lg font-extrabold">80% (12/15)</p>
+              <p class="text-[11px] text-slate-500">Min. 12 poprawnych odpowiedzi do zaliczenia</p>
+            </div>
+          </div>
+
+          <!-- Scope Selection Form -->
+          <div class="text-left space-y-3 pt-2">
+            <label class="block text-sm font-bold text-slate-700 dark:text-slate-300">Wybierz zakres uprawnień do symulacji:</label>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <label data-action="select-exam-scope" data-scope="ALL" class="cursor-pointer border-2 border-blue-600 bg-blue-50/50 dark:bg-blue-950/20 rounded-2xl p-4 flex flex-col justify-between transition hover:border-blue-500 exam-scope-card" data-val="ALL">
+                <input type="radio" name="exam-scope-choice" value="ALL" checked class="sr-only">
+                <div>
+                  <span class="inline-block px-2 py-0.5 rounded text-[10px] font-extrabold bg-blue-600 text-white mb-2">KOMPLET</span>
+                  <p class="font-bold text-sm text-slate-900 dark:text-white">Pełny (E + D)</p>
+                  <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Eksploatacja oraz Dozór</p>
+                </div>
+              </label>
+
+              <label data-action="select-exam-scope" data-scope="E" class="cursor-pointer border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-850 rounded-2xl p-4 flex flex-col justify-between transition hover:border-blue-500 exam-scope-card" data-val="E">
+                <input type="radio" name="exam-scope-choice" value="E" class="sr-only">
+                <div>
+                  <span class="inline-block px-2 py-0.5 rounded text-[10px] font-extrabold bg-emerald-600 text-white mb-2">STANOWISKO E</span>
+                  <p class="font-bold text-sm text-slate-900 dark:text-white">Eksploatacja</p>
+                  <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Prace montażowe, pomiary i obsługa</p>
+                </div>
+              </label>
+
+              <label data-action="select-exam-scope" data-scope="D" class="cursor-pointer border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-850 rounded-2xl p-4 flex flex-col justify-between transition hover:border-blue-500 exam-scope-card" data-val="D">
+                <input type="radio" name="exam-scope-choice" value="D" class="sr-only">
+                <div>
+                  <span class="inline-block px-2 py-0.5 rounded text-[10px] font-extrabold bg-purple-600 text-white mb-2">STANOWISKO D</span>
+                  <p class="font-bold text-sm text-slate-900 dark:text-white">Dozór</p>
+                  <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Kierowanie pracami, polecenia pisemne</p>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <!-- Start Button -->
+          <div class="pt-4">
+            <button type="button" data-action="start-exam" class="w-full sm:w-auto px-10 py-4 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-extrabold text-base shadow-lg shadow-blue-500/25 transition flex items-center justify-center gap-2 mx-auto">
+              <i data-lucide="play" class="w-5 h-5 fill-white"></i>
+              <span>Rozpocznij Egzamin Teraz</span>
+            </button>
+          </div>
+
+        </div>
+
+      </div>
+
+      <!-- Exam Screen 2: Active Exam Running -->
+      <div id="exam-screen-running" class="hidden space-y-5">
+
+        <!-- Exam Header Status Bar -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-wrap gap-4 items-center justify-between">
+
+          <!-- Timer Display -->
+          <div class="flex items-center gap-3">
+            <div id="exam-timer-badge" class="px-3.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center gap-2 text-slate-800 dark:text-slate-200">
+              <i data-lucide="clock" class="w-5 h-5 text-blue-600"></i>
+              <span id="exam-timer-text" class="font-mono font-bold text-lg">20:00</span>
+            </div>
+            <span class="text-xs text-slate-400 hidden sm:inline">Pozostały czas</span>
+          </div>
+
+          <!-- Flag toggle & End exam button -->
+          <div class="flex items-center gap-2">
+            <button type="button" id="exam-btn-flag" data-action="toggle-exam-flag" class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold flex items-center gap-1.5 hover:bg-slate-50 dark:hover:bg-slate-800 transition">
+              <i data-lucide="flag" class="w-4 h-4"></i>
+              <span>Oznacz pytanie</span>
+            </button>
+            <button type="button" data-action="confirm-end-exam" class="px-4 py-1.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 hover:bg-rose-100 text-xs font-bold border border-rose-200 dark:border-rose-900 transition">
+              Zakończ egzamin
+            </button>
+          </div>
+
+        </div>
+
+        <!-- Question Navigation Grid Matrix (1..15) -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-3 border border-slate-200 dark:border-slate-800 shadow-sm">
+          <div class="flex items-center justify-between mb-2 px-1">
+            <span class="text-xs font-bold text-slate-500 uppercase tracking-wider">Karta pytań (1-15)</span>
+            <div class="flex items-center gap-3 text-[11px] text-slate-400">
+              <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-blue-600 inline-block"></span> Wybrano</span>
+              <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></span> Oznaczone</span>
+              <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-slate-300 dark:bg-slate-700 inline-block"></span> Czeka</span>
+            </div>
+          </div>
+          <div id="exam-grid-matrix" class="grid grid-cols-5 sm:grid-cols-15 gap-1.5">
+            <!-- 15 buttons rendered dynamically -->
+          </div>
+        </div>
+
+        <!-- Active Exam Question Card -->
+        <div id="exam-question-card" class="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 border border-slate-200 dark:border-slate-800 shadow-sm space-y-6">
+          <!-- Dynamically populated -->
+        </div>
+
+        <!-- Exam Bottom Navigation -->
+        <div class="flex items-center justify-between">
+          <button type="button" id="exam-btn-prev" data-action="prev-exam-question" class="px-5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold text-sm flex items-center gap-2 shadow-sm disabled:opacity-40 disabled:cursor-not-allowed transition">
+            <i data-lucide="chevron-left" class="w-4 h-4"></i>
+            <span>Poprzednie</span>
+          </button>
+
+          <button type="button" id="exam-btn-next" data-action="next-exam-question" class="px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm flex items-center gap-2 shadow-md shadow-blue-500/20 transition">
+            <span>Następne</span>
+            <i data-lucide="chevron-right" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+      </div>
+
+      <!-- Exam Screen 3: Results & Detailed Review -->
+      <div id="exam-screen-results" class="hidden space-y-6">
+
+        <!-- Results Hero Banner -->
+        <div id="exam-result-banner" class="rounded-3xl p-6 sm:p-8 border shadow-lg text-center space-y-4">
+          <!-- Populated by JS: PASSED or FAILED -->
+        </div>
+
+        <!-- Actions Bar -->
+        <div class="flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" data-action="add-exam-errors-to-review" id="btn-save-exam-mistakes" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold flex items-center gap-2 shadow-sm transition">
+              <i data-lucide="plus-circle" class="w-4 h-4"></i>
+              <span>Zapisz błędne pytania do Centrum Powtórek</span>
+            </button>
+            <button type="button" data-action="print-page" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-bold flex items-center gap-2 transition">
+              <i data-lucide="printer" class="w-4 h-4"></i>
+              <span>Drukuj wynik</span>
+            </button>
+          </div>
+          <button type="button" data-action="reset-exam-to-start" class="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-2 shadow-sm transition">
+            <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+            <span>Podejdź do nowego egzaminu</span>
+          </button>
+        </div>
+
+        <!-- Detailed Question-by-Question Breakdown -->
+        <div class="space-y-4">
+          <h3 class="text-lg font-extrabold flex items-center gap-2">
+            <i data-lucide="clipboard-check" class="w-5 h-5 text-blue-600"></i>
+            <span>Szczegółowa weryfikacja pytań egzaminacyjnych</span>
+          </h3>
+          <div id="exam-breakdown-list" class="space-y-4">
+            <!-- Rendered by JS -->
+          </div>
+        </div>
+
+      </div>
+
+    </section>
+
+    <!-- ========================================== -->
+    <!-- VIEW 3: CENTRUM POWTÓREK (TRENING BŁĘDÓW)  -->
+    <!-- ========================================== -->
+    <section id="view-review" class="hidden space-y-6 animate-fade-in">
+
+      <!-- Top Action & Filter Header -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col md:flex-row gap-4 items-stretch md:items-center justify-between">
+
+        <div>
+          <div class="flex items-center gap-2">
+            <h2 class="text-xl font-extrabold">Centrum Powtórek i Błędów</h2>
+            <span id="review-count-pill" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300">
+              0 pytań
+            </span>
+          </div>
+          <p class="text-xs text-slate-500 mt-1">Pytania, w których popełniono błąd lub ręcznie dodane zakładki.</p>
+        </div>
+
+        <!-- Mode switcher / Start practice button -->
+        <div class="flex items-center gap-2">
+          <button type="button" id="btn-start-review-drill" data-action="start-review-drill" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-2 shadow-md shadow-emerald-500/20 transition disabled:opacity-40 disabled:cursor-not-allowed">
+            <i data-lucide="zap" class="w-4 h-4 fill-white"></i>
+            <span>Rozpocznij Trening Błędów</span>
+          </button>
+          <button type="button" data-action="clear-all-mistakes" class="p-2.5 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition" title="Wyczyść wszystkie powtórki">
+            <i data-lucide="trash-2" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+      </div>
+
+      <!-- Review Interactive Drill Container (if active) -->
+      <div id="review-drill-container" class="hidden space-y-4">
+        <!-- Rendered when training session starts -->
+      </div>
+
+      <!-- Mistake Questions List View -->
+      <div id="review-list-container" class="space-y-4">
+        <!-- Dynamically rendered -->
+      </div>
+
+    </section>
+
+    <!-- ========================================== -->
+    <!-- VIEW 4: BAZA WIEDZY / WYSZUKIWARKA        -->
+    <!-- ========================================== -->
+    <section id="view-knowledge" class="hidden space-y-6 animate-fade-in">
+
+      <!-- Search & Filters Container -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+
+        <div class="flex flex-col sm:flex-row gap-3">
+          <!-- Search input -->
+          <div class="relative flex-1">
+            <i data-lucide="search" class="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"></i>
+            <input
+              type="text"
+              id="knowledge-search-input"
+              data-action="knowledge-search"
+              placeholder="Szukaj pytań, norm (np. 60364-4-41), pojęć (RCD, TN-S, Dozór, BHP)..."
+              class="w-full pl-11 pr-10 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 text-slate-800 dark:text-slate-100 placeholder-slate-400"
+            >
+            <button type="button" data-action="clear-knowledge-search" id="btn-clear-search" class="hidden absolute right-3 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200" aria-label="Wyczyść wyszukiwanie">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+          </div>
+
+          <!-- Scope selector -->
+          <select id="knowledge-scope-select" data-action="knowledge-filter-change" class="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-2.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
+            <option value="ALL">Wszystkie zakresy (E + D)</option>
+            <option value="E">Tylko Eksploatacja (E)</option>
+            <option value="D">Tylko Dozór (D)</option>
+          </select>
+
+          <!-- Category filter -->
+          <select id="knowledge-category-select" data-action="knowledge-filter-change" class="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-2.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
+            <option value="ALL">Wszystkie kategorie</option>
+          </select>
+        </div>
+
+        <!-- Quick tag chips -->
+        <div class="flex items-center gap-1.5 flex-wrap text-xs">
+          <span class="text-slate-400 text-[11px] mr-1">Szybkie filtry:</span>
+          <button type="button" data-action="apply-knowledge-tag" data-tag="BHP" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 font-medium">BHP i Pierwsza Pomoc</button>
+          <button type="button" data-action="apply-knowledge-tag" data-tag="RCD" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 font-medium">Wyłączniki RCD</button>
+          <button type="button" data-action="apply-knowledge-tag" data-tag="TN" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 font-medium">Układy TN / TT / IT</button>
+          <button type="button" data-action="apply-knowledge-tag" data-tag="60364-4-41" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 font-medium">PN-HD 60364-4-41</button>
+          <button type="button" data-action="apply-knowledge-tag" data-tag="Pomiary" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 font-medium">Pomiary (PN-HD 60364-6)</button>
+          <button type="button" data-action="apply-knowledge-tag" data-tag="Dozór" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 font-medium">Dozór (D)</button>
+          <button type="button" data-action="apply-knowledge-tag" data-tag="PV" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 font-medium">Nowoczesne (PV / EV / BESS)</button>
+        </div>
+
+        <div class="flex items-center justify-between text-xs text-slate-500 pt-1">
+          <span id="knowledge-results-count">Znaleziono: 0 pytań</span>
+          <span class="text-[11px]">Wskazówka: Wyszukuj z lub bez polskich znaków</span>
+        </div>
+
+      </div>
+
+      <!-- Questions Cards Feed -->
+      <div id="knowledge-cards-container" class="space-y-4">
+        <!-- Rendered by JS -->
+      </div>
+
+    </section>
+
+    <!-- ========================================== -->
+    <!-- VIEW 5: STATYSTYKI I POSTĘPY               -->
+    <!-- ========================================== -->
+    <section id="view-stats" class="hidden space-y-6 animate-fade-in">
+
+      <div class="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 border border-slate-200 dark:border-slate-800 shadow-sm space-y-8">
+
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h2 class="text-2xl font-extrabold tracking-tight">Twoje Statystyki i Postępy</h2>
+            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Analiza Twoich odpowiedzi, skuteczności i gotowości do egzaminu SEP G1.</p>
+          </div>
+          <button type="button" data-action="reset-all-stats" class="px-4 py-2 rounded-xl border border-rose-200 dark:border-rose-900 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 text-xs font-bold transition flex items-center gap-1.5 self-start sm:self-auto">
+            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+            <span>Zresetuj statystyki</span>
+          </button>
+        </div>
+
+        <!-- 4 Key Metric Cards -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+
+          <div class="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-700/60">
+            <span class="text-xs font-semibold text-slate-500 uppercase">Rozwiązane pytania</span>
+            <div id="stats-total-answered" class="text-3xl font-extrabold text-blue-600 dark:text-blue-400 mt-2">0</div>
+            <span id="stats-unique-learn" class="text-[11px] font-semibold text-blue-600/80 dark:text-blue-400/80 mt-1 block">0 / 0 pytań w Trybie Nauki</span>
+          </div>
+
+          <div class="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-700/60">
+            <span class="text-xs font-semibold text-slate-500 uppercase">Ogólna Skuteczność</span>
+            <div id="stats-accuracy-rate" class="text-3xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-2">0%</div>
+            <span class="text-[11px] text-slate-400 mt-1 block">Poprawnych odpowiedzi</span>
+          </div>
+
+          <div class="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-700/60">
+            <span class="text-xs font-semibold text-slate-500 uppercase">Egzaminy (Zdane / Ogółem)</span>
+            <div id="stats-exams-ratio" class="text-3xl font-extrabold text-purple-600 dark:text-purple-400 mt-2">0 / 0</div>
+            <span id="stats-exams-rate" class="text-[11px] text-slate-400 mt-1 block">Zdawalność: 0%</span>
+          </div>
+
+          <div class="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-700/60">
+            <span class="text-xs font-semibold text-slate-500 uppercase">W powtórkach (Błędy)</span>
+            <div id="stats-mistakes-count" class="text-3xl font-extrabold text-rose-500 mt-2">0</div>
+            <span class="text-[11px] text-slate-400 mt-1 block">Wymagające utrwalenia</span>
+          </div>
+
+        </div>
+
+        <!-- Category Progress Breakdown -->
+        <div class="space-y-4 pt-4 border-t border-slate-200 dark:border-slate-800">
+          <h3 class="text-base font-bold">Skuteczność wg Działów Tematycznych</h3>
+          <div id="stats-category-bars" class="space-y-3">
+            <!-- Dynamically populated -->
+          </div>
+        </div>
+
+        <!-- Completed Exams History -->
+        <div class="space-y-4 pt-6 border-t border-slate-200 dark:border-slate-800">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h3 class="text-base font-bold flex items-center gap-2">
+                <i data-lucide="history" class="w-4 h-4 text-blue-600"></i>
+                <span>Historia Ukończonych Testów / Egzaminów</span>
+              </h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Zapisane podejścia synchronizowane między urządzeniami.</p>
+            </div>
+            <button type="button" id="btn-clear-exam-history" data-action="clear-exam-history" class="px-3.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-rose-600 hover:border-rose-300 dark:hover:border-rose-800 text-xs font-semibold transition flex items-center gap-1.5 self-start sm:self-auto">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              <span>Wyczyść historię</span>
+            </button>
+          </div>
+          <div id="stats-exam-history-list" class="space-y-3">
+            <!-- Dynamically populated -->
+          </div>
+        </div>
+
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- Legal & Standards Info Modal -->
+  <div id="modal-info" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-xl w-full p-6 sm:p-8 border border-slate-200 dark:border-slate-800 shadow-2xl space-y-5 animate-scale-up">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2 text-blue-600">
+          <i data-lucide="book-check" class="w-6 h-6"></i>
+          <h3 class="text-lg font-bold text-slate-900 dark:text-white">Podstawa Prawna i Normy 2026</h3>
+        </div>
+        <button type="button" data-action="close-info-modal" class="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200" aria-label="Zamknij">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 space-y-3 leading-relaxed">
+        <p>Aplikacja została przygotowana na bazie aktualnego stanu prawnego w Polsce na rok <strong>2026</strong> dla kwalifikacji Grupy 1 (Urządzenia, instalacje i sieci elektroenergetyczne):</p>
+        <ul class="list-disc pl-5 space-y-1.5 font-medium">
+          <li><strong>Ustawa Prawo Energetyczne</strong> oraz Rozporządzenie Ministra Klimatu i Środowiska z dnia 1 lipca 2022 r. w sprawie szczegółowych zasad stwierdzania posiadania kwalifikacji (Dz.U. 2022 poz. 1392).</li>
+          <li><strong>Rozporządzenie Ministra Energii z 28 sierpnia 2019 r.</strong> w sprawie bezpieczeństwa i higieny pracy przy urządzeniach energetycznych (Dz.U. 2019 poz. 1830) – zasady organizacji prac, polecenia pisemne, koordynacja.</li>
+          <li><strong>PN-HD 60364-4-41</strong> – Ochrona dla zapewnienia bezpieczeństwa – Ochrona przed porażeniem elektrycznym (czasy samoczynnego wyłączenia zasilania: 0.2s / 0.4s / 5s).</li>
+          <li><strong>PN-HD 60364-6</strong> – Sprawdzanie i pomiary odbiorcze oraz okresowe.</li>
+          <li><strong>PN-HD 60364-7-722</strong> – Wymagania dotyczące specjalnych instalacji: Zasilanie pojazdów elektrycznych (EV).</li>
+          <li><strong>Fotowoltaika i Magazyny Energii (BESS)</strong> – PWP (Przeciwpożarowy Wyłącznik Prądu), separacja DC, wytyczne PSP.</li>
+        </ul>
+      </div>
+
+      <div class="pt-2 text-right">
+        <button type="button" data-action="close-info-modal" class="px-5 py-2.5 rounded-xl bg-blue-600 text-white font-bold text-xs hover:bg-blue-700 transition">
+          Rozumiem, wracam do nauki
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- End Exam Confirmation Modal -->
+  <div id="modal-confirm-exam-end" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full p-6 border border-slate-200 dark:border-slate-800 shadow-2xl space-y-5 animate-scale-up text-center">
+      <div class="w-12 h-12 mx-auto rounded-full bg-amber-100 text-amber-600 dark:bg-amber-950/60 dark:text-amber-400 flex items-center justify-center">
+        <i data-lucide="help-circle" class="w-6 h-6"></i>
+      </div>
+      <div>
+        <h4 class="text-lg font-bold">Czy na pewno chcesz zakończyć egzamin?</h4>
+        <p id="modal-unanswered-warning" class="text-xs text-rose-500 font-medium mt-1">Uwaga: Masz nieudzielone odpowiedzi!</p>
+      </div>
+      <div class="flex items-center justify-center gap-3">
+        <button type="button" data-action="close-confirm-exam-end" class="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold hover:bg-slate-50 dark:hover:bg-slate-800 transition">
+          Kontynuuj egzamin
+        </button>
+        <button type="button" data-action="finish-exam-now" class="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition">
+          Tak, zakończ i oceń
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Unified Destructive Action Confirmation Modal (Replaces window.confirm) -->
+  <div id="modal-confirm-action" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full p-6 border border-slate-200 dark:border-slate-800 shadow-2xl space-y-5 animate-scale-up text-center">
+      <div class="w-12 h-12 mx-auto rounded-full bg-rose-100 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400 flex items-center justify-center">
+        <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+      </div>
+      <div class="space-y-1.5">
+        <h4 id="modal-confirm-action-title" class="text-lg font-bold text-slate-900 dark:text-white">Potwierdź operację</h4>
+        <p id="modal-confirm-action-message" class="text-xs sm:text-sm text-slate-600 dark:text-slate-300"></p>
+      </div>
+      <div class="flex items-center justify-center gap-3">
+        <button type="button" data-action="close-confirm-action" class="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold hover:bg-slate-50 dark:hover:bg-slate-800 transition">
+          Anuluj
+        </button>
+        <button type="button" id="modal-confirm-action-submit" data-action="execute-confirm-action" class="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition">
+          Potwierdź
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Exam History Detail Modal -->
+  <div id="modal-exam-history-detail" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-3xl w-full max-h-[90vh] flex flex-col border border-slate-200 dark:border-slate-800 shadow-2xl animate-scale-up overflow-hidden">
+      <div class="p-5 sm:p-6 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+        <div>
+          <h3 id="modal-history-title" class="text-lg font-extrabold text-slate-900 dark:text-white">Szczegóły ukończonego testu</h3>
+          <p id="modal-history-subtitle" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5"></p>
+        </div>
+        <button type="button" data-action="close-exam-history-detail" class="p-2 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition" aria-label="Zamknij podgląd">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div id="modal-history-body" class="p-5 sm:p-6 overflow-y-auto space-y-4 flex-1">
+        <!-- Populated dynamically -->
+      </div>
+      <div class="p-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/80 text-right">
+        <button type="button" data-action="close-exam-history-detail" class="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition">
+          Zamknij podgląd
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- App JavaScript ES Module Orchestrator -->
+  <script type="module" src="/static/app.js"></script>
+</body>
+</html>
