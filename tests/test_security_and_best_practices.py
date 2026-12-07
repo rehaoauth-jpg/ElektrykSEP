@@ -82,6 +82,11 @@ def test_security_headers_and_strict_csp_on_root():
     script_src = script_src_match.group(1)
     assert "'unsafe-inline'" not in script_src, f"script-src must not allow 'unsafe-inline': {script_src}"
 
+    # Check img-src allows Google avatars
+    img_src_match = re.search(r"img-src\s+([^;]+)", csp)
+    assert img_src_match, f"Missing img-src directive in CSP: {csp}"
+    assert "https://lh3.googleusercontent.com" in img_src_match.group(1)
+
     # Docs routes should remain accessible without strict app CSP blocking Swagger UI
     docs_resp = client.get("/docs")
     assert docs_resp.status_code == 200

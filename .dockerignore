@@ -2,6 +2,12 @@
 .git
 .gitignore
 
+# Environment & secrets
+.env
+.env.*
+.session_secret
+data/.session_secret
+
 # Python cache & compiled files
 __pycache__/
 *.py[cod]

@@ -91,7 +91,7 @@ export function readLocalTheme() {
   }
 }
 
-export function createSessionApi({ onSyncStatusChange } = {}) {
+export function createSessionApi({ onSyncStatusChange, onUnauthorized } = {}) {
   let mutationQueue = Promise.resolve();
   let examSyncGeneration = 0;
   let activeExamAbortController = null;
@@ -107,9 +107,17 @@ export function createSessionApi({ onSyncStatusChange } = {}) {
     setStatus('saving');
     try {
       const res = await fetch(url, {
+        credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
         ...options
       });
+      if (res.status === 401) {
+        setStatus('offline');
+        if (typeof onUnauthorized === 'function') {
+          onUnauthorized();
+        }
+        return null;
+      }
       if (!res.ok) {
         throw new Error(`HTTP ${res.status}`);
       }
@@ -143,6 +151,36 @@ export function createSessionApi({ onSyncStatusChange } = {}) {
 
   return {
     bumpExamGeneration,
+
+    async getAuthMe() {
+      try {
+        const res = await fetch('/api/auth/me', {
+          method: 'GET',
+          credentials: 'same-origin',
+          cache: 'no-store'
+        });
+        if (!res.ok) {
+          return { authenticated: false, auth_required: false, google_enabled: false, user: null };
+        }
+        return await res.json();
+      } catch (e) {
+        console.warn('Auth check /api/auth/me unavailable:', e);
+        return { authenticated: false, auth_required: false, google_enabled: false, user: null };
+      }
+    },
+
+    async logout() {
+      try {
+        const res = await fetch('/api/auth/logout', {
+          method: 'POST',
+          credentials: 'same-origin'
+        });
+        return res.ok;
+      } catch (e) {
+        console.warn('Logout request failed:', e);
+        return false;
+      }
+    },
 
     getSession() {
       if (getSessionAbortController) {

@@ -29,13 +29,36 @@ import { renderStatsViewPanel, openExamHistoryDetailModal } from './js/views/sta
 
 let pendingConfirmAction = null;
 
+const AUTH_ERROR_MESSAGES = {
+  access_denied: 'Logowanie przez Google zostało anulowane.',
+  email_not_allowed: 'Ten adres e-mail nie znajduje się na liście dozwolonych kont (ALLOWED_EMAILS).',
+  email_not_verified: 'Twoje konto Google nie ma zweryfikowanego adresu e-mail.',
+  invalid_state: 'Sesja logowania OAuth wygasła lub jest nieprawidłowa. Spróbuj zalogować się ponownie.',
+  missing_params: 'Brak wymaganych parametrów odpowiedzi OAuth z Google. Spróbuj zalogować się ponownie.',
+  oauth_not_configured: 'Logowanie Google nie jest skonfigurowane na serwerze.',
+  token_exchange_failed: 'Nie udało się wymienić kodu autoryzacji Google na token dostępu. Sprawdź konfigurację.',
+  userinfo_failed: 'Nie udało się pobrać danych profilu użytkownika z Google.',
+  oauth_failed: 'Wystąpił błąd podczas logowania przez Google. Spróbuj ponownie.',
+  not_configured: 'Logowanie Google nie jest skonfigurowane na serwerze.',
+  session_expired: 'Twoja sesja wygasła. Zaloguj się ponownie przez Google.'
+};
+
 const app = {
   // State
   currentView: 'learn',
   allQuestions: [],
   categories: [],
+  dataLoaded: false,
   syncStatus: 'synced',
   KEYS,
+
+  // Auth State
+  authState: {
+    authenticated: false,
+    auth_required: false,
+    google_enabled: false,
+    user: null
+  },
 
   // Persistent Server Session Mirror
   sessionState: {
@@ -116,20 +139,247 @@ const app = {
   // --- INITIALIZATION ---
   async init() {
     this.sessionApi = createSessionApi({
-      onSyncStatusChange: (status) => this.setSyncStatus(status)
+      onSyncStatusChange: (status) => this.setSyncStatus(status),
+      onUnauthorized: () => this.handleUnauthorized()
     });
 
     this.initTheme();
+    this.initAvatarFallbackListener();
     this.initEventDelegation();
     this.initKeyboardShortcuts();
     this.initLifecycleListeners();
 
-    // Load question bank first without rendering learn view yet (prevents jump/double-render)
-    await this.loadData({ skipInitialRender: true });
+    const authErrorMsg = this.consumeAuthErrorFromUrl();
+    const me = await this.sessionApi.getAuthMe();
+    this.applyAuthMe(me);
+
+    if (authErrorMsg || (this.authState.auth_required && !this.authState.authenticated)) {
+      this.showLoginScreen(authErrorMsg);
+      renderLucide();
+      return;
+    }
+
+    await this.enterAppShell();
+  },
+
+  initAvatarFallbackListener() {
+    const avatarImg = document.getElementById('auth-user-avatar');
+    const initialsEl = document.getElementById('auth-user-initials');
+    if (avatarImg) {
+      avatarImg.addEventListener('error', () => {
+        avatarImg.classList.add('hidden');
+        if (initialsEl) initialsEl.classList.remove('hidden');
+      });
+    }
+  },
+
+  consumeAuthErrorFromUrl() {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const errCode = params.get('auth_error');
+      if (!errCode) return null;
+      params.delete('auth_error');
+      const remainingQuery = params.toString();
+      const cleanUrl = window.location.pathname + (remainingQuery ? `?${remainingQuery}` : '') + window.location.hash;
+      window.history.replaceState({}, document.title, cleanUrl);
+      return AUTH_ERROR_MESSAGES[errCode] || `Nie udało się zalogować (${errCode}).`;
+    } catch (e) {
+      return null;
+    }
+  },
+
+  applyAuthMe(me) {
+    if (!me || typeof me !== 'object') return;
+    this.authState.authenticated = Boolean(me.authenticated);
+    this.authState.auth_required = Boolean(me.auth_required);
+    this.authState.google_enabled = Boolean(me.google_enabled);
+    this.authState.user = me.user || null;
+  },
+
+  showLoginScreen(errorMessage = null) {
+    const appShell = document.getElementById('app-shell');
+    const loginScreen = document.getElementById('auth-login-screen');
+    const errBanner = document.getElementById('auth-error-banner');
+    const errMsgEl = document.getElementById('auth-error-message');
+    const notConfBox = document.getElementById('auth-not-configured-box');
+    const googleBtn = document.getElementById('btn-google-login');
+    const guestBtn = document.getElementById('btn-continue-guest');
+
+    if (appShell) appShell.classList.add('hidden');
+    if (loginScreen) loginScreen.classList.remove('hidden');
+
+    if (errBanner && errMsgEl) {
+      if (errorMessage) {
+        errMsgEl.textContent = errorMessage;
+        errBanner.classList.remove('hidden');
+      } else {
+        errMsgEl.textContent = '';
+        errBanner.classList.add('hidden');
+      }
+    }
+
+    const googleReady = this.authState.google_enabled;
+    if (notConfBox) notConfBox.classList.toggle('hidden', googleReady);
+    if (googleBtn) googleBtn.disabled = !googleReady;
+
+    if (guestBtn) {
+      guestBtn.classList.toggle('hidden', this.authState.auth_required);
+    }
+
+    renderLucide();
+  },
+
+  renderAuthHeaderUI() {
+    const userMenu = document.getElementById('auth-user-menu');
+    const guestBtn = document.getElementById('btn-open-login-panel');
+    const avatarImg = document.getElementById('auth-user-avatar');
+    const initialsEl = document.getElementById('auth-user-initials');
+    const userLabel = document.getElementById('auth-user-label');
+
+    if (this.authState.authenticated && this.authState.user) {
+      const u = this.authState.user;
+      const displayName = u.name || u.email || 'Konto Google';
+      const initials = displayName
+        .split(/\s+/)
+        .filter(Boolean)
+        .slice(0, 2)
+        .map(part => part[0].toUpperCase())
+        .join('') || 'G';
+
+      if (userLabel) {
+        userLabel.textContent = displayName;
+        userLabel.title = u.email || displayName;
+      }
+      if (initialsEl) initialsEl.textContent = initials;
+
+      if (avatarImg) {
+        if (u.picture) {
+          avatarImg.src = u.picture;
+          avatarImg.classList.remove('hidden');
+          if (initialsEl) initialsEl.classList.add('hidden');
+        } else {
+          avatarImg.removeAttribute('src');
+          avatarImg.classList.add('hidden');
+          if (initialsEl) initialsEl.classList.remove('hidden');
+        }
+      }
+
+      if (userMenu) {
+        userMenu.classList.remove('hidden');
+        userMenu.classList.add('flex');
+      }
+      if (guestBtn) {
+        guestBtn.classList.add('hidden');
+        guestBtn.classList.remove('flex');
+      }
+    } else {
+      if (userMenu) {
+        userMenu.classList.add('hidden');
+        userMenu.classList.remove('flex');
+      }
+      if (guestBtn) {
+        guestBtn.classList.remove('hidden');
+        guestBtn.classList.add('flex');
+      }
+    }
+  },
+
+  async enterAppShell() {
+    const loginScreen = document.getElementById('auth-login-screen');
+    const appShell = document.getElementById('app-shell');
+
+    if (loginScreen) loginScreen.classList.add('hidden');
+    if (appShell) appShell.classList.remove('hidden');
+
+    this.renderAuthHeaderUI();
+    this.setSyncStatus(this.syncStatus);
+
+    if (!this.dataLoaded) {
+      await this.loadData({ skipInitialRender: true });
+      this.dataLoaded = true;
+    }
+
     await this.initServerSession();
     this.updateReviewBadges();
-    this.navigate('learn');
+    this.navigate(this.currentView || 'learn');
     renderLucide();
+  },
+
+  async continueAsGuest() {
+    if (this.authState.auth_required && !this.authState.authenticated) {
+      this.showLoginScreen('Wymagane jest zalogowanie przez konto Google.');
+      return;
+    }
+    await this.enterAppShell();
+  },
+
+  openLoginPanel() {
+    this.showLoginScreen(null);
+  },
+
+  googleLogin() {
+    if (!this.authState.google_enabled) {
+      showToast('Logowanie Google nie jest skonfigurowane na serwerze', 'warning');
+      return;
+    }
+    window.location.href = '/api/auth/google/login';
+  },
+
+  async logout() {
+    if (this.examState.timerInterval) {
+      clearInterval(this.examState.timerInterval);
+      this.examState.timerInterval = null;
+    }
+    this.examState.status = 'idle';
+    this.sessionApi.bumpExamGeneration();
+
+    await this.sessionApi.logout();
+
+    // Clear user-specific local cache so subsequent users do not inherit prior session data
+    safeStorageRemove(KEYS.STATS);
+    safeStorageRemove(KEYS.MISTAKES);
+    safeStorageRemove(KEYS.BOOKMARKS);
+
+    this.resetInMemorySession();
+
+    const me = await this.sessionApi.getAuthMe();
+    this.applyAuthMe(me);
+    this.renderAuthHeaderUI();
+    this.showLoginScreen(null);
+    showToast('Wylogowano pomyślnie', 'info');
+  },
+
+  resetInMemorySession() {
+    this.sessionState = {
+      session_id: 'default',
+      session_name: 'Sesja główna',
+      is_empty: true,
+      stats: { totalAnswered: 0, totalCorrect: 0, examsAttempted: 0, examsPassed: 0, categories: {} },
+      mistakes: {},
+      bookmarks: [],
+      learn_state: { scope: 'ALL', category: 'ALL', currentIndex: 0, currentQuestionId: null, answeredMap: {} },
+      active_exam: null,
+      exam_history: [],
+      theme: this.sessionState.theme,
+      updated_at: null
+    };
+    this.learnState.answeredMap = {};
+    this.learnState.selectedOption = null;
+    this.learnState.answered = false;
+    this.updateReviewBadges();
+  },
+
+  handleUnauthorized() {
+    if (this.examState.timerInterval) {
+      clearInterval(this.examState.timerInterval);
+      this.examState.timerInterval = null;
+    }
+    this.examState.status = 'idle';
+    this.authState.authenticated = false;
+    this.authState.auth_required = true;
+    this.authState.user = null;
+    this.renderAuthHeaderUI();
+    this.showLoginScreen(AUTH_ERROR_MESSAGES.session_expired);
   },
 
   // --- SERVER SESSION SYNC & MIGRATION ---
@@ -141,10 +391,12 @@ const app = {
     const shortText = document.getElementById('session-sync-text-short');
     if (!badge || !dot) return;
 
+    const isGoogle = this.authState.authenticated;
+
     if (status === 'saving') {
       badge.className = 'flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/70 transition-colors';
       dot.className = 'w-2 h-2 rounded-full bg-amber-500 animate-pulse shrink-0';
-      if (text) text.textContent = 'Zapisywanie...';
+      if (text) text.textContent = isGoogle ? 'Zapisywanie na koncie...' : 'Zapisywanie...';
       if (shortText) shortText.textContent = 'Zapis...';
     } else if (status === 'offline') {
       badge.className = 'flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/70 transition-colors';
@@ -154,8 +406,8 @@ const app = {
     } else {
       badge.className = 'flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/70 transition-colors';
       dot.className = 'w-2 h-2 rounded-full bg-emerald-500 shrink-0';
-      if (text) text.textContent = 'Sesja aktywna (Zapis na serwerze)';
-      if (shortText) shortText.textContent = 'Serwer OK';
+      if (text) text.textContent = isGoogle ? 'Zapisano na koncie Google' : 'Sesja aktywna (Zapis na serwerze)';
+      if (shortText) shortText.textContent = isGoogle ? 'Konto OK' : 'Serwer OK';
     }
   },
 
@@ -313,6 +565,10 @@ const app = {
   },
 
   async refreshSessionOnResume() {
+    const appShell = document.getElementById('app-shell');
+    if (appShell && appShell.classList.contains('hidden')) return;
+    if (this.authState.auth_required && !this.authState.authenticated) return;
+
     const data = await this.sessionApi.getSession();
     if (!data) return;
 
@@ -365,6 +621,10 @@ const app = {
     this.sessionState.theme = themeVal;
     safeStorageSet(KEYS.THEME, themeVal);
     renderLucide();
+
+    if (this.authState.auth_required && !this.authState.authenticated) {
+      return;
+    }
 
     const updated = await this.sessionApi.updateTheme(themeVal);
     if (updated) {
@@ -1446,6 +1706,18 @@ const app = {
 
       const action = target.getAttribute('data-action');
       switch (action) {
+        case 'google-login':
+          this.googleLogin();
+          break;
+        case 'continue-guest':
+          this.continueAsGuest();
+          break;
+        case 'open-login-panel':
+          this.openLoginPanel();
+          break;
+        case 'logout':
+          this.logout();
+          break;
         case 'navigate':
           this.navigate(target.getAttribute('data-view'));
           break;
@@ -1628,6 +1900,11 @@ const app = {
         this.closeConfirmExamEndModal();
         this.closeExamHistoryDetail();
         this.closeConfirmModal();
+        return;
+      }
+
+      const appShell = document.getElementById('app-shell');
+      if (appShell && appShell.classList.contains('hidden')) {
         return;
       }
 

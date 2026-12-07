@@ -394,6 +394,9 @@ def test_frontend_assets_integrity():
     assert "nav-btn-review" in html_content, "Missing Centrum Powtórek navigation button"
     assert "nav-btn-knowledge" in html_content, "Missing Baza Wiedzy navigation button"
     assert "nav-btn-stats" in html_content, "Missing Postęp navigation button"
+    assert "auth-login-screen" in html_content, "Missing Google login screen container"
+    assert "btn-google-login" in html_content, "Missing Google login button"
+    assert "auth-user-menu" in html_content, "Missing header user auth menu"
 
     # Verify modular scripts, Tailwind external config, local Lucide, and stylesheet
     assert 'type="module"' in html_content and 'src="/static/app.js"' in html_content
@@ -442,6 +445,33 @@ def test_dockerfile_configuration():
     assert "EXPOSE 8080" in df_content
     assert "HEALTHCHECK" in df_content
     assert "/api/health" in df_content
+    assert "--proxy-headers" in df_content
+    assert "--forwarded-allow-ips" in df_content
+
+
+def test_env_example_and_requirements_for_google_auth():
+    """Verify .env.example, production httpx dependency, and secret/env ignore rules."""
+    env_example = Path(".env.example")
+    assert env_example.exists(), "Missing .env.example"
+    env_txt = env_example.read_text(encoding="utf-8")
+    for key in (
+        "GOOGLE_CLIENT_ID",
+        "GOOGLE_CLIENT_SECRET",
+        "GOOGLE_REDIRECT_URI",
+        "SESSION_SECRET",
+        "ALLOWED_EMAILS",
+        "AUTH_REQUIRED",
+        "ALLOWED_ORIGINS",
+    ):
+        assert key in env_txt, f".env.example missing {key}"
+
+    req_txt = Path("requirements.txt").read_text(encoding="utf-8").lower()
+    assert "httpx" in req_txt, "Production requirements.txt must include httpx for Google OAuth2"
+
+    for ignore_file in (Path(".gitignore"), Path(".dockerignore")):
+        ignore_txt = ignore_file.read_text(encoding="utf-8")
+        assert ".env" in ignore_txt, f"{ignore_file} must exclude .env"
+        assert ".session_secret" in ignore_txt, f"{ignore_file} must exclude .session_secret"
 
 
 def test_docker_compose_configuration():

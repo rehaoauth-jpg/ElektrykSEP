@@ -1,22 +1,27 @@
 from contextlib import asynccontextmanager
+from dataclasses import dataclass
 from datetime import datetime, timezone
 import copy
+import hmac
 import json
 import logging
 import os
 import random
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set
+from urllib.parse import quote
 
-from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 
-from backend import database
+from backend import auth, database
 from backend.models import (
     ActiveExamPayload,
+    AuthMeResponse,
+    AuthUser,
     CategoryInfo,
     ExamCompleteRequest,
     ExamResponse,
@@ -46,7 +51,7 @@ CSP_POLICY = (
     "script-src 'self' https://cdn.tailwindcss.com; "
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
     "font-src 'self' https://fonts.gstatic.com; "
-    "img-src 'self' data:; "
+    "img-src 'self' data: https://lh3.googleusercontent.com; "
     "connect-src 'self'; "
     "object-src 'none'; "
     "base-uri 'self'; "
@@ -183,8 +188,8 @@ async def add_security_and_cache_headers(request: Request, call_next):
     elif path.startswith("/static/"):
         # Static assets (css, js, vendor) can be cached by browser
         response.headers["Cache-Control"] = "public, max-age=3600"
-    elif path.startswith("/api/session"):
-        # Session state must never be served from stale browser/proxy cache
+    elif path.startswith("/api/session") or path.startswith("/api/auth"):
+        # Session and auth state must never be served from stale browser/proxy cache
         response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
         response.headers["Pragma"] = "no-cache"
     elif path.startswith("/api/"):
@@ -386,19 +391,236 @@ def get_exam(
 
 
 # ============================================================================
-# Persistent Server Session Endpoints (SQLite - "default" session)
+# Google OAuth2 Authentication & Multi-User Session Context
+# ============================================================================
+
+
+@dataclass
+class SessionContext:
+    session_id: str
+    session_name: str
+    authenticated: bool
+    user: Optional[Dict[str, Any]] = None
+
+
+def _get_authenticated_user(request: Request) -> Optional[Dict[str, Any]]:
+    """Extracts and verifies the signed session cookie and fetches the user from SQLite."""
+    raw_cookie = request.cookies.get(auth.SESSION_COOKIE_NAME)
+    payload = auth.verify_cookie_payload(raw_cookie)
+    if not payload:
+        return None
+    uid = payload.get("uid")
+    if not uid:
+        return None
+    return database.get_user_by_id(str(uid))
+
+
+def resolve_session_context(request: Request) -> SessionContext:
+    """Resolves the active user's isolated session_id, enforcing 401 when auth is required."""
+    user = _get_authenticated_user(request)
+    if user is not None:
+        return SessionContext(
+            session_id=user["id"],
+            session_name=user.get("name") or user.get("email") or user["id"],
+            authenticated=True,
+            user=user,
+        )
+
+    if auth.is_auth_required():
+        raise HTTPException(
+            status_code=401,
+            detail="Wymagane logowanie przez konto Google.",
+        )
+
+    return SessionContext(
+        session_id=database.DEFAULT_SESSION_ID,
+        session_name=database.DEFAULT_SESSION_NAME,
+        authenticated=False,
+        user=None,
+    )
+
+
+def _auth_error_redirect(request: Request, error_code: str) -> RedirectResponse:
+    resp = RedirectResponse(url=f"/?auth_error={quote(error_code)}", status_code=302)
+    resp.delete_cookie(
+        key=auth.OAUTH_STATE_COOKIE_NAME,
+        path="/",
+        httponly=True,
+        samesite="lax",
+        secure=auth.is_https_request(request),
+    )
+    return resp
+
+
+@app.get("/api/auth/me", response_model=AuthMeResponse)
+def get_auth_me(request: Request) -> AuthMeResponse:
+    """Returns current authentication status and user profile without exposing secrets."""
+    user = _get_authenticated_user(request)
+    auth_user = (
+        AuthUser(
+            id=user["id"],
+            email=user["email"],
+            name=user.get("name"),
+            picture=user.get("picture"),
+        )
+        if user is not None
+        else None
+    )
+    return AuthMeResponse(
+        authenticated=user is not None,
+        auth_required=auth.is_auth_required(),
+        google_enabled=auth.is_google_enabled(),
+        user=auth_user,
+    )
+
+
+@app.get("/api/auth/google/login")
+def get_auth_google_login(request: Request):
+    """Initiates Google OAuth 2.0 Authorization Code + PKCE S256 login flow."""
+    if not auth.is_google_enabled():
+        raise HTTPException(
+            status_code=503,
+            detail="Logowanie Google OAuth nie jest skonfigurowane na serwerze (brak GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET).",
+        )
+
+    redirect_uri = auth.get_redirect_uri(request)
+    state = auth.secrets.token_urlsafe(32)
+    code_verifier, code_challenge = auth.generate_pkce_pair()
+
+    signed_state = auth.sign_cookie_payload(
+        {
+            "state": state,
+            "code_verifier": code_verifier,
+            "redirect_uri": redirect_uri,
+        },
+        ttl_seconds=auth.OAUTH_STATE_TTL_SECONDS,
+    )
+
+    auth_url = auth.build_google_authorize_url(
+        redirect_uri=redirect_uri,
+        state=state,
+        code_challenge=code_challenge,
+    )
+
+    response = RedirectResponse(url=auth_url, status_code=302)
+    response.set_cookie(
+        key=auth.OAUTH_STATE_COOKIE_NAME,
+        value=signed_state,
+        max_age=auth.OAUTH_STATE_TTL_SECONDS,
+        httponly=True,
+        samesite="lax",
+        secure=auth.is_https_request(request),
+        path="/",
+    )
+    return response
+
+
+@app.get("/api/auth/google/callback")
+async def get_auth_google_callback(
+    request: Request,
+    code: Optional[str] = Query(None),
+    state: Optional[str] = Query(None),
+    error: Optional[str] = Query(None),
+):
+    """Handles Google OAuth 2.0 callback, verifies state & PKCE, and issues signed session cookie."""
+    if error:
+        return _auth_error_redirect(request, error)
+
+    if not code or not state:
+        return _auth_error_redirect(request, "missing_params")
+
+    raw_oauth_cookie = request.cookies.get(auth.OAUTH_STATE_COOKIE_NAME)
+    oauth_payload = auth.verify_cookie_payload(raw_oauth_cookie)
+    if not oauth_payload:
+        return _auth_error_redirect(request, "invalid_state")
+
+    expected_state = str(oauth_payload.get("state") or "")
+    code_verifier = str(oauth_payload.get("code_verifier") or "")
+    redirect_uri = str(oauth_payload.get("redirect_uri") or auth.get_redirect_uri(request))
+
+    if not expected_state or not hmac.compare_digest(expected_state, str(state)):
+        return _auth_error_redirect(request, "invalid_state")
+
+    if not auth.is_google_enabled():
+        return _auth_error_redirect(request, "oauth_not_configured")
+
+    try:
+        profile, err_code = await auth.exchange_code_for_userinfo(
+            code=code,
+            code_verifier=code_verifier,
+            redirect_uri=redirect_uri,
+        )
+    except Exception as exc:
+        logger.error(f"Google OAuth callback error: {exc}")
+        return _auth_error_redirect(request, "oauth_failed")
+
+    if err_code or not profile:
+        return _auth_error_redirect(request, err_code or "oauth_failed")
+
+    user = database.upsert_google_user(
+        sub=profile["sub"],
+        email=profile["email"],
+        name=profile.get("name"),
+        picture=profile.get("picture"),
+    )
+
+    signed_session = auth.sign_cookie_payload(
+        {"uid": user["id"]},
+        ttl_seconds=auth.SESSION_TTL_SECONDS,
+    )
+
+    is_https = auth.is_https_request(request)
+    response = RedirectResponse(url="/", status_code=302)
+    response.delete_cookie(
+        key=auth.OAUTH_STATE_COOKIE_NAME,
+        path="/",
+        httponly=True,
+        samesite="lax",
+        secure=is_https,
+    )
+    response.set_cookie(
+        key=auth.SESSION_COOKIE_NAME,
+        value=signed_session,
+        max_age=auth.SESSION_TTL_SECONDS,
+        httponly=True,
+        samesite="lax",
+        secure=is_https,
+        path="/",
+    )
+    return response
+
+
+@app.post("/api/auth/logout")
+def post_auth_logout(request: Request):
+    """Logs out the user by clearing the signed session cookie."""
+    response = JSONResponse(content={"status": "ok", "authenticated": False})
+    response.delete_cookie(
+        key=auth.SESSION_COOKIE_NAME,
+        path="/",
+        httponly=True,
+        samesite="lax",
+        secure=auth.is_https_request(request),
+    )
+    return response
+
+
+# ============================================================================
+# Persistent Server Session Endpoints (SQLite - per-user or "default" session)
 # ============================================================================
 
 
 @app.get("/api/session", response_model=SessionStateResponse)
-def get_session_state() -> SessionStateResponse:
-    """Returns full persistent session state from SQLite."""
-    state = database.get_session()
+def get_session_state(ctx: SessionContext = Depends(resolve_session_context)) -> SessionStateResponse:
+    """Returns full persistent session state from SQLite for the active user/session."""
+    state = database.get_session(session_id=ctx.session_id)
     return _hydrate_session_response(state)
 
 
 @app.put("/api/session/learn-position", response_model=SessionStateResponse)
-def update_learn_position(payload: LearnPositionUpdate) -> SessionStateResponse:
+def update_learn_position(
+    payload: LearnPositionUpdate,
+    ctx: SessionContext = Depends(resolve_session_context),
+) -> SessionStateResponse:
     """Updates learn mode filters (scope, category) and current question position."""
     scope_val = None
     if payload.scope is not None:
@@ -424,12 +646,16 @@ def update_learn_position(payload: LearnPositionUpdate) -> SessionStateResponse:
         current_index=payload.currentIndex,
         current_question_id=qid_str,
         update_question_id=update_qid,
+        session_id=ctx.session_id,
     )
     return _hydrate_session_response(state)
 
 
 @app.post("/api/session/learn-answer", response_model=SessionStateResponse)
-def post_learn_answer(payload: LearnAnswerRequest) -> SessionStateResponse:
+def post_learn_answer(
+    payload: LearnAnswerRequest,
+    ctx: SessionContext = Depends(resolve_session_context),
+) -> SessionStateResponse:
     """Saves an answer from Learn Mode, validating correctness server-side when question exists."""
     qid_str = str(payload.questionId).strip()
     q_lookup = _get_questions_lookup()
@@ -448,50 +674,68 @@ def post_learn_answer(payload: LearnAnswerRequest) -> SessionStateResponse:
         selected_option=str(payload.selectedOption),
         is_correct=bool(is_correct),
         category=category,
+        session_id=ctx.session_id,
     )
     return _hydrate_session_response(state)
 
 
 @app.post("/api/session/mistakes/batch", response_model=SessionStateResponse)
-def post_mistakes_batch(payload: MistakesBatchRequest) -> SessionStateResponse:
+def post_mistakes_batch(
+    payload: MistakesBatchRequest,
+    ctx: SessionContext = Depends(resolve_session_context),
+) -> SessionStateResponse:
     """Batch-adds a list of question IDs to mistakes."""
     qids = [str(qid) for qid in payload.question_ids]
-    state = database.add_mistakes_batch(qids)
+    state = database.add_mistakes_batch(qids, session_id=ctx.session_id)
     return _hydrate_session_response(state)
 
 
 @app.post("/api/session/mistakes/{question_id}", response_model=SessionStateResponse)
-def post_mistake(question_id: str) -> SessionStateResponse:
+def post_mistake(
+    question_id: str,
+    ctx: SessionContext = Depends(resolve_session_context),
+) -> SessionStateResponse:
     """Adds or increments a mistake entry for a question ID."""
-    state = database.add_mistake(question_id)
+    state = database.add_mistake(question_id, session_id=ctx.session_id)
     return _hydrate_session_response(state)
 
 
 @app.delete("/api/session/mistakes/{question_id}", response_model=SessionStateResponse)
-def delete_mistake(question_id: str) -> SessionStateResponse:
+def delete_mistake(
+    question_id: str,
+    ctx: SessionContext = Depends(resolve_session_context),
+) -> SessionStateResponse:
     """Removes a question ID from mistakes."""
-    state = database.remove_mistake(question_id)
+    state = database.remove_mistake(question_id, session_id=ctx.session_id)
     return _hydrate_session_response(state)
 
 
 @app.delete("/api/session/mistakes", response_model=SessionStateResponse)
-def delete_all_mistakes() -> SessionStateResponse:
+def delete_all_mistakes(
+    ctx: SessionContext = Depends(resolve_session_context),
+) -> SessionStateResponse:
     """Clears all mistakes from the session."""
-    state = database.clear_mistakes()
+    state = database.clear_mistakes(session_id=ctx.session_id)
     return _hydrate_session_response(state)
 
 
 @app.post("/api/session/bookmarks/{question_id}/toggle", response_model=SessionStateResponse)
-def post_toggle_bookmark(question_id: str) -> SessionStateResponse:
+def post_toggle_bookmark(
+    question_id: str,
+    ctx: SessionContext = Depends(resolve_session_context),
+) -> SessionStateResponse:
     """Toggles a question ID in bookmarks and returns updated session state."""
-    state, is_bookmarked = database.toggle_bookmark(question_id)
+    state, is_bookmarked = database.toggle_bookmark(question_id, session_id=ctx.session_id)
     state["bookmarked"] = is_bookmarked
     return _hydrate_session_response(state)
 
 
 @app.put("/api/session/active-exam", response_model=SessionStateResponse)
 @app.post("/api/session/active-exam", response_model=SessionStateResponse)
-async def put_active_exam(request: Request) -> SessionStateResponse:
+async def put_active_exam(
+    request: Request,
+    ctx: SessionContext = Depends(resolve_session_context),
+) -> SessionStateResponse:
     """Saves or clears (active_exam: null) an ongoing exam on the server with size and schema validation."""
     content_length = request.headers.get("content-length")
     if content_length and content_length.isdigit() and int(content_length) > MAX_ACTIVE_EXAM_BYTES:
@@ -537,12 +781,15 @@ async def put_active_exam(request: Request) -> SessionStateResponse:
                     detail=f"Nieprawidłowe dane aktywnego egzaminu: {exc.errors()}",
                 )
 
-    state = database.set_active_exam(active_exam)
+    state = database.set_active_exam(active_exam, session_id=ctx.session_id)
     return _hydrate_session_response(state)
 
 
 @app.post("/api/session/exams/complete", response_model=SessionStateResponse)
-def post_complete_exam(payload: ExamCompleteRequest) -> SessionStateResponse:
+def post_complete_exam(
+    payload: ExamCompleteRequest,
+    ctx: SessionContext = Depends(resolve_session_context),
+) -> SessionStateResponse:
     """Finalizes a completed exam using authoritative server question data."""
     scope = (payload.scope or "ALL").strip().upper()
     if scope not in VALID_SCOPES:
@@ -624,6 +871,7 @@ def post_complete_exam(payload: ExamCompleteRequest) -> SessionStateResponse:
         question_outcomes=question_outcomes,
         passed=passed,
         known_question_ids=known_ids,
+        session_id=ctx.session_id,
     )
     return _hydrate_session_response(state)
 
@@ -631,21 +879,27 @@ def post_complete_exam(payload: ExamCompleteRequest) -> SessionStateResponse:
 @app.delete("/api/session/stats", response_model=SessionStateResponse)
 def delete_session_stats(
     include_history: bool = Query(False, description="Also clear completed exam history"),
+    ctx: SessionContext = Depends(resolve_session_context),
 ) -> SessionStateResponse:
     """Resets session statistics (optionally clearing exam_history too)."""
-    state = database.reset_stats(include_history=include_history)
+    state = database.reset_stats(include_history=include_history, session_id=ctx.session_id)
     return _hydrate_session_response(state)
 
 
 @app.delete("/api/session/exam-history", response_model=SessionStateResponse)
-def delete_exam_history() -> SessionStateResponse:
+def delete_exam_history(
+    ctx: SessionContext = Depends(resolve_session_context),
+) -> SessionStateResponse:
     """Clears completed exam history."""
-    state = database.clear_exam_history()
+    state = database.clear_exam_history(session_id=ctx.session_id)
     return _hydrate_session_response(state)
 
 
 @app.put("/api/session/theme", response_model=SessionStateResponse)
-def put_session_theme(payload: ThemeUpdateRequest) -> SessionStateResponse:
+def put_session_theme(
+    payload: ThemeUpdateRequest,
+    ctx: SessionContext = Depends(resolve_session_context),
+) -> SessionStateResponse:
     """Saves theme preference ('light', 'dark', or null)."""
     theme_val: Optional[str] = None
     if payload.theme is not None:
@@ -656,16 +910,23 @@ def put_session_theme(payload: ThemeUpdateRequest) -> SessionStateResponse:
                 detail=f"Nieprawidłowy motyw '{payload.theme}'. Dopuszczalne wartości: light, dark.",
             )
 
-    state = database.set_theme(theme_val)
+    state = database.set_theme(theme_val, session_id=ctx.session_id)
     return _hydrate_session_response(state)
 
 
 @app.post("/api/session/import", response_model=SessionStateResponse)
-def post_session_import(payload: SessionImportRequest) -> SessionStateResponse:
+def post_session_import(
+    payload: SessionImportRequest,
+    ctx: SessionContext = Depends(resolve_session_context),
+) -> SessionStateResponse:
     """One-time migration of localStorage data if the server session is empty."""
     raw_data = payload.model_dump(exclude_none=True)
     known_ids = set(_get_questions_lookup().keys())
-    state, imported = database.import_session_data(raw_data, known_question_ids=known_ids)
+    state, imported = database.import_session_data(
+        raw_data,
+        known_question_ids=known_ids,
+        session_id=ctx.session_id,
+    )
     state["imported"] = imported
     return _hydrate_session_response(state)
 

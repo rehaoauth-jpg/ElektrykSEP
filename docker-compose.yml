@@ -11,6 +11,13 @@ services:
       - PYTHONUNBUFFERED=1
       - PORT=8080
       - PROGRESS_DB_PATH=/app/data/progress.db
+      - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}
+      - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET:-}
+      - GOOGLE_REDIRECT_URI=${GOOGLE_REDIRECT_URI:-}
+      - SESSION_SECRET=${SESSION_SECRET:-}
+      - ALLOWED_EMAILS=${ALLOWED_EMAILS:-}
+      - AUTH_REQUIRED=${AUTH_REQUIRED:-}
+      - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-}
     volumes:
       # On Linux hosts, ensure ./data is writable by container UID 10001 (appuser), e.g.:
       # sudo chown -R 10001:10001 ./data

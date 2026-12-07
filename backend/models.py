@@ -204,3 +204,21 @@ class SessionImportRequest(BaseModel):
         validation_alias=AliasChoices("exam_history", "examHistory"),
     )
     theme: Optional[str] = None
+
+
+# --- Google OAuth2 / User Models ---
+
+
+class AuthUser(BaseModel):
+    id: str
+    email: str
+    name: Optional[str] = None
+    picture: Optional[str] = None
+
+
+class AuthMeResponse(BaseModel):
+    authenticated: bool
+    auth_required: bool
+    google_enabled: bool
+    user: Optional[AuthUser] = None
+

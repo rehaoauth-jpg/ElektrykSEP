@@ -73,6 +73,18 @@ def _ensure_schema_and_wal(conn: sqlite3.Connection, db_path: Path) -> None:
         );
         """
     )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS users (
+            user_id TEXT PRIMARY KEY,
+            email TEXT NOT NULL,
+            name TEXT,
+            picture TEXT,
+            created_at TEXT NOT NULL,
+            last_login_at TEXT NOT NULL
+        );
+        """
+    )
     _initialized_db_paths.add(str(db_path.resolve()))
 
 
@@ -295,7 +307,10 @@ def _compute_is_empty(state: Dict[str, Any]) -> bool:
     )
 
 
-def _row_to_session_dict(row: sqlite3.Row) -> Dict[str, Any]:
+def _row_to_session_dict(
+    row: sqlite3.Row,
+    conn: Optional[sqlite3.Connection] = None,
+) -> Dict[str, Any]:
     stats = _normalize_stats(_safe_json_loads(row["stats"], default_stats()))
     mistakes = _normalize_mistakes(_safe_json_loads(row["mistakes"], {}))
     bookmarks = _normalize_bookmarks(_safe_json_loads(row["bookmarks"], []))
@@ -306,9 +321,21 @@ def _row_to_session_dict(row: sqlite3.Row) -> Dict[str, Any]:
     exam_history = _normalize_exam_history(_safe_json_loads(row["exam_history"], []))
     theme = row["theme"] if row["theme"] in {"light", "dark"} else None
 
+    session_id = row["session_id"]
+    session_name = DEFAULT_SESSION_NAME
+    if session_id != DEFAULT_SESSION_ID:
+        session_name = session_id
+        if conn is not None:
+            user_row = conn.execute(
+                "SELECT name, email FROM users WHERE user_id = ?",
+                (session_id,),
+            ).fetchone()
+            if user_row is not None:
+                session_name = user_row["name"] or user_row["email"] or session_id
+
     state = {
-        "session_id": row["session_id"],
-        "session_name": DEFAULT_SESSION_NAME,
+        "session_id": session_id,
+        "session_name": session_name,
         "stats": stats,
         "mistakes": mistakes,
         "bookmarks": bookmarks,
@@ -364,7 +391,86 @@ def _save_state(
         ),
     )
     updated_row = _ensure_default_row(conn, session_id)
-    return _row_to_session_dict(updated_row)
+    return _row_to_session_dict(updated_row, conn=conn)
+
+
+def upsert_google_user(
+    sub: str,
+    email: str,
+    name: Optional[str] = None,
+    picture: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Creates or updates a Google OAuth user record and returns user profile."""
+    user_id = f"google:{str(sub).strip()}"
+    now = utc_now_iso()
+    clean_email = str(email).strip()
+    clean_name = str(name).strip() if name else clean_email
+    clean_picture = str(picture).strip() if picture else None
+
+    with _db_lock:
+        conn = _connect()
+        try:
+            existing = conn.execute(
+                "SELECT * FROM users WHERE user_id = ?", (user_id,)
+            ).fetchone()
+            if existing is not None:
+                conn.execute(
+                    """
+                    UPDATE users
+                    SET email = ?, name = ?, picture = ?, last_login_at = ?
+                    WHERE user_id = ?
+                    """,
+                    (clean_email, clean_name, clean_picture, now, user_id),
+                )
+            else:
+                conn.execute(
+                    """
+                    INSERT INTO users (user_id, email, name, picture, created_at, last_login_at)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                    """,
+                    (user_id, clean_email, clean_name, clean_picture, now, now),
+                )
+            row = conn.execute(
+                "SELECT * FROM users WHERE user_id = ?", (user_id,)
+            ).fetchone()
+            conn.commit()
+            return {
+                "id": row["user_id"],
+                "user_id": row["user_id"],
+                "email": row["email"],
+                "name": row["name"],
+                "picture": row["picture"],
+                "created_at": row["created_at"],
+                "last_login_at": row["last_login_at"],
+            }
+        finally:
+            conn.close()
+
+
+def get_user_by_id(user_id: str) -> Optional[Dict[str, Any]]:
+    """Fetches a user profile by user_id (e.g. 'google:12345')."""
+    if not user_id:
+        return None
+    with _db_lock:
+        conn = _connect()
+        try:
+            row = conn.execute(
+                "SELECT * FROM users WHERE user_id = ?", (str(user_id),)
+            ).fetchone()
+            conn.commit()
+            if row is None:
+                return None
+            return {
+                "id": row["user_id"],
+                "user_id": row["user_id"],
+                "email": row["email"],
+                "name": row["name"],
+                "picture": row["picture"],
+                "created_at": row["created_at"],
+                "last_login_at": row["last_login_at"],
+            }
+        finally:
+            conn.close()
 
 
 def get_session(session_id: str = DEFAULT_SESSION_ID) -> Dict[str, Any]:
@@ -374,7 +480,7 @@ def get_session(session_id: str = DEFAULT_SESSION_ID) -> Dict[str, Any]:
         try:
             row = _ensure_default_row(conn, session_id)
             conn.commit()
-            return _row_to_session_dict(row)
+            return _row_to_session_dict(row, conn=conn)
         finally:
             conn.close()
 

@@ -1,0 +1,458 @@
+"""
+Comprehensive tests for Google OAuth2 (Authorization Code + PKCE S256),
+signed session cookies, reverse-proxy HTTPS headers (mikr.us),
+ALLOWED_EMAILS enforcement, and strict multi-user SQLite session isolation.
+"""
+
+import base64
+import hashlib
+from pathlib import Path
+from typing import Any, Dict
+from urllib.parse import parse_qs, urlparse
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+from backend import auth, database
+from backend.main import app, load_questions_data
+
+
+@pytest.fixture
+def isolated_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Configure an isolated SQLite DB and clean auth env vars per test."""
+    db_path = tmp_path / "auth_progress.db"
+    monkeypatch.setenv("PROGRESS_DB_PATH", str(db_path))
+    for var in (
+        "GOOGLE_CLIENT_ID",
+        "GOOGLE_CLIENT_SECRET",
+        "GOOGLE_REDIRECT_URI",
+        "SESSION_SECRET",
+        "ALLOWED_EMAILS",
+        "AUTH_REQUIRED",
+    ):
+        monkeypatch.delenv(var, raising=False)
+    database.init_db()
+    return db_path
+
+
+def _enable_google_oauth(
+    monkeypatch: pytest.MonkeyPatch,
+    allowed_emails: str = "",
+) -> None:
+    monkeypatch.setenv("GOOGLE_CLIENT_ID", "test-client-id.apps.googleusercontent.com")
+    monkeypatch.setenv("GOOGLE_CLIENT_SECRET", "test-client-secret-xyz")
+    monkeypatch.setenv("SESSION_SECRET", "unit-test-super-secret-key-at-least-32-bytes")
+    if allowed_emails:
+        monkeypatch.setenv("ALLOWED_EMAILS", allowed_emails)
+
+
+def _mock_google_httpx(
+    monkeypatch: pytest.MonkeyPatch,
+    sub: str,
+    email: str,
+    name: str,
+    picture: str = "https://lh3.googleusercontent.com/a/default-user",
+    email_verified: bool = True,
+    token_status: int = 200,
+    userinfo_status: int = 200,
+) -> Dict[str, Any]:
+    """Monkeypatch httpx.AsyncClient used inside backend.auth to simulate Google OAuth endpoints."""
+    captured: Dict[str, Any] = {}
+
+    class FakeResponse:
+        def __init__(self, status_code: int, payload: Dict[str, Any]):
+            self.status_code = status_code
+            self._payload = payload
+
+        def json(self) -> Dict[str, Any]:
+            return self._payload
+
+    class FakeAsyncClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return False
+
+        async def post(self, url: str, data: Dict[str, Any] = None, **kwargs):
+            captured["token_url"] = url
+            captured["token_data"] = dict(data or {})
+            if token_status != 200:
+                return FakeResponse(token_status, {"error": "invalid_grant"})
+            return FakeResponse(200, {"access_token": "ya29.mock-access-token", "token_type": "Bearer"})
+
+        async def get(self, url: str, headers: Dict[str, str] = None, **kwargs):
+            captured["userinfo_url"] = url
+            captured["userinfo_headers"] = dict(headers or {})
+            if userinfo_status != 200:
+                return FakeResponse(userinfo_status, {"error": "invalid_token"})
+            return FakeResponse(
+                200,
+                {
+                    "sub": sub,
+                    "email": email,
+                    "email_verified": email_verified,
+                    "name": name,
+                    "picture": picture,
+                },
+            )
+
+    monkeypatch.setattr(auth.httpx, "AsyncClient", FakeAsyncClient)
+    return captured
+
+
+def _login_user_via_mock_oauth(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+    sub: str,
+    email: str,
+    name: str,
+) -> None:
+    """Perform the full /login -> /callback OAuth PKCE flow for a mocked Google user."""
+    login_resp = client.get("/api/auth/google/login", follow_redirects=False)
+    assert login_resp.status_code == 302
+    query = parse_qs(urlparse(login_resp.headers["location"]).query)
+    state = query["state"][0]
+
+    captured = _mock_google_httpx(monkeypatch, sub=sub, email=email, name=name)
+    cb_resp = client.get(
+        f"/api/auth/google/callback?code=auth-code-{sub}&state={state}",
+        follow_redirects=False,
+    )
+    assert cb_resp.status_code == 302
+    assert cb_resp.headers["location"] == "/"
+    assert auth.SESSION_COOKIE_NAME in client.cookies
+    assert captured["token_data"]["code"] == f"auth-code-{sub}"
+    assert "code_verifier" in captured["token_data"]
+
+
+# ============================================================================
+# 1. /api/auth/me & Session Protection (401 vs Guest Mode)
+# ============================================================================
+
+def test_auth_me_when_google_not_configured(isolated_env: Path):
+    """Without Google OAuth env vars, auth_required and google_enabled must be False."""
+    with TestClient(app) as client:
+        resp = client.get("/api/auth/me")
+        assert resp.status_code == 200
+        assert resp.json() == {
+            "authenticated": False,
+            "auth_required": False,
+            "google_enabled": False,
+            "user": None,
+        }
+
+        # Login endpoint should return 503 when OAuth is unconfigured
+        login_resp = client.get("/api/auth/google/login", follow_redirects=False)
+        assert login_resp.status_code == 503
+
+        # Local guest mode works on /api/session
+        sess_resp = client.get("/api/session")
+        assert sess_resp.status_code == 200
+        assert sess_resp.json()["session_id"] == "default"
+
+
+def test_session_endpoints_require_auth_when_google_enabled(
+    isolated_env: Path, monkeypatch: pytest.MonkeyPatch
+):
+    """When Google OAuth is enabled, /api/session* returns 401 while /api/health stays 200."""
+    _enable_google_oauth(monkeypatch)
+
+    with TestClient(app) as client:
+        me = client.get("/api/auth/me")
+        assert me.status_code == 200
+        assert me.json() == {
+            "authenticated": False,
+            "auth_required": True,
+            "google_enabled": True,
+            "user": None,
+        }
+
+        # Public healthcheck remains 200
+        health = client.get("/api/health")
+        assert health.status_code == 200
+        assert health.json()["status"] == "ok"
+
+        # Protected session endpoints must return 401 without session cookie
+        protected_calls = [
+            client.get("/api/session"),
+            client.put("/api/session/learn-position", json={"currentIndex": 1}),
+            client.post("/api/session/learn-answer", json={"questionId": 1, "selectedOption": "A"}),
+            client.post("/api/session/mistakes/1"),
+            client.delete("/api/session/mistakes/1"),
+            client.delete("/api/session/mistakes"),
+            client.post("/api/session/mistakes/batch", json={"question_ids": ["1"]}),
+            client.post("/api/session/bookmarks/1/toggle"),
+            client.put("/api/session/active-exam", json={"active_exam": None}),
+            client.post("/api/session/exams/complete", json={"scope": "ALL", "questions": [], "userAnswers": {}}),
+            client.delete("/api/session/stats"),
+            client.delete("/api/session/exam-history"),
+            client.put("/api/session/theme", json={"theme": "dark"}),
+            client.post("/api/session/import", json={}),
+        ]
+        for resp in protected_calls:
+            assert resp.status_code == 401, f"Expected 401 for unauthenticated {resp.request.url}, got {resp.status_code}"
+
+
+# ============================================================================
+# 2. /api/auth/google/login (PKCE S256, Proxy Headers, Signed State Cookie)
+# ============================================================================
+
+def test_google_login_redirect_pkce_and_proxy_headers(
+    isolated_env: Path, monkeypatch: pytest.MonkeyPatch
+):
+    """Verify 302 redirect to Google with PKCE S256, X-Forwarded-* redirect_uri, and signed cookie."""
+    _enable_google_oauth(monkeypatch)
+
+    with TestClient(app) as client:
+        resp = client.get(
+            "/api/auth/google/login",
+            headers={
+                "X-Forwarded-Proto": "https",
+                "X-Forwarded-Host": "sep.mikrus.example.pl",
+            },
+            follow_redirects=False,
+        )
+        assert resp.status_code == 302
+
+        location = resp.headers["location"]
+        parsed = urlparse(location)
+        assert parsed.scheme == "https"
+        assert parsed.netloc == "accounts.google.com"
+        assert parsed.path == "/o/oauth2/v2/auth"
+
+        qs = parse_qs(parsed.query)
+        assert qs["client_id"] == ["test-client-id.apps.googleusercontent.com"]
+        assert qs["redirect_uri"] == ["https://sep.mikrus.example.pl/api/auth/google/callback"]
+        assert qs["response_type"] == ["code"]
+        assert qs["scope"] == ["openid email profile"]
+        assert qs["code_challenge_method"] == ["S256"]
+        assert len(qs["state"][0]) >= 20
+
+        # Signed OAuth state cookie must be set with Secure flag under X-Forwarded-Proto: https
+        set_cookie_hdr = resp.headers.get("set-cookie", "")
+        assert auth.OAUTH_STATE_COOKIE_NAME in set_cookie_hdr
+        assert "HttpOnly" in set_cookie_hdr
+        assert "SameSite=lax" in set_cookie_hdr or "samesite=lax" in set_cookie_hdr.lower()
+        assert "Secure" in set_cookie_hdr
+
+        # Verify signed payload inside cookie matches PKCE S256 challenge in URL
+        raw_state_cookie = resp.cookies.get(auth.OAUTH_STATE_COOKIE_NAME)
+        payload = auth.verify_cookie_payload(raw_state_cookie)
+        assert payload is not None
+        assert payload["state"] == qs["state"][0]
+        assert payload["redirect_uri"] == "https://sep.mikrus.example.pl/api/auth/google/callback"
+
+        expected_challenge = (
+            base64.urlsafe_b64encode(
+                hashlib.sha256(payload["code_verifier"].encode("ascii")).digest()
+            )
+            .rstrip(b"=")
+            .decode("ascii")
+        )
+        assert qs["code_challenge"][0] == expected_challenge
+
+
+# ============================================================================
+# 3. /api/auth/google/callback (CSRF State, ALLOWED_EMAILS, Unverified Email)
+# ============================================================================
+
+def test_google_callback_rejects_invalid_or_missing_state(
+    isolated_env: Path, monkeypatch: pytest.MonkeyPatch
+):
+    """CSRF protection: callback without valid matching state cookie must fail cleanly."""
+    _enable_google_oauth(monkeypatch)
+
+    with TestClient(app) as client:
+        # Initiate login to get legitimate state cookie
+        login_resp = client.get("/api/auth/google/login", follow_redirects=False)
+        assert login_resp.status_code == 302
+
+        # Send tampered state query param
+        cb_bad = client.get(
+            "/api/auth/google/callback?code=abc&state=tampered-wrong-state",
+            follow_redirects=False,
+        )
+        assert cb_bad.status_code == 302
+        assert cb_bad.headers["location"] == "/?auth_error=invalid_state"
+        assert auth.SESSION_COOKIE_NAME not in client.cookies
+
+    # Without any state cookie at all
+    with TestClient(app) as clean_client:
+        cb_no_cookie = clean_client.get(
+            "/api/auth/google/callback?code=abc&state=some-state",
+            follow_redirects=False,
+        )
+        assert cb_no_cookie.status_code == 302
+        assert cb_no_cookie.headers["location"] == "/?auth_error=invalid_state"
+        assert auth.SESSION_COOKIE_NAME not in clean_client.cookies
+
+
+def test_google_callback_enforces_allowed_emails_and_verified_email(
+    isolated_env: Path, monkeypatch: pytest.MonkeyPatch
+):
+    """Verify ALLOWED_EMAILS whitelist and email_verified=False rejection."""
+    _enable_google_oauth(monkeypatch, allowed_emails="AllowedUser@gmail.com, boss@example.com")
+
+    with TestClient(app) as client:
+        # 1) Unallowed Gmail
+        login1 = client.get("/api/auth/google/login", follow_redirects=False)
+        state1 = parse_qs(urlparse(login1.headers["location"]).query)["state"][0]
+        _mock_google_httpx(
+            monkeypatch,
+            sub="999",
+            email="intruder@gmail.com",
+            name="Intruder",
+        )
+        cb1 = client.get(
+            f"/api/auth/google/callback?code=c1&state={state1}",
+            follow_redirects=False,
+        )
+        assert cb1.status_code == 302
+        assert cb1.headers["location"] == "/?auth_error=email_not_allowed"
+        assert auth.SESSION_COOKIE_NAME not in client.cookies
+
+        # 2) Unverified email even if in whitelist
+        login2 = client.get("/api/auth/google/login", follow_redirects=False)
+        state2 = parse_qs(urlparse(login2.headers["location"]).query)["state"][0]
+        _mock_google_httpx(
+            monkeypatch,
+            sub="100",
+            email="alloweduser@gmail.com",
+            name="Allowed User",
+            email_verified=False,
+        )
+        cb2 = client.get(
+            f"/api/auth/google/callback?code=c2&state={state2}",
+            follow_redirects=False,
+        )
+        assert cb2.status_code == 302
+        assert cb2.headers["location"] == "/?auth_error=email_not_verified"
+        assert auth.SESSION_COOKIE_NAME not in client.cookies
+
+        # 3) Allowed & verified email (case-insensitive) succeeds
+        _login_user_via_mock_oauth(
+            client,
+            monkeypatch,
+            sub="100",
+            email="alloweduser@gmail.com",
+            name="Allowed User",
+        )
+        me = client.get("/api/auth/me").json()
+        assert me["authenticated"] is True
+        assert me["user"]["email"] == "alloweduser@gmail.com"
+
+
+# ============================================================================
+# 4. Multi-User SQLite Isolation & Logout
+# ============================================================================
+
+def test_multi_user_sqlite_isolation_and_logout(
+    isolated_env: Path, monkeypatch: pytest.MonkeyPatch
+):
+    """Two Google accounts must have completely isolated stats, mistakes, bookmarks, learn_state, and exams."""
+    _enable_google_oauth(monkeypatch)
+    sample_q = load_questions_data()[0]
+    qid = str(sample_q["id"])
+    wrong_opt = next(
+        str(o["id"]) for o in sample_q["options"] if str(o["id"]) != str(sample_q["correct_option_id"])
+    )
+
+    with TestClient(app) as client1, TestClient(app) as client2:
+        # User 1 logs in
+        _login_user_via_mock_oauth(
+            client1,
+            monkeypatch,
+            sub="user1-sub",
+            email="user1@gmail.com",
+            name="Elektryk Pierwszy",
+        )
+        # User 2 logs in
+        _login_user_via_mock_oauth(
+            client2,
+            monkeypatch,
+            sub="user2-sub",
+            email="user2@gmail.com",
+            name="Elektryk Drugi",
+        )
+
+        # User 1 records learn answer (wrong), bookmark, and position
+        r1_ans = client1.post(
+            "/api/session/learn-answer",
+            json={"questionId": qid, "selectedOption": wrong_opt},
+        )
+        assert r1_ans.status_code == 200
+        assert r1_ans.json()["session_id"] == "google:user1-sub"
+        assert r1_ans.json()["session_name"] == "Elektryk Pierwszy"
+
+        r1_bm = client1.post(f"/api/session/bookmarks/{qid}/toggle")
+        assert r1_bm.status_code == 200
+        assert r1_bm.json()["bookmarks"] == [qid]
+
+        r1_pos = client1.put(
+            "/api/session/learn-position",
+            json={"scope": "E", "currentIndex": 5, "currentQuestionId": qid},
+        )
+        assert r1_pos.status_code == 200
+
+        # User 2 checks their own session -> MUST be completely empty and isolated!
+        s2 = client2.get("/api/session").json()
+        assert s2["session_id"] == "google:user2-sub"
+        assert s2["session_name"] == "Elektryk Drugi"
+        assert s2["is_empty"] is True
+        assert s2["stats"]["totalAnswered"] == 0
+        assert s2["mistakes"] == {}
+        assert s2["bookmarks"] == []
+        assert s2["learn_state"]["currentIndex"] == 0
+        assert s2["learn_state"]["answeredMap"] == {}
+
+        # User 2 completes an exam -> User 1's exam_history remains empty
+        r2_comp = client2.post(
+            "/api/session/exams/complete",
+            json={
+                "examId": "u2-exam-1",
+                "scope": "D",
+                "questions": [sample_q],
+                "userAnswers": {qid: str(sample_q["correct_option_id"])},
+            },
+        )
+        assert r2_comp.status_code == 200
+        assert len(r2_comp.json()["exam_history"]) == 1
+
+        s1_check = client1.get("/api/session").json()
+        assert s1_check["exam_history"] == []
+        assert s1_check["stats"]["totalAnswered"] == 1
+        assert qid in s1_check["mistakes"]
+        assert s1_check["bookmarks"] == [qid]
+
+        # User 1 logs out -> cookie cleared, /api/auth/me unauthenticated, /api/session returns 401
+        logout_resp = client1.post("/api/auth/logout")
+        assert logout_resp.status_code == 200
+        assert logout_resp.json()["authenticated"] is False
+
+        me_after = client1.get("/api/auth/me").json()
+        assert me_after["authenticated"] is False
+        assert me_after["user"] is None
+
+        sess_after = client1.get("/api/session")
+        assert sess_after.status_code == 401
+
+        # User 2 remains logged in and unaffected
+        assert client2.get("/api/session").status_code == 200
+
+
+def test_session_secret_persists_to_file_across_calls(isolated_env: Path):
+    """When SESSION_SECRET is unset, backend/auth.py creates and reuses data/.session_secret."""
+    secret_file = isolated_env.parent / ".session_secret"
+    assert not secret_file.exists()
+
+    s1 = auth.get_session_secret()
+    assert len(s1) >= 32
+    assert secret_file.exists()
+
+    s2 = auth.get_session_secret()
+    assert s1 == s2

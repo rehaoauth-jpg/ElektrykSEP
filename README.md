@@ -46,10 +46,13 @@ Wymagany zainstalowany [Docker Desktop](https://www.docker.com/products/docker-d
 # 1. Sklonuj / wejdź do katalogu projektu
 cd "Aplikacja do egzaminu Elektryka"
 
-# 2. Zbuduj i uruchom kontener w tle
+# 2. Skopiuj szablon konfiguracji (opcjonalne dla logowania Google/Gmail)
+cp .env.example .env
+
+# 3. Zbuduj i uruchom kontener w tle
 docker compose up -d --build
 
-# 3. Sprawdź stan kontenera (healthcheck)
+# 4. Sprawdź stan kontenera (healthcheck)
 docker compose ps
 ```
 
@@ -172,6 +175,100 @@ systemctl disable --now elektryk-sep-update.timer
 
 ---
 
+## 🔐 Logowanie przez Google (Gmail) i Publikacja na mikr.us (Docker)
+
+Aplikacja wspiera bezpieczne logowanie kontem **Google / Gmail (OAuth 2.0 Authorization Code + PKCE S256)** z pełną izolacją postępów w bazie SQLite (`data/progress.db`) dla każdego użytkownika osobno. Bez skonfigurowanych kluczy Google (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`) aplikacja automatycznie działa w lokalnym trybie gościa (`"default"`).
+
+### Krok 1: Konfiguracja w Google Cloud Console
+
+1. Wejdź na **[Google Cloud Console](https://console.cloud.google.com/)** i zaloguj się swoim kontem Google.
+2. W górnym pasku utwórz nowy projekt (np. `Elektryk-SEP-2026`) i wybierz go.
+3. W menu bocznym przejdź do **APIs & Services → OAuth consent screen** (Ekran zgody OAuth):
+   - Wybierz typ **External** (Zewnętrzny) i kliknij **Create**.
+   - Podaj nazwę aplikacji (np. `Elektryk SEP G1 2026`), adres e-mail pomocy oraz e-mail dewelopera, następnie zapisz kolejne kroki.
+   - W zakładce **Audience / Test users** dodaj swoje adresy Gmail (jeśli aplikacja pozostaje w trybie *Testing*), lub opublikuj ją jako *In production*, aby mogły logować się dowolne konta z listy `ALLOWED_EMAILS`.
+4. Przejdź do **APIs & Services → Credentials → + CREATE CREDENTIALS → OAuth client ID**:
+   - **Application type**: `Web application`
+   - **Name**: `Elektryk SEP Docker`
+   - **Authorized JavaScript origins** (opcjonalnie):
+     - `https://twoja-domena.pl`
+     - `http://localhost:8080`
+   - **Authorized redirect URIs** *(KLUCZOWE — wpisz dokładny adres callback)*:
+     - Dla domeny produkcyjnej na mikr.us: `https://twoja-domena.pl/api/auth/google/callback`
+     - Dla testów lokalnych: `http://localhost:8080/api/auth/google/callback`
+5. Skopiuj wygenerowane **Client ID** oraz **Client secret** — będą potrzebne w pliku `.env`.
+
+### Krok 2: Wdrożenie jako kontener Docker na serwerze mikr.us
+
+1. Zaloguj się przez SSH na swój VPS **mikr.us**, sklonuj repozytorium i utwórz plik `.env` na podstawie [`.env.example`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/.env.example):
+
+```bash
+git clone https://github.com/rehaoauth-jpg/ElektrykSEP.git
+cd ElektrykSEP
+cp .env.example .env
+nano .env
+```
+
+2. Wypełnij zmienne w `.env`:
+
+```dotenv
+GOOGLE_CLIENT_ID=twoj-client-id.apps.googleusercontent.com
+GOOGLE_CLIENT_SECRET=twoj-client-secret
+
+# Opcjonalnie: pozostaw puste, jeśli używasz reverse proxy z HTTPS (Caddy/Nginx/Cloudflare)
+# lub wpisz pełny URL callbacka:
+GOOGLE_REDIRECT_URI=https://twoja-domena.pl/api/auth/google/callback
+
+# Wygeneruj losowy sekret (lub zostaw puste — serwer sam zapisze go w data/.session_secret):
+SESSION_SECRET=wklej-dlugi-losowy-ciag-znakow
+
+# Ograniczenie dostępu TYLKO do wybranych adresów Gmail (oddzielonych przecinkami):
+ALLOWED_EMAILS=twoj.email@gmail.com,kolega@gmail.com
+```
+
+> [!TIP]
+> Jeśli chcesz wpuścić **tylko siebie lub wąskie grono znajomych**, ustaw `ALLOWED_EMAILS=jan.kowalski@gmail.com,anna.nowak@gmail.com`. Każde inne konto Google zostanie zablokowane na etapie callbacku komunikatem błędu (`email_not_allowed`).
+
+3. Uruchom kontener z mapowaniem portu `8080` i wolumenem `./data:/app/data`:
+
+```bash
+# Na Linuxie upewnij się, że katalog ./data należy do UID 10001 (appuser):
+mkdir -p data && sudo chown -R 10001:10001 data
+
+# Budowa i start kontenera
+docker compose up -d --build
+docker compose ps
+```
+
+4. **Konfiguracja HTTPS (Reverse Proxy na mikr.us)**:
+   Google OAuth wymaga połączenia **HTTPS** dla domen publicznych (poza `localhost`). Kontener uruchamia Uvicorn z flagami `--proxy-headers --forwarded-allow-ips="*"`, dzięki czemu automatycznie wykrywa `X-Forwarded-Proto: https` i ustawia bezpieczne ciasteczka (`Secure`, `HttpOnly`, `SameSite=Lax`).
+
+   - **Wariant A — Caddy** *(najprostszy, automatyczny certyfikat SSL Let's Encrypt)* w `/etc/caddy/Caddyfile`:
+     ```caddy
+     twoja-domena.pl {
+         reverse_proxy 127.0.0.1:8080
+     }
+     ```
+   - **Wariant B — Nginx** *(z Certbot / SSL)*:
+     ```nginx
+     server {
+         listen 443 ssl http2;
+         server_name twoja-domena.pl;
+
+         location / {
+             proxy_pass http://127.0.0.1:8080;
+             proxy_set_header Host $host;
+             proxy_set_header X-Real-IP $remote_addr;
+             proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+             proxy_set_header X-Forwarded-Proto $scheme;
+             proxy_set_header X-Forwarded-Host $host;
+         }
+     }
+     ```
+   - **Wariant C — Subdomena mikr.us / Cloudflare Tunnel (`cloudflared`)**: przekieruj tunel bezpośrednio na `http://localhost:8080` (nagłówki `X-Forwarded-Proto: https` są przekazywane automatycznie).
+
+---
+
 ## 🏗️ Architektura Systemu
 
 Aplikacja została zaprojektowana w architekturze modułowej, łączącej asynchroniczny backend w Pythonie (FastAPI + SQLite) z lekkim interfejsem Single Page Application (SPA). Cały postęp nauki, niezakończone egzaminy, historia testów, błędy oraz zakładki zapisywane są centralnie w bazie SQLite na serwerze (`data/progress.db`), dzięki czemu działają spójnie pomiędzy różnymi przeglądarkami i urządzeniami.
@@ -196,9 +293,10 @@ Aplikacja została zaprojektowana w architekturze modułowej, łączącej asynch
 |   +---------------------------------------------------------------------------+   |
 |   |                        FastAPI Application                                |   |
 |   |  - StaticFiles (/) -> static/index.html, static/app.js, static/style.css  |   |
+|   |  - Auth API (/api/auth/*) -> Google OAuth2 + PKCE S256 + HMAC cookies     |   |
 |   |  - REST API (/api/*)                                                      |   |
 |   |    * GET /api/health, /api/categories, /api/questions, /api/exam          |   |
-|   |    * /api/session/* (trwała sesja serwerowa i synchronizacja postępów)    |   |
+|   |    * /api/session/* (trwała sesja serwerowa izolowana per użytkownik)     |   |
 |   +-------------------------------------+-------------------------------------+   |
 |                                         |                                         |
 |                    +--------------------+--------------------+                    |
@@ -212,13 +310,14 @@ Aplikacja została zaprojektowana w architekturze modułowej, łączącej asynch
 +-----------------------------------------------------------------------------------+
 ```
 
-### Stała Sesja Serwerowa (SQLite `data/progress.db`)
+### Stała Sesja Serwerowa i Konta Google (SQLite `data/progress.db`)
 
-Aplikacja korzysta z jednej współdzielonej, na stałe zalogowanej sesji serwerowej (`"default"`), bez konieczności zakładania konta ani logowania:
+Aplikacja wspiera zarówno **logowanie przez Google / Gmail (OAuth 2.0 + PKCE S256)** z izolowanymi sesjami per użytkownik (`session_id = "google:{sub}"`), jak i lokalny tryb gościa (`"default"`), gdy zmienne Google OAuth nie są ustawione:
 - **Synchronizacja między urządzeniami i przeglądarkami**: Postęp w Trybie Nauki (wybrany zakres, kategoria, numer pytania i rozwiązane pytania), trwające egzaminy, historia ukończonych testów (ostatnie 50), rejestr błędów, zakładki oraz motyw zapisywane są w bazie SQLite [`data/progress.db`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/data/progress.db) w trybie WAL (`PROGRESS_DB_PATH`).
-- **Wznawianie egzaminu**: Przerwany lub niedokończony egzamin można wznowić z innego urządzenia dokładnie na tym samym pytaniu, z zachowanymi odpowiedziami, flagami i pozostałym czasem.
-- **Trwałość w Dockerze**: Plik [`docker-compose.yml`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/docker-compose.yml) montuje katalog `./data:/app/data`, dzięki czemu plik `data/progress.db` przetrwa restarty i przebudowę kontenera. Na systemach Linux należy upewnić się, że katalog `./data` ma uprawnienia zapisu dla UID `10001` (`appuser`), np. `sudo chown -R 10001:10001 ./data`.
-- **Automatyczna migracja z `localStorage`**: Jeśli baza na serwerze jest pusta, starsze postępy zapisane wcześniej w przeglądarce (`localStorage`) są automatycznie importowane na serwer (`POST /api/session/import`).
+- **Pełna izolacja kont**: Zalogowanie na różne konta Gmail gwarantuje odseparowane statystyki, błędy, zakładki i egzaminy w tabeli `users` / `session_state`.
+- **Wznawianie egzaminu**: Przerwany lub niedokończony egzamin można wznowić z innego urządzenia po zalogowaniu tym samym kontem Google dokładnie na tym samym pytaniu, z zachowanymi odpowiedziami, flagami i pozostałym czasem.
+- **Trwałość w Dockerze**: Plik [`docker-compose.yml`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/docker-compose.yml) montuje katalog `./data:/app/data`, dzięki czemu zarówno baza `data/progress.db`, jak i automatycznie wygenerowany `data/.session_secret` przetrwają restarty i przebudowę kontenera. Na systemach Linux należy upewnić się, że katalog `./data` ma uprawnienia zapisu dla UID `10001` (`appuser`), np. `sudo chown -R 10001:10001 ./data`.
+- **Automatyczna migracja z `localStorage`**: Jeśli baza użytkownika na serwerze jest pusta, starsze postępy zapisane wcześniej w przeglądarce (`localStorage`) są automatycznie importowane na serwer (`POST /api/session/import`).
 
 ### Struktura Katalogów i Kluczowe Pliki
 
@@ -230,18 +329,20 @@ Aplikacja korzysta z jednej współdzielonej, na stałe zalogowanej sesji serwer
   - [`update.sh`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/deploy/proxmox-lxc/update.sh) – Skrypt aktualizacji z GitHuba z bezpiecznym backupem `data/progress.db` do `data/backups/` i kontrolą zdrowia.
   - [`elektryk-sep.service`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/deploy/proxmox-lxc/elektryk-sep.service), [`elektryk-sep-update.service`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/deploy/proxmox-lxc/elektryk-sep-update.service), [`elektryk-sep-update.timer`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/deploy/proxmox-lxc/elektryk-sep-update.timer) – Unity i timer `systemd` (co 15 min).
 - [`Dockerfile`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/Dockerfile) – Wieloetapowy (`multi-stage`) bezpieczny obraz bazowy `python:3.12-slim`, uruchamiany na koncie `appuser` (UID 10001).
-- [`docker-compose.yml`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/docker-compose.yml) – Konfiguracja orkiestracji kontenera, mapowanie portu `8080:8080`, wolumen `./data:/app/data` oraz `healthcheck` pingujący `/api/health`.
-- [`.gitignore`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/.gitignore) & [`.dockerignore`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/.dockerignore) – Wykluczanie środowisk wirtualnych, cache, lokalnych plików SQLite (`*.db*`) oraz katalogu `data/backups/` z Gita i kontekstu Dockera.
+- [`docker-compose.yml`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/docker-compose.yml) – Konfiguracja orkiestracji kontenera, mapowanie portu `8080:8080`, przekazywanie zmiennych `.env`, wolumen `./data:/app/data` oraz `healthcheck` pingujący `/api/health`.
+- [`.env.example`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/.env.example) – Szablon zmiennych środowiskowych (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `SESSION_SECRET`, `ALLOWED_EMAILS`, `AUTH_REQUIRED`, `ALLOWED_ORIGINS`).
+- [`.gitignore`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/.gitignore) & [`.dockerignore`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/.dockerignore) – Wykluczanie środowisk wirtualnych, `.env`, `data/.session_secret`, cache, lokalnych plików SQLite (`*.db*`) oraz `data/backups/`.
 - [`data/questions.json`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/data/questions.json) – Baza **84 zbalansowanych pytań** egzaminacyjnych (`A=21, B=21, C=21, D=21`) w formacie JSON wraz z normami 2026 i objaśnieniami.
-- `data/progress.db` – Plik bazy SQLite przechowujący stan stałej sesji serwerowej (tworzony automatycznie przy pierwszym uruchomieniu; backupy w `data/backups/`).
+- `data/progress.db` – Plik bazy SQLite przechowujący konta Google oraz stan sesji użytkowników (tworzony automatycznie przy pierwszym uruchomieniu; backupy w `data/backups/`).
 - [`backend/main.py`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/backend/main.py) – Główny plik serwera FastAPI, routing endpointów, ładowanie danych i serwowanie frontendu.
+- [`backend/auth.py`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/backend/auth.py) – Moduł Google OAuth 2.0 (Authorization Code + PKCE S256), podpisywane ciasteczka HMAC-SHA256 i weryfikacja `ALLOWED_EMAILS`.
 - [`backend/database.py`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/backend/database.py) – Warstwa persystencji SQLite (tryb WAL, bezpieczne operacje wielowątkowe z `threading.Lock()`).
 - [`backend/models.py`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/backend/models.py) – Schematy Pydantic walidujące strukturę pytań, odpowiedzi, filtrów, egzaminów i stanu sesji.
 - [`static/index.html`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/static/index.html) – Główny szablon SPA (wolny od skryptów inline oraz atrybutów `onclick=` / `oninput=`).
 - [`static/app.js`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/static/app.js) oraz `static/js/` – Modułowa logika kliencka ES Modules (`utils.js`, `storage.js`, `components.js`, widoki) z delegacją zdarzeń i synchronizacją `/api/session`.
 - `static/vendor/lucide.min.js` & `static/tailwind-config.js` – Lokalnie hostowane ikony Lucide (działające w pełni offline) oraz zewnętrzna konfiguracja Tailwind CSS zgodna ze ścisłym CSP.
 - [`static/style.css`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/static/style.css) – Dedykowane style, animacje i motywy (Light/Dark).
-- [`requirements.txt`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/requirements.txt) & [`requirements-dev.txt`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/requirements-dev.txt) – Rozdzielone zależności produkcyjne i developerskie/testowe (`pytest`, `httpx`).
+- [`requirements.txt`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/requirements.txt) & [`requirements-dev.txt`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/requirements-dev.txt) – Rozdzielone zależności produkcyjne (`fastapi`, `uvicorn`, `pydantic`, `httpx`) i testowe (`pytest`).
 - `tests/` – Zestaw **89 testów automatycznych** `pytest`:
   - [`tests/test_api.py`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/tests/test_api.py) (API, spójność i jakość bazy pytań, zasoby frontu i DevOps),
   - [`tests/test_backend_unit.py`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/tests/test_backend_unit.py) (testy jednostkowe backendu i nagłówków),
@@ -430,8 +531,12 @@ Aplikacja udostępnia przejrzysty interfejs programistyczny REST:
 | `GET` | `/api/questions` | `scope` (opcjonalny: `E`, `D`, `ALL`), `category` (opcjonalny), `search` (opcjonalny) | Lista pytań przefiltrowana wg zadanych kryteriów. |
 | `GET` | `/api/questions/{id}` | — | Pobranie pojedynczego pytania po unikalnym identyfikatorze `id`. |
 | `GET` | `/api/exam` | `scope` (opcjonalny: `E`, `D`, `ALL`, domyślnie `ALL`) | Losowy, zbalansowany arkusz 15 pytań z podziałem na kategorie. |
-| `GET` | `/api/session` | — | Pobranie pełnego stanu stałej sesji serwerowej (`stats`, `mistakes`, `bookmarks`, `learn_state`, `active_exam`, `exam_history`). |
+| `GET` | `/api/session` | — | Pobranie pełnego stanu sesji zalogowanego użytkownika (lub domyślnej w trybie lokalnym; HTTP `401` gdy `AUTH_REQUIRED=true` bez sesji). |
 | `PUT` / `POST` / `DELETE` | `/api/session/*` | — | Zapisywanie postępu nauki, aktywnego egzaminu, historii testów, błędów, zakładek, motywu oraz migracja danych z `localStorage`. |
+| `GET` | `/api/auth/me` | — | Status uwierzytelnienia (`authenticated`, `auth_required`, `google_enabled`, dane `user` lub `null`). |
+| `GET` | `/api/auth/google/login` | — | Rozpoczęcie logowania Google OAuth 2.0 + PKCE S256 (przekierowanie `302` do `accounts.google.com`, lub `503` bez kluczy). |
+| `GET` | `/api/auth/google/callback` | `code`, `state` | Weryfikacja PKCE i `state`, sprawdzenie `ALLOWED_EMAILS`, zapis użytkownika w SQLite i ustawienie ciasteczka `elektryk_session`. |
+| `POST` | `/api/auth/logout` | — | Wylogowanie i wyczyszczenie ciasteczka sesji `elektryk_session`. |
 
 Interaktywna dokumentacja OpenAPI/Swagger jest dostępna pod adresem:  
 👉 **http://localhost:8080/docs**
@@ -465,8 +570,8 @@ Zakres weryfikowany przez testy:
 ## 🔒 Bezpieczeństwo i Dobra Praktyka Konteneryzacji
 
 1. **Użytkownik nieuprzywilejowany (`non-root`)**: Kontener tworzy dedykowaną grupę i użytkownika `appuser` (UID 10001, GID 10001) bez uprawnień roota w systemie hosta (`USER appuser`).
-2. **Minimalizacja powierzchni ataku i gotowe pakiety**: Zastosowano `python:3.12-slim` oraz wieloetapowe budowanie (`multi-stage build`) z samymi zależnościami produkcyjnymi (`requirements.txt`), bez narzędzi kompilacyjnych w obrazie końcowym. Flaga `--proxy-headers` wspiera pracę za reverse proxy.
-3. **Ścisła polityka CSP i brak inline JS**: Aplikacja wymusza nagłówki `Content-Security-Policy` (bez `'unsafe-inline'` w `script-src`), `Permissions-Policy`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` oraz `Referrer-Policy`. Wszystkie zdarzenia UI obsługiwane są poprzez delegację zdarzeń (`data-action`), bez atrybutów `onclick=` ani skryptów inline.
+2. **Minimalizacja powierzchni ataku i gotowe pakiety**: Zastosowano `python:3.12-slim` oraz wieloetapowe budowanie (`multi-stage build`) z samymi zależnościami produkcyjnymi (`requirements.txt`), bez narzędzi kompilacyjnych w obrazie końcowym. Flagi `--proxy-headers --forwarded-allow-ips="*"` zapewniają poprawne rozpoznawanie `https` za reverse proxy na mikr.us.
+3. **Ścisła polityka CSP i brak inline JS**: Aplikacja wymusza nagłówki `Content-Security-Policy` (bez `'unsafe-inline'` w `script-src`, z `img-src` rozszerzonym o `https://lh3.googleusercontent.com` dla awatarów Google), `Permissions-Policy`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` oraz `Referrer-Policy`. Wszystkie zdarzenia UI obsługiwane są poprzez delegację zdarzeń (`data-action`), bez atrybutów `onclick=` ani skryptów inline.
 4. **Lokalne zasoby i praca offline**: Biblioteka ikon Lucide (`static/vendor/lucide.min.js`) jest hostowana lokalnie w kontenerze, co eliminuje zewnętrzne zależności `@latest` i umożliwia korzystanie z ikon bez dostępu do sieci zewnętrznej.
 5. **Walidacja po stronie serwera i bezpieczny CORS**: Serwer weryfikuje poprawność odpowiedzi w Trybie Nauki i na egzaminie na podstawie bazy `data/questions.json` (ignorując próby sfałszowania wyniku po stronie klienta), ogranicza rozmiar payloadów (np. limit 256 KB dla `/api/session/active-exam`) oraz domyślnie blokuje obcy CORS (opcjonalna konfiguracja przez zmienną środowiskową `ALLOWED_ORIGINS`).
 6. **Wbudowany Healthcheck**: Instrukcja `HEALTHCHECK` w `Dockerfile` i `docker-compose.yml` regularnie odpytuje endpoint `/api/health`, zapewniając automatyczne wykrywanie awarii przez orkiestratory (Docker Compose, Kubernetes).
