@@ -182,6 +182,52 @@ export function createSessionApi({ onSyncStatusChange, onUnauthorized } = {}) {
       }
     },
 
+    async getAdminUsers() {
+      const res = await fetch('/api/admin/users', {
+        method: 'GET',
+        credentials: 'same-origin',
+        cache: 'no-store'
+      });
+      if (!res.ok) {
+        if (res.status === 401 && typeof onUnauthorized === 'function') {
+          onUnauthorized();
+        }
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.detail || `HTTP ${res.status}`);
+      }
+      return await res.json();
+    },
+
+    async resetAdminUser(userId) {
+      const res = await fetch(`/api/admin/users/${encodeURIComponent(String(userId))}/reset`, {
+        method: 'POST',
+        credentials: 'same-origin'
+      });
+      if (!res.ok) {
+        if (res.status === 401 && typeof onUnauthorized === 'function') {
+          onUnauthorized();
+        }
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.detail || `HTTP ${res.status}`);
+      }
+      return await res.json();
+    },
+
+    async deleteAdminUser(userId) {
+      const res = await fetch(`/api/admin/users/${encodeURIComponent(String(userId))}`, {
+        method: 'DELETE',
+        credentials: 'same-origin'
+      });
+      if (!res.ok) {
+        if (res.status === 401 && typeof onUnauthorized === 'function') {
+          onUnauthorized();
+        }
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.detail || `HTTP ${res.status}`);
+      }
+      return await res.json();
+    },
+
     getSession() {
       if (getSessionAbortController) {
         getSessionAbortController.abort();

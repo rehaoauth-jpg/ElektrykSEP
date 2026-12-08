@@ -134,6 +134,14 @@ const app = {
     filtered: []
   },
 
+  // Admin Panel State
+  adminState: {
+    loading: false,
+    searchTerm: '',
+    summary: null,
+    users: []
+  },
+
   sessionApi: null,
 
   // --- INITIALIZATION ---
@@ -227,6 +235,17 @@ const app = {
       guestBtn.classList.toggle('hidden', this.authState.auth_required);
     }
 
+    const isAdmin = Boolean(this.authState.authenticated && this.authState.user && this.authState.user.is_admin);
+    const adminBtn = document.getElementById('btn-open-admin');
+    const adminFooterLink = document.getElementById('footer-admin-link');
+    if (adminBtn) {
+      adminBtn.classList.toggle('hidden', !isAdmin);
+      adminBtn.classList.toggle('flex', isAdmin);
+    }
+    if (adminFooterLink) {
+      adminFooterLink.classList.toggle('hidden', !isAdmin);
+    }
+
     renderLucide();
   },
 
@@ -303,6 +322,17 @@ const app = {
     await this.initServerSession();
     this.updateReviewBadges();
     this.navigate(this.currentView || 'learn');
+    const isAdmin = Boolean(this.authState.authenticated && this.authState.user && this.authState.user.is_admin);
+    const adminBtn = document.getElementById('btn-open-admin');
+    const adminFooterLink = document.getElementById('footer-admin-link');
+    if (adminBtn) {
+      adminBtn.classList.toggle('hidden', !isAdmin);
+      adminBtn.classList.toggle('flex', isAdmin);
+    }
+    if (adminFooterLink) {
+      adminFooterLink.classList.toggle('hidden', !isAdmin);
+    }
+
     renderLucide();
   },
 
@@ -873,23 +903,33 @@ const app = {
 
   // --- NAVIGATION ---
   navigate(view) {
+    if (view === 'admin' && !(this.authState.authenticated && this.authState.user && this.authState.user.is_admin)) {
+      showToast('Brak uprawnień administratora', 'error');
+      return;
+    }
+
     this.currentView = view;
 
-    const views = ['learn', 'exam', 'review', 'knowledge', 'stats'];
-    views.forEach(v => {
+    const navViews = ['learn', 'exam', 'review', 'knowledge', 'stats'];
+    navViews.forEach(v => {
       const btn = document.getElementById(`nav-btn-${v}`);
       const sec = document.getElementById(`view-${v}`);
       if (btn) {
         if (v === view) {
-          btn.className = 'nav-tab px-3.5 py-1.5 rounded-lg text-sm font-semibold flex items-center gap-2 transition-all text-blue-700 dark:text-blue-300 bg-white dark:bg-slate-700 shadow-sm';
+          btn.className = 'nav-tab px-2 xl:px-3 py-1.5 rounded-lg text-xs xl:text-sm font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-all text-blue-700 dark:text-blue-300 bg-white dark:bg-slate-700 shadow-sm';
         } else {
-          btn.className = 'nav-tab px-3.5 py-1.5 rounded-lg text-sm font-semibold flex items-center gap-2 transition-all text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white';
+          btn.className = 'nav-tab px-2 xl:px-3 py-1.5 rounded-lg text-xs xl:text-sm font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-all text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white';
         }
       }
       if (sec) {
         sec.classList.toggle('hidden', v !== view);
       }
     });
+
+    const adminSec = document.getElementById('view-admin');
+    if (adminSec) {
+      adminSec.classList.toggle('hidden', view !== 'admin');
+    }
 
     document.querySelectorAll('.mobile-nav-btn').forEach(btn => {
       const btnView = btn.getAttribute('data-view');
@@ -912,9 +952,22 @@ const app = {
       this.filterKnowledgeBase();
     } else if (view === 'stats') {
       this.renderStatsView();
+    } else if (view === 'admin') {
+      this.loadAdminDashboard();
     }
 
     window.scrollTo({ top: 0, behavior: 'smooth' });
+    const isAdmin = Boolean(this.authState.authenticated && this.authState.user && this.authState.user.is_admin);
+    const adminBtn = document.getElementById('btn-open-admin');
+    const adminFooterLink = document.getElementById('footer-admin-link');
+    if (adminBtn) {
+      adminBtn.classList.toggle('hidden', !isAdmin);
+      adminBtn.classList.toggle('flex', isAdmin);
+    }
+    if (adminFooterLink) {
+      adminFooterLink.classList.toggle('hidden', !isAdmin);
+    }
+
     renderLucide();
   },
 
@@ -1647,6 +1700,188 @@ const app = {
   },
 
   // --- MODALS ---
+  formatDateTimePl(isoStr) {
+    if (!isoStr) return '—';
+    try {
+      const d = new Date(isoStr);
+      if (Number.isNaN(d.getTime())) return String(isoStr);
+      return d.toLocaleString('pl-PL', {
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+    } catch (_) {
+      return String(isoStr);
+    }
+  },
+
+  async loadAdminDashboard() {
+    const listEl = document.getElementById('admin-users-list');
+    if (listEl) {
+      listEl.innerHTML = '<div class="p-6 text-center text-xs text-slate-500 dark:text-slate-400">Ładowanie statystyk użytkowników...</div>';
+    }
+    this.adminState.loading = true;
+    try {
+      const data = await this.sessionApi.getAdminUsers();
+      this.adminState.summary = data.summary || {};
+      this.adminState.users = Array.isArray(data.users) ? data.users : [];
+      this.renderAdminDashboard();
+    } catch (err) {
+      if (listEl) {
+        listEl.innerHTML = `<div class="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300 font-semibold">${escapeHtml(err.message || 'Nie udało się pobrać danych panelu administratora.')}</div>`;
+      }
+    } finally {
+      this.adminState.loading = false;
+    }
+  },
+
+  handleAdminSearch(term) {
+    this.adminState.searchTerm = String(term || '').trim().toLowerCase();
+    this.renderAdminDashboard();
+  },
+
+  renderAdminDashboard() {
+    const sum = this.adminState.summary || {};
+    const setTxt = (id, val) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = val;
+    };
+
+    setTxt('admin-kpi-total-users', String(sum.total_users ?? 0));
+    setTxt('admin-kpi-active-24h', String(sum.active_last_24h ?? 0));
+    setTxt('admin-kpi-active-7d', `${sum.active_last_7d ?? 0} aktywnych w 7 dni`);
+    setTxt('admin-kpi-total-logins', String(sum.total_logins ?? 0));
+    setTxt('admin-kpi-total-answers', String(sum.total_questions_answered ?? 0));
+    setTxt('admin-kpi-total-exams', `${sum.total_exams_completed ?? 0} ukończonych egzaminów`);
+
+    const q = this.adminState.searchTerm;
+    const users = (this.adminState.users || []).filter(u => {
+      if (!q) return true;
+      return (u.email || '').toLowerCase().includes(q) || (u.name || '').toLowerCase().includes(q);
+    });
+
+    setTxt('admin-users-count-badge', `Wyświetlono ${users.length} z ${(this.adminState.users || []).length} kont`);
+
+    const listEl = document.getElementById('admin-users-list');
+    if (!listEl) return;
+
+    if (users.length === 0) {
+      listEl.innerHTML = '<div class="p-8 text-center rounded-2xl border border-dashed border-slate-200 dark:border-slate-700 text-xs sm:text-sm text-slate-500 dark:text-slate-400">Brak użytkowników spełniających kryteria wyszukiwania.</div>';
+      return;
+    }
+
+    const currentUserId = this.authState.user ? this.authState.user.id : null;
+    listEl.innerHTML = users.map(u => {
+      const isSelf = currentUserId && u.id === currentUserId;
+      const accuracy = u.total_answered > 0
+        ? Math.round((u.total_correct / u.total_answered) * 100)
+        : 0;
+      const initials = (u.name || u.email || 'U')
+        .split(/\s+/)
+        .filter(Boolean)
+        .slice(0, 2)
+        .map(p => p[0].toUpperCase())
+        .join('') || 'U';
+
+      const badges = [];
+      if (u.is_admin) {
+        badges.push('<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border border-amber-300 dark:border-amber-800">Admin</span>');
+      }
+      if (isSelf) {
+        badges.push('<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300">Ty</span>');
+      }
+      if (u.has_active_exam) {
+        badges.push('<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">W trakcie egzaminu</span>');
+      }
+
+      const deleteBtnHtml = isSelf
+        ? '<span class="px-2.5 py-1.5 rounded-xl text-[11px] font-semibold text-slate-400 dark:text-slate-500 border border-slate-200 dark:border-slate-700/60" title="Nie możesz usunąć własnego konta podczas tej sesji">Bieżący admin</span>'
+        : `<button type="button" data-action="admin-delete-user" data-user-id="${escapeHtml(u.id)}" data-user-email="${escapeHtml(u.email)}" class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/50 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 text-xs font-bold transition flex items-center gap-1.5"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i><span>Usuń</span></button>`;
+
+      return `
+        <div class="p-4 rounded-2xl bg-slate-50/80 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/70 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div class="flex items-start gap-3 min-w-0">
+            <div class="w-10 h-10 rounded-full bg-blue-600 text-white font-bold text-xs flex items-center justify-center shrink-0">${escapeHtml(initials)}</div>
+            <div class="min-w-0 space-y-1">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="font-bold text-sm text-slate-900 dark:text-white truncate">${escapeHtml(u.name || u.email)}</span>
+                ${badges.join('')}
+              </div>
+              <div class="text-xs font-mono text-slate-500 dark:text-slate-400 break-all">${escapeHtml(u.email)}</div>
+              <div class="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-500 dark:text-slate-400 pt-0.5">
+                <span>Ostatnie logowanie: <strong class="text-slate-700 dark:text-slate-200">${escapeHtml(this.formatDateTimePl(u.last_login_at))}</strong></span>
+                <span>Rejestracja: <strong>${escapeHtml(this.formatDateTimePl(u.created_at))}</strong></span>
+                <span>Logowań: <strong>${u.login_count}</strong></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between lg:justify-end gap-3 pt-2 lg:pt-0 border-t lg:border-t-0 border-slate-200/80 dark:border-slate-700/60 shrink-0">
+            <div class="text-left lg:text-right text-xs space-y-0.5 mr-1">
+              <div class="font-semibold text-slate-700 dark:text-slate-200">
+                Pytania: ${u.total_answered} (${accuracy}% ok) • Egzaminy: ${u.exams_passed}/${u.exams_attempted}
+              </div>
+              <div class="text-[11px] text-slate-500 dark:text-slate-400">
+                Błędy: ${u.mistakes_count} • Zakładki: ${u.bookmarks_count}
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <button type="button" data-action="admin-reset-user" data-user-id="${escapeHtml(u.id)}" data-user-email="${escapeHtml(u.email)}" class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition flex items-center gap-1.5">
+                <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                <span>Resetuj</span>
+              </button>
+              ${deleteBtnHtml}
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    renderLucide();
+  },
+
+  confirmResetAdminUser(userId, email) {
+    if (!userId) return;
+    this.showConfirmModal({
+      title: 'Resetować postępy użytkownika?',
+      message: `Statystyki nauki, błędy, zakładki oraz historia egzaminów konta ${email || userId} zostaną wyzerowane (samo konto Google pozostanie w bazie).`,
+      confirmLabel: 'Resetuj postępy',
+      onConfirm: async () => {
+        try {
+          await this.sessionApi.resetAdminUser(userId);
+          showToast(`Zresetowano postępy konta ${email || ''}`, 'success');
+          if (this.authState.user && this.authState.user.id === userId) {
+            await this.initServerSession();
+          }
+          await this.loadAdminDashboard();
+        } catch (err) {
+          showToast(err.message || 'Nie udało się zresetować postępów', 'error');
+        }
+      }
+    });
+  },
+
+  confirmDeleteAdminUser(userId, email) {
+    if (!userId) return;
+    this.showConfirmModal({
+      title: 'Usunąć użytkownika z bazy?',
+      message: `Konto ${email || userId} oraz cała jego historia i postępy zostaną trwale usunięte z bazy SQLite, a jego aktywna sesja natychmiast wygaśnie.`,
+      confirmLabel: 'Tak, usuń konto',
+      onConfirm: async () => {
+        try {
+          await this.sessionApi.deleteAdminUser(userId);
+          showToast(`Usunięto użytkownika ${email || ''}`, 'success');
+          await this.loadAdminDashboard();
+        } catch (err) {
+          showToast(err.message || 'Nie udało się usunąć użytkownika', 'error');
+        }
+      }
+    });
+  },
+
   async loadAppHealth() {
     try {
       const resp = await fetch('/api/health', { cache: 'no-store' });
@@ -1707,6 +1942,17 @@ const app = {
       modal.classList.remove('hidden');
       modal.classList.add('flex');
     }
+    const isAdmin = Boolean(this.authState.authenticated && this.authState.user && this.authState.user.is_admin);
+    const adminBtn = document.getElementById('btn-open-admin');
+    const adminFooterLink = document.getElementById('footer-admin-link');
+    if (adminBtn) {
+      adminBtn.classList.toggle('hidden', !isAdmin);
+      adminBtn.classList.toggle('flex', isAdmin);
+    }
+    if (adminFooterLink) {
+      adminFooterLink.classList.toggle('hidden', !isAdmin);
+    }
+
     renderLucide();
   },
 
@@ -1876,6 +2122,15 @@ const app = {
         case 'execute-confirm-action':
           this.executeConfirmModal();
           break;
+        case 'refresh-admin':
+          this.loadAdminDashboard();
+          break;
+        case 'admin-reset-user':
+          this.confirmResetAdminUser(target.getAttribute('data-user-id'), target.getAttribute('data-user-email'));
+          break;
+        case 'admin-delete-user':
+          this.confirmDeleteAdminUser(target.getAttribute('data-user-id'), target.getAttribute('data-user-email'));
+          break;
         case 'dismiss-toast':
           if (target.parentElement) target.parentElement.remove();
           break;
@@ -1887,8 +2142,11 @@ const app = {
     document.addEventListener('input', (e) => {
       const target = e.target.closest('[data-action]');
       if (!target) return;
-      if (target.getAttribute('data-action') === 'knowledge-search') {
+      const action = target.getAttribute('data-action');
+      if (action === 'knowledge-search') {
         this.handleKnowledgeSearch(target.value);
+      } else if (action === 'admin-search') {
+        this.handleAdminSearch(target.value);
       }
     });
 

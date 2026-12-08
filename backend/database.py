@@ -81,10 +81,18 @@ def _ensure_schema_and_wal(conn: sqlite3.Connection, db_path: Path) -> None:
             name TEXT,
             picture TEXT,
             created_at TEXT NOT NULL,
-            last_login_at TEXT NOT NULL
+            last_login_at TEXT NOT NULL,
+            login_count INTEGER NOT NULL DEFAULT 1
         );
         """
     )
+    user_cols = {
+        row[1] for row in conn.execute("PRAGMA table_info(users);").fetchall()
+    }
+    if "login_count" not in user_cols:
+        conn.execute(
+            "ALTER TABLE users ADD COLUMN login_count INTEGER NOT NULL DEFAULT 1;"
+        )
     _initialized_db_paths.add(str(db_path.resolve()))
 
 
@@ -417,7 +425,8 @@ def upsert_google_user(
                 conn.execute(
                     """
                     UPDATE users
-                    SET email = ?, name = ?, picture = ?, last_login_at = ?
+                    SET email = ?, name = ?, picture = ?, last_login_at = ?,
+                        login_count = COALESCE(login_count, 0) + 1
                     WHERE user_id = ?
                     """,
                     (clean_email, clean_name, clean_picture, now, user_id),
@@ -425,8 +434,8 @@ def upsert_google_user(
             else:
                 conn.execute(
                     """
-                    INSERT INTO users (user_id, email, name, picture, created_at, last_login_at)
-                    VALUES (?, ?, ?, ?, ?, ?)
+                    INSERT INTO users (user_id, email, name, picture, created_at, last_login_at, login_count)
+                    VALUES (?, ?, ?, ?, ?, ?, 1)
                     """,
                     (user_id, clean_email, clean_name, clean_picture, now, now),
                 )
@@ -434,6 +443,7 @@ def upsert_google_user(
                 "SELECT * FROM users WHERE user_id = ?", (user_id,)
             ).fetchone()
             conn.commit()
+            row_keys = row.keys()
             return {
                 "id": row["user_id"],
                 "user_id": row["user_id"],
@@ -442,6 +452,7 @@ def upsert_google_user(
                 "picture": row["picture"],
                 "created_at": row["created_at"],
                 "last_login_at": row["last_login_at"],
+                "login_count": int(row["login_count"]) if "login_count" in row_keys and row["login_count"] is not None else 1,
             }
         finally:
             conn.close()
@@ -460,6 +471,7 @@ def get_user_by_id(user_id: str) -> Optional[Dict[str, Any]]:
             conn.commit()
             if row is None:
                 return None
+            row_keys = row.keys()
             return {
                 "id": row["user_id"],
                 "user_id": row["user_id"],
@@ -468,7 +480,139 @@ def get_user_by_id(user_id: str) -> Optional[Dict[str, Any]]:
                 "picture": row["picture"],
                 "created_at": row["created_at"],
                 "last_login_at": row["last_login_at"],
+                "login_count": int(row["login_count"]) if "login_count" in row_keys and row["login_count"] is not None else 1,
             }
+        finally:
+            conn.close()
+
+
+def _parse_iso_utc(value: Optional[str]) -> Optional[datetime]:
+    if not value:
+        return None
+    try:
+        dt = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt
+    except Exception:
+        return None
+
+
+def list_users_with_stats(admin_emails: Optional[Set[str]] = None) -> Dict[str, Any]:
+    """Returns summary statistics and per-user activity/progress metrics for the admin panel."""
+    admin_set = {e.strip().lower() for e in (admin_emails or set()) if e and e.strip()}
+    now = datetime.now(timezone.utc)
+
+    with _db_lock:
+        conn = _connect()
+        try:
+            rows = conn.execute(
+                """
+                SELECT
+                    u.user_id,
+                    u.email,
+                    u.name,
+                    u.picture,
+                    u.created_at,
+                    u.last_login_at,
+                    u.login_count,
+                    s.stats,
+                    s.mistakes,
+                    s.bookmarks,
+                    s.active_exam,
+                    s.updated_at AS session_updated_at
+                FROM users u
+                LEFT JOIN session_state s ON s.session_id = u.user_id
+                ORDER BY u.last_login_at DESC, u.created_at DESC
+                """
+            ).fetchall()
+            conn.commit()
+        finally:
+            conn.close()
+
+    users_out: List[Dict[str, Any]] = []
+    active_24h = 0
+    active_7d = 0
+    total_logins = 0
+    total_answered_all = 0
+    total_exams_all = 0
+
+    for row in rows:
+        stats = _normalize_stats(_safe_json_loads(row["stats"], default_stats()))
+        mistakes = _normalize_mistakes(_safe_json_loads(row["mistakes"], {}))
+        bookmarks = _normalize_bookmarks(_safe_json_loads(row["bookmarks"], []))
+        active_exam = _safe_json_loads(row["active_exam"], None)
+
+        login_count = int(row["login_count"]) if row["login_count"] is not None else 1
+        total_answered = int(stats.get("totalAnswered") or 0)
+        total_correct = int(stats.get("totalCorrect") or 0)
+        exams_attempted = int(stats.get("examsAttempted") or 0)
+        exams_passed = int(stats.get("examsPassed") or 0)
+
+        last_login_dt = _parse_iso_utc(row["last_login_at"])
+        if last_login_dt is not None:
+            age_seconds = (now - last_login_dt).total_seconds()
+            if age_seconds <= 24 * 3600:
+                active_24h += 1
+            if age_seconds <= 7 * 24 * 3600:
+                active_7d += 1
+
+        total_logins += login_count
+        total_answered_all += total_answered
+        total_exams_all += exams_attempted
+
+        users_out.append(
+            {
+                "id": row["user_id"],
+                "email": row["email"],
+                "name": row["name"] or row["email"],
+                "picture": row["picture"],
+                "is_admin": row["email"].strip().lower() in admin_set,
+                "created_at": row["created_at"],
+                "last_login_at": row["last_login_at"],
+                "last_activity_at": row["session_updated_at"] or row["last_login_at"],
+                "login_count": login_count,
+                "total_answered": total_answered,
+                "total_correct": total_correct,
+                "exams_attempted": exams_attempted,
+                "exams_passed": exams_passed,
+                "mistakes_count": len(mistakes),
+                "bookmarks_count": len(bookmarks),
+                "has_active_exam": isinstance(active_exam, dict),
+            }
+        )
+
+    return {
+        "summary": {
+            "total_users": len(users_out),
+            "active_last_24h": active_24h,
+            "active_last_7d": active_7d,
+            "total_logins": total_logins,
+            "total_questions_answered": total_answered_all,
+            "total_exams_completed": total_exams_all,
+        },
+        "users": users_out,
+    }
+
+
+def delete_user_and_session(user_id: str) -> bool:
+    """Deletes a Google user profile and their isolated session_state row from SQLite."""
+    clean_id = str(user_id or "").strip()
+    if not clean_id or clean_id == DEFAULT_SESSION_ID:
+        return False
+    with _db_lock:
+        conn = _connect()
+        try:
+            existing = conn.execute(
+                "SELECT 1 FROM users WHERE user_id = ?", (clean_id,)
+            ).fetchone()
+            if existing is None:
+                conn.commit()
+                return False
+            conn.execute("DELETE FROM session_state WHERE session_id = ?", (clean_id,))
+            conn.execute("DELETE FROM users WHERE user_id = ?", (clean_id,))
+            conn.commit()
+            return True
         finally:
             conn.close()
 
@@ -727,6 +871,26 @@ def reset_stats(
             state["stats"] = default_stats()
             if include_history:
                 state["exam_history"] = []
+            saved = _save_state(conn, state, session_id)
+            conn.commit()
+            return saved
+        finally:
+            conn.close()
+
+
+def reset_session(session_id: str = DEFAULT_SESSION_ID) -> Dict[str, Any]:
+    """Resets all learning/exam progress for the given session while preserving theme & user account."""
+    with _db_lock:
+        conn = _connect()
+        try:
+            row = _ensure_default_row(conn, session_id)
+            state = _row_to_session_dict(row)
+            state["stats"] = default_stats()
+            state["mistakes"] = {}
+            state["bookmarks"] = []
+            state["learn_state"] = default_learn_state()
+            state["active_exam"] = None
+            state["exam_history"] = []
             saved = _save_state(conn, state, session_id)
             conn.commit()
             return saved

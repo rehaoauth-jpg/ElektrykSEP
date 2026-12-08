@@ -399,6 +399,8 @@ def test_frontend_assets_integrity():
     assert "auth-user-menu" in html_content, "Missing header user auth menu"
     assert "app-version-modal" in html_content, "Missing app version element in info modal"
     assert "data-app-version" in html_content, "Missing app version element on page"
+    assert "btn-open-admin" in html_content, "Missing admin header button"
+    assert "view-admin" in html_content, "Missing admin dashboard view"
 
     # Verify modular scripts, Tailwind external config, local Lucide, and stylesheet
     assert 'type="module"' in html_content and 'src="/static/app.js"' in html_content
@@ -462,6 +464,7 @@ def test_env_example_and_requirements_for_google_auth():
         "GOOGLE_REDIRECT_URI",
         "SESSION_SECRET",
         "ALLOWED_EMAILS",
+        "ADMIN_EMAILS",
         "AUTH_REQUIRED",
         "ALLOWED_ORIGINS",
     ):

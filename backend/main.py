@@ -20,6 +20,7 @@ from pydantic import ValidationError
 from backend import auth, database
 from backend.models import (
     ActiveExamPayload,
+    AdminDashboardResponse,
     AuthMeResponse,
     AuthUser,
     CategoryInfo,
@@ -43,7 +44,7 @@ DATA_DIR = PROJECT_ROOT / "data"
 QUESTIONS_FILE = DATA_DIR / "questions.json"
 STATIC_DIR = PROJECT_ROOT / "static"
 
-APP_VERSION = "1.1.0"
+APP_VERSION = "1.2.0"
 VALID_SCOPES = {"E", "D", "ALL"}
 MAX_ACTIVE_EXAM_BYTES = 256 * 1024  # 256 KB
 
@@ -463,6 +464,7 @@ def get_auth_me(request: Request) -> AuthMeResponse:
             email=user["email"],
             name=user.get("name"),
             picture=user.get("picture"),
+            is_admin=auth.is_admin_email(user.get("email")),
         )
         if user is not None
         else None
@@ -603,6 +605,71 @@ def post_auth_logout(request: Request):
         secure=auth.is_https_request(request),
     )
     return response
+
+
+# ============================================================================
+# Admin Panel Endpoints (Requires Authenticated Admin Email via ADMIN_EMAILS)
+# ============================================================================
+
+
+def resolve_admin_context(request: Request) -> SessionContext:
+    """Requires an authenticated Google user whose email is listed in ADMIN_EMAILS."""
+    user = _get_authenticated_user(request)
+    if user is None:
+        raise HTTPException(
+            status_code=401,
+            detail="Wymagane logowanie przez konto Google.",
+        )
+    if not auth.is_admin_email(user.get("email")):
+        raise HTTPException(
+            status_code=403,
+            detail="Brak uprawnień administratora. Dodaj swój adres e-mail do ADMIN_EMAILS w .env.",
+        )
+    return SessionContext(
+        session_id=user["id"],
+        session_name=user.get("name") or user.get("email") or user["id"],
+        authenticated=True,
+        user=user,
+    )
+
+
+@app.get("/api/admin/users", response_model=AdminDashboardResponse)
+def get_admin_users(
+    ctx: SessionContext = Depends(resolve_admin_context),
+) -> AdminDashboardResponse:
+    """Returns aggregate user statistics and user roster with activity metrics."""
+    data = database.list_users_with_stats(admin_emails=auth.get_admin_emails())
+    return AdminDashboardResponse(**data)
+
+
+@app.post("/api/admin/users/{user_id}/reset")
+def post_admin_reset_user(
+    user_id: str,
+    ctx: SessionContext = Depends(resolve_admin_context),
+):
+    """Resets learning/exam progress for the given user while keeping their Google account."""
+    target = database.get_user_by_id(user_id)
+    if target is None:
+        raise HTTPException(status_code=404, detail="Nie znaleziono użytkownika.")
+    database.reset_session(session_id=user_id)
+    return {"status": "ok", "user_id": user_id, "reset": True}
+
+
+@app.delete("/api/admin/users/{user_id}")
+def delete_admin_user(
+    user_id: str,
+    ctx: SessionContext = Depends(resolve_admin_context),
+):
+    """Deletes the given user account and all associated session data from SQLite."""
+    if user_id == ctx.session_id:
+        raise HTTPException(
+            status_code=400,
+            detail="Nie możesz usunąć aktualnie zalogowanego konta administratora.",
+        )
+    deleted = database.delete_user_and_session(user_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Nie znaleziono użytkownika.")
+    return {"status": "ok", "user_id": user_id, "deleted": True}
 
 
 # ============================================================================

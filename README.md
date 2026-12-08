@@ -224,10 +224,13 @@ SESSION_SECRET=wklej-dlugi-losowy-ciag-znakow
 
 # Ograniczenie dostępu TYLKO do wybranych adresów Gmail (oddzielonych przecinkami):
 ALLOWED_EMAILS=twoj.email@gmail.com,kolega@gmail.com
+
+# Adres(y) email administratorów z dostępem do Panelu Administratora (statystyki + zarządzanie kontami):
+ADMIN_EMAILS=twoj.email@gmail.com
 ```
 
 > [!TIP]
-> Jeśli chcesz wpuścić **tylko siebie lub wąskie grono znajomych**, ustaw `ALLOWED_EMAILS=jan.kowalski@gmail.com,anna.nowak@gmail.com`. Każde inne konto Google zostanie zablokowane na etapie callbacku komunikatem błędu (`email_not_allowed`).
+> Jeśli chcesz wpuścić **tylko siebie lub wąskie grono znajomych**, ustaw `ALLOWED_EMAILS=jan.kowalski@gmail.com,anna.nowak@gmail.com`. Każde inne konto Google zostanie zablokowane na etapie callbacku komunikatem błędu (`email_not_allowed`). Konta wpisane w `ADMIN_EMAILS` mają zawsze dostęp i widzą przycisk **Panel Admina** (ikona tarczy).
 
 3. Uruchom kontener z mapowaniem portu `8080` i wolumenem `./data:/app/data`:
 
@@ -537,6 +540,9 @@ Aplikacja udostępnia przejrzysty interfejs programistyczny REST:
 | `GET` | `/api/auth/google/login` | — | Rozpoczęcie logowania Google OAuth 2.0 + PKCE S256 (przekierowanie `302` do `accounts.google.com`, lub `503` bez kluczy). |
 | `GET` | `/api/auth/google/callback` | `code`, `state` | Weryfikacja PKCE i `state`, sprawdzenie `ALLOWED_EMAILS`, zapis użytkownika w SQLite i ustawienie ciasteczka `elektryk_session`. |
 | `POST` | `/api/auth/logout` | — | Wylogowanie i wyczyszczenie ciasteczka sesji `elektryk_session`. |
+| `GET` | `/api/admin/users` | — | Statystyki zalogowanych użytkowników i ich postępy (wymaga konta z `ADMIN_EMAILS`, HTTP `401`/`403`). |
+| `POST` | `/api/admin/users/{user_id}/reset` | — | Wyzerowanie postępów nauki/egzaminów wybranego użytkownika przez administratora. |
+| `DELETE` | `/api/admin/users/{user_id}` | — | Trwałe usunięcie użytkownika Google wraz z jego sesją SQLite (`progress.db`). |
 
 Interaktywna dokumentacja OpenAPI/Swagger jest dostępna pod adresem:  
 👉 **http://localhost:8080/docs**

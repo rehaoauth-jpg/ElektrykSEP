@@ -95,7 +95,7 @@
       </div>
 
       <p class="text-[11px] text-center text-slate-400">
-        Bezpieczne logowanie OAuth 2.0 (PKCE) • Izolowane dane postępu na koncie • <span data-app-version class="font-mono font-semibold text-slate-500 dark:text-slate-300">v1.1.0</span>
+        Bezpieczne logowanie OAuth 2.0 (PKCE) • Izolowane dane postępu na koncie • <span data-app-version class="font-mono font-semibold text-slate-500 dark:text-slate-300">v1.2.0</span>
       </p>
     </div>
   </section>
@@ -172,6 +172,12 @@
         <!-- Guest Mode: Open Google Login Panel Button -->
         <button type="button" id="btn-open-login-panel" data-action="open-login-panel" class="hidden items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-blue-50 dark:bg-blue-950/50 hover:bg-blue-100 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 text-xs font-bold whitespace-nowrap shrink-0 transition" title="Zaloguj przez konto Google (Gmail)">
           <span class="hidden sm:inline lg:hidden xl:inline">Zaloguj </span><span>Google</span>
+        </button>
+
+        <!-- Admin Panel Button (Shown only when user.is_admin === true) -->
+        <button type="button" id="btn-open-admin" data-action="navigate" data-view="admin" class="hidden items-center gap-1.5 px-2 xl:px-2.5 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 dark:hover:bg-amber-900/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-xs font-bold whitespace-nowrap shrink-0 transition" title="Panel Administratora (Statystyki i zarządzanie kontami)">
+          <i data-lucide="shield-check" class="w-4 h-4 shrink-0"></i>
+          <span class="hidden xl:inline">Admin</span>
         </button>
 
         <!-- Theme toggle -->
@@ -673,13 +679,92 @@
 
     </section>
 
+    <!-- ========================================== -->
+    <!-- VIEW 6: PANEL ADMINISTRATORA               -->
+    <!-- ========================================== -->
+    <section id="view-admin" class="hidden space-y-6 animate-fade-in">
+      <div class="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 border border-slate-200 dark:border-slate-800 shadow-sm space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div class="space-y-1">
+            <div class="flex items-center gap-2">
+              <div class="w-9 h-9 rounded-xl bg-amber-100 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
+                <i data-lucide="shield-check" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white">Panel Administratora</h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Statystyki logowań Google, aktywność oraz zarządzanie kontami w bazie SQLite.</p>
+              </div>
+            </div>
+          </div>
+          <div class="flex items-center gap-2 self-start sm:self-auto">
+            <button type="button" id="btn-admin-refresh" data-action="refresh-admin" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold transition flex items-center gap-1.5">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+              <span>Odśwież</span>
+            </button>
+            <button type="button" data-action="navigate" data-view="learn" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition">
+              Wróć do nauki
+            </button>
+          </div>
+        </div>
+
+        <!-- Summary KPI Cards -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/60">
+            <div class="text-xs text-slate-500 dark:text-slate-400 font-medium">Użytkownicy Google</div>
+            <div id="admin-kpi-total-users" class="text-2xl font-extrabold text-slate-900 dark:text-white mt-1">0</div>
+            <div class="text-[11px] text-slate-400 mt-0.5">Zapisanych kont w bazie</div>
+          </div>
+          <div class="p-4 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-900/60">
+            <div class="text-xs text-emerald-700 dark:text-emerald-300 font-medium">Aktywni (ostatnie 24h)</div>
+            <div id="admin-kpi-active-24h" class="text-2xl font-extrabold text-emerald-700 dark:text-emerald-300 mt-1">0</div>
+            <div id="admin-kpi-active-7d" class="text-[11px] text-emerald-600/80 dark:text-emerald-400/80 mt-0.5">0 aktywnych w 7 dni</div>
+          </div>
+          <div class="p-4 rounded-2xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/80 dark:border-blue-900/60">
+            <div class="text-xs text-blue-700 dark:text-blue-300 font-medium">Wszystkie logowania</div>
+            <div id="admin-kpi-total-logins" class="text-2xl font-extrabold text-blue-700 dark:text-blue-300 mt-1">0</div>
+            <div class="text-[11px] text-blue-600/80 dark:text-blue-400/80 mt-0.5">Łączna liczba sesji OAuth</div>
+          </div>
+          <div class="p-4 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200/80 dark:border-indigo-900/60">
+            <div class="text-xs text-indigo-700 dark:text-indigo-300 font-medium">Rozwiązane pytania</div>
+            <div id="admin-kpi-total-answers" class="text-2xl font-extrabold text-indigo-700 dark:text-indigo-300 mt-1">0</div>
+            <div id="admin-kpi-total-exams" class="text-[11px] text-indigo-600/80 dark:text-indigo-400/80 mt-0.5">0 ukończonych egzaminów</div>
+          </div>
+        </div>
+
+        <!-- Search & Filter Row -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-slate-200 dark:border-slate-800">
+          <div class="relative flex-1 max-w-md">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+            <input type="search" id="admin-search-input" data-action="admin-search" placeholder="Szukaj po adresie e-mail lub nazwie..." class="w-full pl-10 pr-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-blue-500">
+          </div>
+          <div id="admin-users-count-badge" class="text-xs font-semibold text-slate-500 dark:text-slate-400">
+            0 użytkowników
+          </div>
+        </div>
+
+        <!-- Users List -->
+        <div id="admin-users-list" class="space-y-3">
+          <!-- Populated dynamically by static/app.js -->
+        </div>
+
+        <!-- Admin Configuration Hint -->
+        <div class="rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/60 p-4 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+          <p class="font-bold text-slate-800 dark:text-slate-100 mb-1">Zarządzanie rolą administratora na serwerze</p>
+          <p>Uprawnienia administratora nadaje zmienna <code class="font-mono font-semibold">ADMIN_EMAILS</code> w pliku <code class="font-mono font-semibold">.env</code> (oddzielone przecinkami adresy Gmail). Usunięcie konta w tym panelu kasuje profil oraz wszystkie postępy z bazy <code class="font-mono font-semibold">data/progress.db</code> i natychmiast unieważnia sesję tego użytkownika.</p>
+        </div>
+      </div>
+    </section>
+
   </main>
 
   <footer class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pb-20 lg:pb-6 text-center text-xs text-slate-400 dark:text-slate-500 flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
-    <span>SEP G1 2026 • Wersja <strong data-app-version class="font-mono text-slate-600 dark:text-slate-300">v1.1.0</strong></span>
+    <span>SEP G1 2026 • Wersja <strong data-app-version class="font-mono text-slate-600 dark:text-slate-300">v1.2.0</strong></span>
     <span aria-hidden="true">•</span>
     <button type="button" data-action="show-info-modal" class="hover:text-blue-600 dark:hover:text-blue-400 underline underline-offset-2 transition">
       O aplikacji i normach 2026
+    </button>
+    <button type="button" id="footer-admin-link" data-action="navigate" data-view="admin" class="hidden hover:text-amber-600 dark:hover:text-amber-400 underline underline-offset-2 transition font-semibold">
+      • Panel Admina
     </button>
   </footer>
 
@@ -713,7 +798,7 @@
       <div class="rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700/70 p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs">
         <div class="flex items-center gap-2">
           <span class="text-slate-500 dark:text-slate-400">Wersja aplikacji:</span>
-          <span id="app-version-modal" data-app-version class="px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300 font-mono font-bold">v1.1.0</span>
+          <span id="app-version-modal" data-app-version class="px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300 font-mono font-bold">v1.2.0</span>
         </div>
         <div class="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
           <span class="text-slate-500 dark:text-slate-400">Baza wiedzy:</span>

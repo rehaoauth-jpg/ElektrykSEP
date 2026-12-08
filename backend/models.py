@@ -27,7 +27,7 @@ class HealthResponse(BaseModel):
     status: str = "ok"
     question_count: int
     categories_count: int
-    version: str = "1.1.0"
+    version: str = "1.2.0"
 
 
 class CategoryInfo(BaseModel):
@@ -214,6 +214,7 @@ class AuthUser(BaseModel):
     email: str
     name: Optional[str] = None
     picture: Optional[str] = None
+    is_admin: bool = False
 
 
 class AuthMeResponse(BaseModel):
@@ -221,4 +222,37 @@ class AuthMeResponse(BaseModel):
     auth_required: bool
     google_enabled: bool
     user: Optional[AuthUser] = None
+
+
+class AdminSummaryStats(BaseModel):
+    total_users: int = 0
+    active_last_24h: int = 0
+    active_last_7d: int = 0
+    total_logins: int = 0
+    total_questions_answered: int = 0
+    total_exams_completed: int = 0
+
+
+class AdminUserRecord(BaseModel):
+    id: str
+    email: str
+    name: str
+    picture: Optional[str] = None
+    is_admin: bool = False
+    created_at: str
+    last_login_at: str
+    last_activity_at: Optional[str] = None
+    login_count: int = 1
+    total_answered: int = 0
+    total_correct: int = 0
+    exams_attempted: int = 0
+    exams_passed: int = 0
+    mistakes_count: int = 0
+    bookmarks_count: int = 0
+    has_active_exam: bool = False
+
+
+class AdminDashboardResponse(BaseModel):
+    summary: AdminSummaryStats
+    users: List[AdminUserRecord] = Field(default_factory=list)
 

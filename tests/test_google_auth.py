@@ -29,6 +29,7 @@ def isolated_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         "GOOGLE_REDIRECT_URI",
         "SESSION_SECRET",
         "ALLOWED_EMAILS",
+        "ADMIN_EMAILS",
         "AUTH_REQUIRED",
     ):
         monkeypatch.delenv(var, raising=False)
@@ -456,3 +457,152 @@ def test_session_secret_persists_to_file_across_calls(isolated_env: Path):
 
     s2 = auth.get_session_secret()
     assert s1 == s2
+
+
+# ============================================================================
+# 5. Admin Panel API (ADMIN_EMAILS, Stats Aggregation, Reset & Delete)
+# ============================================================================
+
+
+def test_admin_endpoints_enforce_auth_and_admin_role(
+    isolated_env: Path, monkeypatch: pytest.MonkeyPatch
+):
+    """Unauthenticated gets 401; regular Google user gets 403; ADMIN_EMAILS gets full access."""
+    _enable_google_oauth(monkeypatch)
+    monkeypatch.setenv("ADMIN_EMAILS", "BossAdmin@gmail.com")
+
+    # 1) Unauthenticated access is always 401
+    with TestClient(app) as anon_client:
+        assert anon_client.get("/api/admin/users").status_code == 401
+        assert anon_client.post("/api/admin/users/google:1/reset").status_code == 401
+        assert anon_client.delete("/api/admin/users/google:1").status_code == 401
+
+    # 2) Regular user logs in -> is_admin=False -> 403 on all /api/admin/* endpoints
+    with TestClient(app) as regular_client:
+        _login_user_via_mock_oauth(
+            regular_client,
+            monkeypatch,
+            sub="regular-sub",
+            email="student@gmail.com",
+            name="Zwykły Uczeń",
+        )
+        me_reg = regular_client.get("/api/auth/me").json()
+        assert me_reg["user"]["is_admin"] is False
+        assert regular_client.get("/api/admin/users").status_code == 403
+        assert regular_client.post("/api/admin/users/google:regular-sub/reset").status_code == 403
+        assert regular_client.delete("/api/admin/users/google:regular-sub").status_code == 403
+
+    # 3) Admin logs in -> is_admin=True -> 200 on /api/admin/users
+    with TestClient(app) as admin_client:
+        _login_user_via_mock_oauth(
+            admin_client,
+            monkeypatch,
+            sub="admin-sub",
+            email="bossadmin@gmail.com",
+            name="Główny Admin",
+        )
+        me_admin = admin_client.get("/api/auth/me").json()
+        assert me_admin["user"]["is_admin"] is True
+        resp = admin_client.get("/api/admin/users")
+        assert resp.status_code == 200
+        payload = resp.json()
+        assert payload["summary"]["total_users"] == 2
+        assert payload["summary"]["total_logins"] == 2
+        assert any(u["email"] == "bossadmin@gmail.com" and u["is_admin"] is True for u in payload["users"])
+        assert any(u["email"] == "student@gmail.com" and u["is_admin"] is False for u in payload["users"])
+
+
+def test_admin_stats_reset_delete_and_allowed_emails_bypass(
+    isolated_env: Path, monkeypatch: pytest.MonkeyPatch
+):
+    """Verify login_count tracking, progress aggregation, user reset/delete, and session revocation."""
+    _enable_google_oauth(monkeypatch, allowed_emails="user1@gmail.com")
+    monkeypatch.setenv("ADMIN_EMAILS", "admin.owner@gmail.com")
+
+    questions = load_questions_data()
+    sample_q = questions[0]
+    qid = str(sample_q["id"])
+    wrong_opt = next(o["id"] for o in sample_q["options"] if str(o["id"]) != str(sample_q["correct_option_id"]))
+
+    with TestClient(app) as admin_client, TestClient(app) as user_client:
+        # Admin can log in even when not explicitly repeated in ALLOWED_EMAILS
+        _login_user_via_mock_oauth(
+            admin_client,
+            monkeypatch,
+            sub="adm-1",
+            email="admin.owner@gmail.com",
+            name="Admin Właściciel",
+        )
+
+        # User logs in twice -> login_count becomes 2
+        _login_user_via_mock_oauth(
+            user_client,
+            monkeypatch,
+            sub="usr-1",
+            email="user1@gmail.com",
+            name="Kursant Jeden",
+        )
+        _login_user_via_mock_oauth(
+            user_client,
+            monkeypatch,
+            sub="usr-1",
+            email="user1@gmail.com",
+            name="Kursant Jeden",
+        )
+
+        # User answers 1 wrong question and completes 1 exam
+        assert user_client.post(
+            "/api/session/learn-answer",
+            json={"questionId": qid, "selectedOption": wrong_opt},
+        ).status_code == 200
+        assert user_client.post(
+            "/api/session/exams/complete",
+            json={
+                "examId": "adm-check-1",
+                "scope": "E",
+                "questions": [sample_q],
+                "userAnswers": {qid: str(sample_q["correct_option_id"])},
+            },
+        ).status_code == 200
+
+        dash = admin_client.get("/api/admin/users").json()
+        assert dash["summary"]["total_users"] == 2
+        assert dash["summary"]["active_last_24h"] == 2
+        assert dash["summary"]["total_logins"] == 3
+        assert dash["summary"]["total_questions_answered"] == 2
+        assert dash["summary"]["total_exams_completed"] == 1
+
+        u1_row = next(u for u in dash["users"] if u["id"] == "google:usr-1")
+        assert u1_row["login_count"] == 2
+        assert u1_row["total_answered"] == 2
+        assert u1_row["total_correct"] == 1
+        assert u1_row["exams_attempted"] == 1
+        assert u1_row["mistakes_count"] == 1
+
+        # Admin cannot delete self (400)
+        self_del = admin_client.delete("/api/admin/users/google:adm-1")
+        assert self_del.status_code == 400
+
+        # Admin resets user progress -> account kept, stats cleared
+        reset_resp = admin_client.post("/api/admin/users/google:usr-1/reset")
+        assert reset_resp.status_code == 200
+        assert reset_resp.json()["reset"] is True
+
+        dash_after_reset = admin_client.get("/api/admin/users").json()
+        u1_after_reset = next(u for u in dash_after_reset["users"] if u["id"] == "google:usr-1")
+        assert u1_after_reset["total_answered"] == 0
+        assert u1_after_reset["exams_attempted"] == 0
+        assert u1_after_reset["mistakes_count"] == 0
+
+        # Admin deletes user -> user removed AND their active session cookie is immediately invalidated (401)
+        del_resp = admin_client.delete("/api/admin/users/google:usr-1")
+        assert del_resp.status_code == 200
+        assert del_resp.json()["deleted"] is True
+
+        dash_after_del = admin_client.get("/api/admin/users").json()
+        assert dash_after_del["summary"]["total_users"] == 1
+        assert all(u["id"] != "google:usr-1" for u in dash_after_del["users"])
+
+        # Deleted user's next request fails immediately with 401
+        assert user_client.get("/api/session").status_code == 401
+        assert admin_client.delete("/api/admin/users/google:usr-1").status_code == 404

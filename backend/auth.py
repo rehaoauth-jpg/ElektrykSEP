@@ -57,6 +57,21 @@ def get_allowed_emails() -> Set[str]:
     return {item.strip().lower() for item in raw.split(",") if item.strip()}
 
 
+def get_admin_emails() -> Set[str]:
+    """Returns lowercased set of admin email addresses configured in ADMIN_EMAILS."""
+    raw = os.environ.get("ADMIN_EMAILS", "").strip()
+    if not raw:
+        return set()
+    return {item.strip().lower() for item in raw.split(",") if item.strip()}
+
+
+def is_admin_email(email: Optional[str]) -> bool:
+    """Checks whether the given email belongs to the configured ADMIN_EMAILS list."""
+    if not email:
+        return False
+    return email.strip().lower() in get_admin_emails()
+
+
 def is_https_request(request: Request) -> bool:
     forwarded_proto = request.headers.get("x-forwarded-proto", "")
     if forwarded_proto:
@@ -231,7 +246,8 @@ async def exchange_code_for_userinfo(
         return None, "email_not_verified"
 
     allowed = get_allowed_emails()
-    if allowed and email.lower() not in allowed:
+    admins = get_admin_emails()
+    if allowed and email.lower() not in allowed and email.lower() not in admins:
         return None, "email_not_allowed"
 
     return {
