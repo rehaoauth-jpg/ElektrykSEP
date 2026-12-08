@@ -394,17 +394,17 @@ const app = {
     const isGoogle = this.authState.authenticated;
 
     if (status === 'saving') {
-      badge.className = 'flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/70 transition-colors';
+      badge.className = 'flex items-center gap-1.5 px-2 sm:px-2.5 lg:px-2 xl:px-2.5 py-1.5 sm:py-1 lg:py-1.5 xl:py-1 rounded-full text-[11px] font-semibold whitespace-nowrap shrink-0 bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/70 transition-colors';
       dot.className = 'w-2 h-2 rounded-full bg-amber-500 animate-pulse shrink-0';
       if (text) text.textContent = isGoogle ? 'Zapisywanie na koncie...' : 'Zapisywanie...';
       if (shortText) shortText.textContent = 'Zapis...';
     } else if (status === 'offline') {
-      badge.className = 'flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/70 transition-colors';
+      badge.className = 'flex items-center gap-1.5 px-2 sm:px-2.5 lg:px-2 xl:px-2.5 py-1.5 sm:py-1 lg:py-1.5 xl:py-1 rounded-full text-[11px] font-semibold whitespace-nowrap shrink-0 bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/70 transition-colors';
       dot.className = 'w-2 h-2 rounded-full bg-rose-500 shrink-0';
       if (text) text.textContent = 'Tryb lokalny (brak połączenia)';
       if (shortText) shortText.textContent = 'Offline';
     } else {
-      badge.className = 'flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/70 transition-colors';
+      badge.className = 'flex items-center gap-1.5 px-2 sm:px-2.5 lg:px-2 xl:px-2.5 py-1.5 sm:py-1 lg:py-1.5 xl:py-1 rounded-full text-[11px] font-semibold whitespace-nowrap shrink-0 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/70 transition-colors';
       dot.className = 'w-2 h-2 rounded-full bg-emerald-500 shrink-0';
       if (text) text.textContent = isGoogle ? 'Zapisano na koncie Google' : 'Sesja aktywna (Zapis na serwerze)';
       if (shortText) shortText.textContent = isGoogle ? 'Konto OK' : 'Serwer OK';

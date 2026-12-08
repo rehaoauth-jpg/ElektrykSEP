@@ -105,84 +105,83 @@
 
   <!-- Header -->
   <header class="sticky top-0 z-40 bg-white/90 dark:bg-slate-900/90 backdrop-blur border-b border-slate-200 dark:border-slate-800 shadow-sm">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-4 xl:px-8 h-16 flex items-center justify-between gap-2 sm:gap-3 lg:gap-2 xl:gap-4">
 
       <!-- Brand Logo -->
-      <div class="flex items-center gap-3 cursor-pointer" data-action="navigate" data-view="learn">
-        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 via-indigo-600 to-amber-500 flex items-center justify-center text-white shadow-md shadow-blue-500/20">
-          <i data-lucide="zap" class="w-6 h-6 fill-amber-300 stroke-white"></i>
+      <div class="flex items-center gap-2.5 sm:gap-3 cursor-pointer shrink-0 min-w-0" data-action="navigate" data-view="learn">
+        <div class="w-9 h-9 sm:w-10 sm:h-10 lg:w-9 lg:h-9 xl:w-10 xl:h-10 rounded-xl bg-gradient-to-tr from-blue-600 via-indigo-600 to-amber-500 flex items-center justify-center text-white shadow-md shadow-blue-500/20 shrink-0">
+          <i data-lucide="zap" class="w-5 h-5 sm:w-6 sm:h-6 fill-amber-300 stroke-white"></i>
         </div>
-        <div>
-          <div class="flex items-center gap-2">
-            <span class="font-extrabold text-lg tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-blue-700 via-indigo-700 to-amber-600 dark:from-blue-400 dark:via-indigo-300 dark:to-amber-400">
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5 sm:gap-2">
+            <span class="font-extrabold text-base sm:text-lg tracking-tight leading-tight whitespace-nowrap bg-clip-text text-transparent bg-gradient-to-r from-blue-700 via-indigo-700 to-amber-600 dark:from-blue-400 dark:via-indigo-300 dark:to-amber-400">
               SEP G1 2026
             </span>
-            <span class="text-xs px-2 py-0.5 font-bold uppercase rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border border-amber-300 dark:border-amber-800">
+            <span class="text-[11px] sm:text-xs px-2 py-0.5 font-bold uppercase rounded-full leading-tight whitespace-nowrap shrink-0 bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border border-amber-300 dark:border-amber-800">
               E + D
             </span>
           </div>
-          <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-none">Eksploatacja &amp; Dozór • Normy 2026</p>
+          <p class="hidden sm:block lg:hidden xl:block text-[11px] text-slate-500 dark:text-slate-400 leading-tight whitespace-nowrap mt-0.5">Eksploatacja &amp; Dozór • Normy 2026</p>
         </div>
       </div>
 
       <!-- Desktop Nav Tabs -->
-      <nav class="hidden md:flex items-center gap-1 bg-slate-100 dark:bg-slate-800/80 p-1.5 rounded-xl border border-slate-200 dark:border-slate-700/60">
-        <button type="button" id="nav-btn-learn" data-action="navigate" data-view="learn" class="nav-tab px-3.5 py-1.5 rounded-lg text-sm font-semibold flex items-center gap-2 transition-all text-blue-700 dark:text-blue-300 bg-white dark:bg-slate-700 shadow-sm">
-          <i data-lucide="book-open" class="w-4 h-4"></i>
-          <span>Tryb Nauki</span>
+      <nav class="hidden lg:flex items-center gap-0.5 xl:gap-1 bg-slate-100 dark:bg-slate-800/80 p-1 rounded-xl border border-slate-200 dark:border-slate-700/60 shrink-0">
+        <button type="button" id="nav-btn-learn" data-action="navigate" data-view="learn" class="nav-tab px-2 xl:px-3 py-1.5 rounded-lg text-xs xl:text-sm font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-all text-blue-700 dark:text-blue-300 bg-white dark:bg-slate-700 shadow-sm">
+          <i data-lucide="book-open" class="w-4 h-4 shrink-0"></i>
+          <span>Nauka</span>
         </button>
-        <button type="button" id="nav-btn-exam" data-action="navigate" data-view="exam" class="nav-tab px-3.5 py-1.5 rounded-lg text-sm font-semibold flex items-center gap-2 transition-all text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">
-          <i data-lucide="timer" class="w-4 h-4"></i>
-          <span>Symulacja Egzaminu</span>
+        <button type="button" id="nav-btn-exam" data-action="navigate" data-view="exam" class="nav-tab px-2 xl:px-3 py-1.5 rounded-lg text-xs xl:text-sm font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-all text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">
+          <i data-lucide="timer" class="w-4 h-4 shrink-0"></i>
+          <span>Egzamin</span>
         </button>
-        <button type="button" id="nav-btn-review" data-action="navigate" data-view="review" class="nav-tab px-3.5 py-1.5 rounded-lg text-sm font-semibold flex items-center gap-2 transition-all text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white relative">
-          <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
-          <span>Centrum Powtórek</span>
-          <span id="review-badge" class="hidden ml-1 px-1.5 py-0.2 text-[10px] font-bold rounded-full bg-rose-500 text-white">0</span>
+        <button type="button" id="nav-btn-review" data-action="navigate" data-view="review" class="nav-tab px-2 xl:px-3 py-1.5 rounded-lg text-xs xl:text-sm font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-all text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white relative">
+          <i data-lucide="rotate-ccw" class="w-4 h-4 shrink-0"></i>
+          <span>Powtórki</span>
+          <span id="review-badge" class="hidden ml-0.5 px-1.5 py-0.2 text-[10px] font-bold rounded-full bg-rose-500 text-white shrink-0">0</span>
         </button>
-        <button type="button" id="nav-btn-knowledge" data-action="navigate" data-view="knowledge" class="nav-tab px-3.5 py-1.5 rounded-lg text-sm font-semibold flex items-center gap-2 transition-all text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">
-          <i data-lucide="search" class="w-4 h-4"></i>
-          <span>Baza Wiedzy</span>
+        <button type="button" id="nav-btn-knowledge" data-action="navigate" data-view="knowledge" class="nav-tab px-2 xl:px-3 py-1.5 rounded-lg text-xs xl:text-sm font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-all text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">
+          <i data-lucide="search" class="w-4 h-4 shrink-0"></i>
+          <span>Baza<span class="hidden xl:inline"> Wiedzy</span></span>
         </button>
-        <button type="button" id="nav-btn-stats" data-action="navigate" data-view="stats" class="nav-tab px-3.5 py-1.5 rounded-lg text-sm font-semibold flex items-center gap-2 transition-all text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">
-          <i data-lucide="bar-chart-2" class="w-4 h-4"></i>
+        <button type="button" id="nav-btn-stats" data-action="navigate" data-view="stats" class="nav-tab px-2 xl:px-3 py-1.5 rounded-lg text-xs xl:text-sm font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-all text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">
+          <i data-lucide="bar-chart-2" class="w-4 h-4 shrink-0"></i>
           <span>Postęp</span>
         </button>
       </nav>
 
       <!-- Action items: Session Sync Status + User Auth + Dark Mode + Info button -->
-      <div class="flex items-center gap-1.5 sm:gap-2">
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
         <!-- Active Server Session Status Pill -->
-        <div id="session-sync-badge" class="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/70 transition-colors" title="Postępy zapisują się automatycznie na serwerze i są dostępne na każdym urządzeniu">
+        <div id="session-sync-badge" class="flex items-center gap-1.5 px-2 sm:px-2.5 lg:px-2 xl:px-2.5 py-1.5 sm:py-1 lg:py-1.5 xl:py-1 rounded-full text-[11px] font-semibold whitespace-nowrap shrink-0 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/70 transition-colors" title="Postępy zapisują się automatycznie na serwerze i są dostępne na każdym urządzeniu">
           <span id="session-sync-dot" class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
-          <span id="session-sync-text" class="hidden xl:inline whitespace-nowrap">Sesja aktywna (Zapis na serwerze)</span>
-          <span id="session-sync-text-short" class="inline xl:hidden whitespace-nowrap">Serwer OK</span>
+          <span id="session-sync-text" class="hidden whitespace-nowrap">Sesja aktywna (Zapis na serwerze)</span>
+          <span id="session-sync-text-short" class="hidden sm:inline lg:hidden xl:inline whitespace-nowrap">Serwer OK</span>
         </div>
 
         <!-- Logged-in Google User Pill & Logout -->
-        <div id="auth-user-menu" class="hidden items-center gap-1.5 pl-1.5 pr-1 py-1 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+        <div id="auth-user-menu" class="hidden items-center gap-1.5 pl-1.5 pr-1 py-1 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 whitespace-nowrap shrink-0">
           <img id="auth-user-avatar" src="" alt="Awatar" class="hidden w-6 h-6 rounded-full object-cover border border-slate-200 dark:border-slate-600 shrink-0" referrerpolicy="no-referrer">
           <span id="auth-user-initials" class="w-6 h-6 rounded-full bg-blue-600 text-white text-[11px] font-bold flex items-center justify-center shrink-0">U</span>
-          <span id="auth-user-label" class="hidden sm:inline text-xs font-semibold text-slate-700 dark:text-slate-200 max-w-[120px] truncate"></span>
-          <button type="button" id="btn-auth-logout" data-action="logout" class="px-2 py-1 rounded-full text-[11px] font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition" title="Wyloguj się">
+          <span id="auth-user-label" class="hidden xl:inline text-xs font-semibold text-slate-700 dark:text-slate-200 max-w-[130px] truncate"></span>
+          <button type="button" id="btn-auth-logout" data-action="logout" class="px-2 py-1 rounded-full text-[11px] font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 whitespace-nowrap shrink-0 transition" title="Wyloguj się">
             Wyloguj
           </button>
         </div>
 
         <!-- Guest Mode: Open Google Login Panel Button -->
-        <button type="button" id="btn-open-login-panel" data-action="open-login-panel" class="hidden items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-blue-50 dark:bg-blue-950/50 hover:bg-blue-100 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 text-xs font-bold transition" title="Zaloguj przez konto Google (Gmail)">
-          <span class="hidden sm:inline">Zaloguj przez Google</span>
-          <span class="inline sm:hidden">Google</span>
+        <button type="button" id="btn-open-login-panel" data-action="open-login-panel" class="hidden items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-blue-50 dark:bg-blue-950/50 hover:bg-blue-100 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 text-xs font-bold whitespace-nowrap shrink-0 transition" title="Zaloguj przez konto Google (Gmail)">
+          <span class="hidden sm:inline lg:hidden xl:inline">Zaloguj </span><span>Google</span>
         </button>
 
         <!-- Theme toggle -->
-        <button type="button" id="theme-toggle" data-action="toggle-theme" class="p-2 rounded-xl text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition" title="Przełącz motyw (Jasny/Ciemny)">
+        <button type="button" id="theme-toggle" data-action="toggle-theme" class="p-2 rounded-xl text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0 transition" title="Przełącz motyw (Jasny/Ciemny)">
           <i data-lucide="moon" class="w-5 h-5 hidden dark:block"></i>
           <i data-lucide="sun" class="w-5 h-5 block dark:hidden"></i>
         </button>
 
         <!-- Quick Info / Help button -->
-        <button type="button" data-action="show-info-modal" class="hidden sm:flex p-2 rounded-xl text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition" title="O normach i wymaganiach 2026">
+        <button type="button" data-action="show-info-modal" class="hidden sm:flex p-2 rounded-xl text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0 transition" title="O normach i wymaganiach 2026">
           <i data-lucide="help-circle" class="w-5 h-5"></i>
         </button>
       </div>
@@ -191,7 +190,7 @@
   </header>
 
   <!-- Mobile Bottom Navigation Bar -->
-  <div id="mobile-nav" class="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-t border-slate-200 dark:border-slate-800 py-2 px-3 flex justify-around items-center shadow-lg">
+  <div id="mobile-nav" class="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-t border-slate-200 dark:border-slate-800 py-2 px-3 flex justify-around items-center shadow-lg">
     <button type="button" data-action="navigate" data-view="learn" class="mobile-nav-btn flex flex-col items-center gap-0.5 text-blue-600 dark:text-blue-400">
       <i data-lucide="book-open" class="w-5 h-5"></i>
       <span class="text-[10px] font-medium">Nauka</span>
@@ -216,7 +215,7 @@
   </div>
 
   <!-- Main Content Container -->
-  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-24 md:pb-8">
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-24 lg:pb-8">
 
     <!-- ========================================== -->
     <!-- VIEW 1: TRYB NAUKI (KROK PO KROKU)        -->
@@ -224,23 +223,23 @@
     <section id="view-learn" class="space-y-6 animate-fade-in">
 
       <!-- Top Filters & Status Bar -->
-      <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col md:flex-row gap-4 items-stretch md:items-center justify-between">
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col lg:flex-row gap-4 items-stretch lg:items-center justify-between">
 
         <!-- Scope filter pills -->
-        <div class="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
-          <button type="button" data-action="set-learn-scope" data-scope="ALL" id="scope-btn-ALL" class="learn-scope-btn px-3 py-1.5 text-xs font-bold rounded-lg bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-sm transition">
+        <div class="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl shrink-0">
+          <button type="button" data-action="set-learn-scope" data-scope="ALL" id="scope-btn-ALL" class="learn-scope-btn px-3 py-1.5 text-xs font-bold rounded-lg bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-sm whitespace-nowrap transition">
             Wszystkie (E+D)
           </button>
-          <button type="button" data-action="set-learn-scope" data-scope="E" id="scope-btn-E" class="learn-scope-btn px-3 py-1.5 text-xs font-medium rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition">
+          <button type="button" data-action="set-learn-scope" data-scope="E" id="scope-btn-E" class="learn-scope-btn px-3 py-1.5 text-xs font-medium rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white whitespace-nowrap transition">
             Eksploatacja (E)
           </button>
-          <button type="button" data-action="set-learn-scope" data-scope="D" id="scope-btn-D" class="learn-scope-btn px-3 py-1.5 text-xs font-medium rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition">
+          <button type="button" data-action="set-learn-scope" data-scope="D" id="scope-btn-D" class="learn-scope-btn px-3 py-1.5 text-xs font-medium rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white whitespace-nowrap transition">
             Dozór (D)
           </button>
         </div>
 
         <!-- Category Dropdown Select -->
-        <div class="flex-1 max-w-md flex items-center gap-2">
+        <div class="w-full lg:flex-1 lg:max-w-md flex items-center gap-2">
           <label for="learn-category-select" class="text-xs font-medium text-slate-500 dark:text-slate-400 whitespace-nowrap">Kategoria:</label>
           <select id="learn-category-select" data-action="set-learn-category" class="w-full bg-slate-100 dark:bg-slate-800 border-none text-slate-800 dark:text-slate-200 text-xs sm:text-sm rounded-xl px-3 py-2 focus:ring-2 focus:ring-blue-500 font-medium">
             <option value="ALL">Wszystkie działy (Komplet pytań)</option>
