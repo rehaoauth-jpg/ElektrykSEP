@@ -397,6 +397,8 @@ def test_frontend_assets_integrity():
     assert "auth-login-screen" in html_content, "Missing Google login screen container"
     assert "btn-google-login" in html_content, "Missing Google login button"
     assert "auth-user-menu" in html_content, "Missing header user auth menu"
+    assert "app-version-modal" in html_content, "Missing app version element in info modal"
+    assert "data-app-version" in html_content, "Missing app version element on page"
 
     # Verify modular scripts, Tailwind external config, local Lucide, and stylesheet
     assert 'type="module"' in html_content and 'src="/static/app.js"' in html_content

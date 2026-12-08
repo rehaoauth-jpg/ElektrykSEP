@@ -43,6 +43,7 @@ DATA_DIR = PROJECT_ROOT / "data"
 QUESTIONS_FILE = DATA_DIR / "questions.json"
 STATIC_DIR = PROJECT_ROOT / "static"
 
+APP_VERSION = "1.1.0"
 VALID_SCOPES = {"E", "D", "ALL"}
 MAX_ACTIVE_EXAM_BYTES = 256 * 1024  # 256 KB
 
@@ -141,7 +142,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="Elektryk SEP G1 - Portal Egzaminacyjny",
     description="API przygotowujące do egzaminu SEP Grupa 1 (Eksploatacja E, Dozór D, ALL)",
-    version="1.0.0",
+    version=APP_VERSION,
     lifespan=lifespan,
 )
 
@@ -213,7 +214,7 @@ def get_health() -> HealthResponse:
         status="ok",
         question_count=len(questions),
         categories_count=len(categories),
-        version="1.0.0",
+        version=APP_VERSION,
     )
 
 

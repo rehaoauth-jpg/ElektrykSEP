@@ -95,7 +95,7 @@
       </div>
 
       <p class="text-[11px] text-center text-slate-400">
-        Bezpieczne logowanie OAuth 2.0 (PKCE) • Izolowane dane postępu na koncie
+        Bezpieczne logowanie OAuth 2.0 (PKCE) • Izolowane dane postępu na koncie • <span data-app-version class="font-mono font-semibold text-slate-500 dark:text-slate-300">v1.1.0</span>
       </p>
     </div>
   </section>
@@ -181,7 +181,7 @@
         </button>
 
         <!-- Quick Info / Help button -->
-        <button type="button" data-action="show-info-modal" class="hidden sm:flex p-2 rounded-xl text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0 transition" title="O normach i wymaganiach 2026">
+        <button type="button" id="btn-info-modal" data-action="show-info-modal" class="hidden sm:flex p-2 rounded-xl text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0 transition" title="Informacje o aplikacji, wersji i normach 2026">
           <i data-lucide="help-circle" class="w-5 h-5"></i>
         </button>
       </div>
@@ -675,6 +675,14 @@
 
   </main>
 
+  <footer class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pb-20 lg:pb-6 text-center text-xs text-slate-400 dark:text-slate-500 flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
+    <span>SEP G1 2026 • Wersja <strong data-app-version class="font-mono text-slate-600 dark:text-slate-300">v1.1.0</strong></span>
+    <span aria-hidden="true">•</span>
+    <button type="button" data-action="show-info-modal" class="hover:text-blue-600 dark:hover:text-blue-400 underline underline-offset-2 transition">
+      O aplikacji i normach 2026
+    </button>
+  </footer>
+
   </div><!-- End #app-shell -->
 
   <!-- Legal & Standards Info Modal -->
@@ -702,7 +710,18 @@
         </ul>
       </div>
 
-      <div class="pt-2 text-right">
+      <div class="rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700/70 p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex items-center gap-2">
+          <span class="text-slate-500 dark:text-slate-400">Wersja aplikacji:</span>
+          <span id="app-version-modal" data-app-version class="px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300 font-mono font-bold">v1.1.0</span>
+        </div>
+        <div class="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+          <span class="text-slate-500 dark:text-slate-400">Baza wiedzy:</span>
+          <span id="app-questions-count-modal" class="font-semibold">84 pytania • 7 działów</span>
+        </div>
+      </div>
+
+      <div class="pt-1 text-right">
         <button type="button" data-action="close-info-modal" class="px-5 py-2.5 rounded-xl bg-blue-600 text-white font-bold text-xs hover:bg-blue-700 transition">
           Rozumiem, wracam do nauki
         </button>

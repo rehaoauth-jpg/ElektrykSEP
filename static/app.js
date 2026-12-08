@@ -148,6 +148,7 @@ const app = {
     this.initEventDelegation();
     this.initKeyboardShortcuts();
     this.initLifecycleListeners();
+    this.loadAppHealth();
 
     const authErrorMsg = this.consumeAuthErrorFromUrl();
     const me = await this.sessionApi.getAuthMe();
@@ -1646,6 +1647,34 @@ const app = {
   },
 
   // --- MODALS ---
+  async loadAppHealth() {
+    try {
+      const resp = await fetch('/api/health', { cache: 'no-store' });
+      if (!resp.ok) return;
+      const health = await resp.json();
+      if (health && health.version) {
+        const formatted = `v${String(health.version).replace(/^v/i, '')}`;
+        document.querySelectorAll('[data-app-version]').forEach(el => {
+          el.textContent = formatted;
+        });
+      }
+      const countsEl = document.getElementById('app-questions-count-modal');
+      if (countsEl && Number.isFinite(Number(health?.question_count))) {
+        const qCount = Number(health.question_count);
+        const cCount = Number(health.categories_count) || 7;
+        const qWord = qCount === 1
+          ? 'pytanie'
+          : (qCount % 10 >= 2 && qCount % 10 <= 4 && (qCount % 100 < 10 || qCount % 100 >= 20) ? 'pytania' : 'pytań');
+        const cWord = cCount === 1
+          ? 'dział'
+          : (cCount % 10 >= 2 && cCount % 10 <= 4 && (cCount % 100 < 10 || cCount % 100 >= 20) ? 'działy' : 'działów');
+        countsEl.textContent = `${qCount} ${qWord} • ${cCount} ${cWord}`;
+      }
+    } catch (_) {
+      // Fallback version remains rendered from static HTML
+    }
+  },
+
   showInfoModal() {
     const modal = document.getElementById('modal-info');
     if (modal) {

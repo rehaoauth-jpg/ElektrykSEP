@@ -30,6 +30,8 @@ EXPECTED_CATEGORIES = [
 # 1. Healthcheck & Metadata
 # ============================================================================
 
+from backend.main import APP_VERSION
+
 def test_api_health_full():
     """Verify /api/health endpoint returns complete status and metrics."""
     response = client.get("/api/health")
@@ -38,7 +40,7 @@ def test_api_health_full():
     assert data["status"] == "ok"
     assert data["question_count"] == 84
     assert data["categories_count"] == 7
-    assert data["version"] == "1.0.0"
+    assert data["version"] == APP_VERSION
 
 
 # ============================================================================

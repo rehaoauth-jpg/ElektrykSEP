@@ -27,7 +27,7 @@ class HealthResponse(BaseModel):
     status: str = "ok"
     question_count: int
     categories_count: int
-    version: str = "1.0.0"
+    version: str = "1.1.0"
 
 
 class CategoryInfo(BaseModel):
