@@ -368,6 +368,7 @@ def test_static_files_served():
         "/static/js/views/review.js",
         "/static/js/views/knowledge.js",
         "/static/js/views/stats.js",
+        "/static/js/views/demo.js",
     ]
     for path in static_paths:
         resp = client.get(path)
