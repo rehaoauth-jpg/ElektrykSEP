@@ -172,7 +172,7 @@ const app = {
     const me = await this.sessionApi.getAuthMe();
     this.applyAuthMe(me);
 
-    if (authErrorMsg || (this.authState.auth_required && !this.authState.authenticated)) {
+    if (authErrorMsg || !this.authState.authenticated) {
       this.showLoginScreen(authErrorMsg);
       renderLucide();
       return;
@@ -223,7 +223,6 @@ const app = {
     const notConfBox = document.getElementById('auth-not-configured-box');
     const googleBtn = document.getElementById('btn-google-login');
     const topLoginBtn = document.getElementById('btn-landing-top-login');
-    const guestBtn = document.getElementById('btn-continue-guest');
 
     if (appShell) appShell.classList.add('hidden');
     if (loginScreen) loginScreen.classList.remove('hidden');
@@ -243,10 +242,6 @@ const app = {
     if (googleBtn) googleBtn.disabled = !googleReady;
     if (topLoginBtn) topLoginBtn.disabled = !googleReady;
 
-    if (guestBtn) {
-      guestBtn.classList.toggle('hidden', this.authState.auth_required);
-    }
-
     this.ensureDemoLoaded();
     renderDemoView(this.demoState, googleReady);
     renderLucide();
@@ -254,7 +249,6 @@ const app = {
 
   renderAuthHeaderUI() {
     const userMenu = document.getElementById('auth-user-menu');
-    const guestBtn = document.getElementById('btn-open-login-panel');
     const avatarImg = document.getElementById('auth-user-avatar');
     const initialsEl = document.getElementById('auth-user-initials');
     const userLabel = document.getElementById('auth-user-label');
@@ -291,18 +285,10 @@ const app = {
         userMenu.classList.remove('hidden');
         userMenu.classList.add('flex');
       }
-      if (guestBtn) {
-        guestBtn.classList.add('hidden');
-        guestBtn.classList.remove('flex');
-      }
     } else {
       if (userMenu) {
         userMenu.classList.add('hidden');
         userMenu.classList.remove('flex');
-      }
-      if (guestBtn) {
-        guestBtn.classList.remove('hidden');
-        guestBtn.classList.add('flex');
       }
     }
 
@@ -319,6 +305,11 @@ const app = {
   },
 
   async enterAppShell() {
+    if (!this.authState.authenticated) {
+      this.showLoginScreen(null);
+      return;
+    }
+
     const loginScreen = document.getElementById('auth-login-screen');
     const appShell = document.getElementById('app-shell');
 
@@ -348,18 +339,6 @@ const app = {
     }
 
     renderLucide();
-  },
-
-  async continueAsGuest() {
-    if (this.authState.auth_required && !this.authState.authenticated) {
-      this.showLoginScreen('Wymagane jest zalogowanie przez konto Google.');
-      return;
-    }
-    await this.enterAppShell();
-  },
-
-  openLoginPanel() {
-    this.showLoginScreen(null);
   },
 
   googleLogin() {
@@ -612,7 +591,7 @@ const app = {
   async refreshSessionOnResume() {
     const appShell = document.getElementById('app-shell');
     if (appShell && appShell.classList.contains('hidden')) return;
-    if (this.authState.auth_required && !this.authState.authenticated) return;
+    if (!this.authState.authenticated) return;
 
     const data = await this.sessionApi.getSession();
     if (!data) return;
@@ -667,7 +646,7 @@ const app = {
     safeStorageSet(KEYS.THEME, themeVal);
     renderLucide();
 
-    if (this.authState.auth_required && !this.authState.authenticated) {
+    if (!this.authState.authenticated) {
       return;
     }
 
@@ -2058,12 +2037,6 @@ const app = {
       switch (action) {
         case 'google-login':
           this.googleLogin();
-          break;
-        case 'continue-guest':
-          this.continueAsGuest();
-          break;
-        case 'open-login-panel':
-          this.openLoginPanel();
           break;
         case 'logout':
           this.logout();

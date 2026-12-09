@@ -188,7 +188,7 @@ def test_api_health():
     assert data.get("status") == "ok"
     assert data.get("question_count") >= 70
     assert data.get("categories_count") >= 5
-    assert "version" in data
+    assert data.get("version") == "1.4.0"
 
 
 def test_api_categories():
@@ -404,6 +404,13 @@ def test_frontend_assets_integrity():
     assert "view-admin" in html_content, "Missing admin dashboard view"
     assert "demo-section" in html_content, "Missing landing page demo section"
     assert "demo-card-container" in html_content, "Missing landing page demo card container"
+    assert "btn-continue-guest" not in html_content, "Guest mode button must be removed from index.html"
+    assert "btn-open-login-panel" not in html_content, "Guest header login button must be removed from index.html"
+    assert "v1.4.0" in html_content, "Expected v1.4.0 in index.html"
+
+    app_js_content = Path("static/app.js").read_text(encoding="utf-8")
+    assert "continueAsGuest" not in app_js_content, "continueAsGuest must be removed from app.js"
+    assert "openLoginPanel" not in app_js_content, "openLoginPanel must be removed from app.js"
 
     # Verify modular scripts, Tailwind external config, local Lucide, and stylesheet
     assert 'type="module"' in html_content and 'src="/static/app.js"' in html_content
@@ -492,6 +499,7 @@ def test_docker_compose_configuration():
     assert "8080:8080" in compose_content
     assert "healthcheck:" in compose_content
     assert "/api/health" in compose_content
+    assert "AUTH_REQUIRED=${AUTH_REQUIRED:-true}" in compose_content
 
 
 def test_readme_documentation():

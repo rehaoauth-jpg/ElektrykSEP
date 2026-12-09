@@ -17,7 +17,7 @@ services:
       - SESSION_SECRET=${SESSION_SECRET:-}
       - ALLOWED_EMAILS=${ALLOWED_EMAILS:-}
       - ADMIN_EMAILS=${ADMIN_EMAILS:-}
-      - AUTH_REQUIRED=${AUTH_REQUIRED:-}
+      - AUTH_REQUIRED=${AUTH_REQUIRED:-true}
       - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-}
     volumes:
       # On Linux hosts, ensure ./data is writable by container UID 10001 (appuser), e.g.:
