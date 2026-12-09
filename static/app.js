@@ -26,6 +26,7 @@ import {
 import { renderReviewListView } from './js/views/review.js';
 import { filterKnowledgeQuestions, renderKnowledgeView } from './js/views/knowledge.js';
 import { renderStatsViewPanel, openExamHistoryDetailModal } from './js/views/stats.js';
+import { renderDemoView } from './js/views/demo.js';
 
 let pendingConfirmAction = null;
 
@@ -142,6 +143,15 @@ const app = {
     users: []
   },
 
+  // Ephemeral Landing Demo State (never persisted to SQLite or localStorage)
+  demoState: {
+    questions: [],
+    currentIndex: 0,
+    answers: {},
+    loading: false,
+    error: null
+  },
+
   sessionApi: null,
 
   // --- INITIALIZATION ---
@@ -212,6 +222,7 @@ const app = {
     const errMsgEl = document.getElementById('auth-error-message');
     const notConfBox = document.getElementById('auth-not-configured-box');
     const googleBtn = document.getElementById('btn-google-login');
+    const topLoginBtn = document.getElementById('btn-landing-top-login');
     const guestBtn = document.getElementById('btn-continue-guest');
 
     if (appShell) appShell.classList.add('hidden');
@@ -230,22 +241,14 @@ const app = {
     const googleReady = this.authState.google_enabled;
     if (notConfBox) notConfBox.classList.toggle('hidden', googleReady);
     if (googleBtn) googleBtn.disabled = !googleReady;
+    if (topLoginBtn) topLoginBtn.disabled = !googleReady;
 
     if (guestBtn) {
       guestBtn.classList.toggle('hidden', this.authState.auth_required);
     }
 
-    const isAdmin = Boolean(this.authState.authenticated && this.authState.user && this.authState.user.is_admin);
-    const adminBtn = document.getElementById('btn-open-admin');
-    const adminFooterLink = document.getElementById('footer-admin-link');
-    if (adminBtn) {
-      adminBtn.classList.toggle('hidden', !isAdmin);
-      adminBtn.classList.toggle('flex', isAdmin);
-    }
-    if (adminFooterLink) {
-      adminFooterLink.classList.toggle('hidden', !isAdmin);
-    }
-
+    this.ensureDemoLoaded();
+    renderDemoView(this.demoState, googleReady);
     renderLucide();
   },
 
@@ -301,6 +304,17 @@ const app = {
         guestBtn.classList.remove('hidden');
         guestBtn.classList.add('flex');
       }
+    }
+
+    const isAdmin = Boolean(this.authState.authenticated && this.authState.user && this.authState.user.is_admin);
+    const adminBtn = document.getElementById('btn-open-admin');
+    const adminFooterLink = document.getElementById('footer-admin-link');
+    if (adminBtn) {
+      adminBtn.classList.toggle('hidden', !isAdmin);
+      adminBtn.classList.toggle('flex', isAdmin);
+    }
+    if (adminFooterLink) {
+      adminFooterLink.classList.toggle('hidden', !isAdmin);
     }
   },
 
@@ -1699,7 +1713,79 @@ const app = {
     }
   },
 
-  // --- MODALS ---
+  // --- EPHEMERAL LANDING DEMO (NO PROGRESS PERSISTENCE) ---
+  ensureDemoLoaded() {
+    if (this.demoState.questions.length === 0 && !this.demoState.loading) {
+      this.loadDemoQuestions();
+    }
+  },
+
+  async loadDemoQuestions() {
+    this.demoState.loading = true;
+    this.demoState.error = null;
+    this.demoState.currentIndex = 0;
+    this.demoState.answers = {};
+    renderDemoView(this.demoState, this.authState.google_enabled);
+
+    try {
+      const resp = await fetch('/api/demo?count=5', { cache: 'no-store' });
+      if (!resp.ok) {
+        throw new Error(`HTTP ${resp.status}`);
+      }
+      const data = await resp.json();
+      this.demoState.questions = Array.isArray(data?.questions) ? data.questions : [];
+      this.demoState.loading = false;
+      renderDemoView(this.demoState, this.authState.google_enabled);
+    } catch (e) {
+      this.demoState.loading = false;
+      this.demoState.error = 'Nie udało się załadować pytań trybu demo. Sprawdź połączenie z serwerem.';
+      renderDemoView(this.demoState, this.authState.google_enabled);
+    }
+  },
+
+  selectDemoOption(optionId) {
+    const q = this.demoState.questions[this.demoState.currentIndex];
+    if (!q) return;
+    const qid = String(q.id);
+    if (this.demoState.answers[qid]) return;
+
+    const isCorrect = String(optionId) === String(q.correct_option_id);
+    this.demoState.answers[qid] = {
+      selectedOption: String(optionId),
+      isCorrect
+    };
+
+    if (isCorrect) {
+      soundfx.playSuccess();
+    } else {
+      soundfx.playError();
+    }
+
+    renderDemoView(this.demoState, this.authState.google_enabled);
+  },
+
+  prevDemoQuestion() {
+    if (this.demoState.currentIndex > 0) {
+      this.demoState.currentIndex -= 1;
+      renderDemoView(this.demoState, this.authState.google_enabled);
+    }
+  },
+
+  nextDemoQuestion() {
+    if (this.demoState.currentIndex < this.demoState.questions.length - 1) {
+      this.demoState.currentIndex += 1;
+      renderDemoView(this.demoState, this.authState.google_enabled);
+    }
+  },
+
+  scrollToDemo() {
+    const sec = document.getElementById('demo-section');
+    if (sec) {
+      sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  },
+
+  // --- ADMIN PANEL ---
   formatDateTimePl(isoStr) {
     if (!isoStr) return '—';
     try {
@@ -1882,6 +1968,7 @@ const app = {
     });
   },
 
+  // --- MODALS ---
   async loadAppHealth() {
     try {
       const resp = await fetch('/api/health', { cache: 'no-store' });
@@ -1942,18 +2029,6 @@ const app = {
       modal.classList.remove('hidden');
       modal.classList.add('flex');
     }
-    const isAdmin = Boolean(this.authState.authenticated && this.authState.user && this.authState.user.is_admin);
-    const adminBtn = document.getElementById('btn-open-admin');
-    const adminFooterLink = document.getElementById('footer-admin-link');
-    if (adminBtn) {
-      adminBtn.classList.toggle('hidden', !isAdmin);
-      adminBtn.classList.toggle('flex', isAdmin);
-    }
-    if (adminFooterLink) {
-      adminFooterLink.classList.toggle('hidden', !isAdmin);
-    }
-
-    renderLucide();
   },
 
   closeConfirmModal() {
@@ -1992,6 +2067,21 @@ const app = {
           break;
         case 'logout':
           this.logout();
+          break;
+        case 'scroll-to-demo':
+          this.scrollToDemo();
+          break;
+        case 'reload-demo':
+          this.loadDemoQuestions();
+          break;
+        case 'select-demo-option':
+          this.selectDemoOption(target.getAttribute('data-opt'));
+          break;
+        case 'prev-demo':
+          this.prevDemoQuestion();
+          break;
+        case 'next-demo':
+          this.nextDemoQuestion();
           break;
         case 'navigate':
           this.navigate(target.getAttribute('data-view'));

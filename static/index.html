@@ -22,80 +22,242 @@
   <!-- Toast Container -->
   <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
 
-  <!-- Google / Gmail Login Screen (Shown when auth_required && !authenticated, or opened manually) -->
-  <section id="auth-login-screen" class="hidden min-h-screen flex-1 flex flex-col items-center justify-center p-4 sm:p-6 relative">
-    <button type="button" data-action="toggle-theme" class="absolute top-4 right-4 p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white shadow-sm transition" title="Przełącz motyw (Jasny/Ciemny)" aria-label="Przełącz motyw">
-      <i data-lucide="moon" class="w-5 h-5 hidden dark:block"></i>
-      <i data-lucide="sun" class="w-5 h-5 block dark:hidden"></i>
-    </button>
-
-    <div class="w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 border border-slate-200 dark:border-slate-800 shadow-2xl space-y-6 animate-scale-up">
-      <!-- Brand Header -->
-      <div class="flex flex-col items-center text-center space-y-3">
-        <div class="w-16 h-16 rounded-2xl bg-gradient-to-tr from-blue-600 via-indigo-600 to-amber-500 flex items-center justify-center text-white shadow-lg shadow-blue-500/25">
-          <i data-lucide="zap" class="w-9 h-9 fill-amber-300 stroke-white"></i>
+  <!-- Landing Page & Google Login Screen (Shown when auth_required && !authenticated, or opened manually) -->
+  <section id="auth-login-screen" class="hidden min-h-screen flex-1 flex flex-col">
+    <!-- Landing Top Bar -->
+    <div class="sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur border-b border-slate-200 dark:border-slate-800">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 shrink-0">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-blue-600 via-indigo-600 to-amber-500 flex items-center justify-center text-white shadow-md shadow-blue-500/20 shrink-0">
+            <i data-lucide="zap" class="w-5 h-5 fill-amber-300 stroke-white"></i>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="font-extrabold text-base sm:text-lg tracking-tight whitespace-nowrap bg-clip-text text-transparent bg-gradient-to-r from-blue-700 via-indigo-700 to-amber-600 dark:from-blue-400 dark:via-indigo-300 dark:to-amber-400">
+                SEP G1 2026
+              </span>
+              <span class="text-[11px] px-2 py-0.5 font-bold uppercase rounded-full whitespace-nowrap shrink-0 bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border border-amber-300 dark:border-amber-800">
+                E + D
+              </span>
+            </div>
+            <p class="hidden sm:block text-[11px] text-slate-500 dark:text-slate-400 leading-tight whitespace-nowrap">Eksploatacja &amp; Dozór • Normy 2026</p>
+          </div>
         </div>
-        <div>
-          <div class="flex items-center justify-center gap-2">
-            <h1 class="font-extrabold text-2xl tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-blue-700 via-indigo-700 to-amber-600 dark:from-blue-400 dark:via-indigo-300 dark:to-amber-400">
-              SEP G1 2026
+
+        <div class="flex items-center gap-2 shrink-0">
+          <button type="button" data-action="scroll-to-demo" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold whitespace-nowrap transition">
+            <i data-lucide="play-circle" class="w-4 h-4 text-blue-600 dark:text-blue-400"></i>
+            <span>Tryb Demo</span>
+          </button>
+          <button type="button" id="btn-landing-top-login" data-action="google-login" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold whitespace-nowrap shadow-sm transition">
+            <i data-lucide="log-in" class="w-3.5 h-3.5"></i>
+            <span><span class="hidden sm:inline">Zaloguj </span>Google</span>
+          </button>
+          <button type="button" data-action="toggle-theme" class="p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white shadow-sm transition" title="Przełącz motyw (Jasny/Ciemny)" aria-label="Przełącz motyw">
+            <i data-lucide="moon" class="w-5 h-5 hidden dark:block"></i>
+            <i data-lucide="sun" class="w-5 h-5 block dark:hidden"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Landing Main Content -->
+    <div class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-10">
+
+      <!-- Hero: App Introduction + Private Space Google Login Card -->
+      <div class="grid lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+
+        <!-- Left Column: What This App Is About -->
+        <div class="lg:col-span-7 space-y-6 animate-fade-in">
+          <div class="space-y-3">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800/80 text-blue-700 dark:text-blue-300 text-xs font-bold">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+              <span>Aktualna baza wiedzy • Stan prawny 2026</span>
+            </div>
+            <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white leading-tight">
+              Przygotuj się pewnie do egzaminu <span class="bg-clip-text text-transparent bg-gradient-to-r from-blue-600 via-indigo-600 to-amber-500 dark:from-blue-400 dark:via-indigo-300 dark:to-amber-400">SEP Grupa 1 (E + D)</span>
             </h1>
-            <span class="text-xs px-2 py-0.5 font-bold uppercase rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border border-amber-300 dark:border-amber-800">
-              E + D
+            <p class="text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed">
+              Nowoczesny symulator egzaminu kwalifikacyjnego dla elektryków. Ćwicz krok po kroku na <strong>84 zbalansowanych pytaniach</strong> z objaśnieniami oraz dokładnymi normami <code class="font-mono text-xs px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800">PN-HD</code>, rozwiązuj próbne egzaminy na czas i śledź swoje postępy na każdym urządzeniu.
+            </p>
+          </div>
+
+          <div class="grid sm:grid-cols-2 gap-3.5">
+            <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-1.5">
+              <div class="flex items-center gap-2 text-blue-600 dark:text-blue-400 font-bold text-sm">
+                <i data-lucide="book-open" class="w-4 h-4 shrink-0"></i>
+                <span>Tryb Nauki (84 pytania)</span>
+              </div>
+              <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                Filtrowanie po uprawnieniach (E, D, Wszystkie) i 7 działach wraz z opisem, dlaczego inne odpowiedzi są błędne.
+              </p>
+            </div>
+            <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-1.5">
+              <div class="flex items-center gap-2 text-amber-600 dark:text-amber-400 font-bold text-sm">
+                <i data-lucide="timer" class="w-4 h-4 shrink-0"></i>
+                <span>Symulacja Egzaminu</span>
+              </div>
+              <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                Losowy arkusz 15 pytań, odliczanie 20 minut, oficjalny próg 80% oraz pełny raport wyników z historią.
+              </p>
+            </div>
+            <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-1.5">
+              <div class="flex items-center gap-2 text-rose-600 dark:text-rose-400 font-bold text-sm">
+                <i data-lucide="rotate-ccw" class="w-4 h-4 shrink-0"></i>
+                <span>Centrum Powtórek &amp; Baza</span>
+              </div>
+              <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                Automatyczny rejestr pomyłek, zakładki oraz szybka wyszukiwarka norm (RCD, TN-C-S, PV/BESS, PPN, ERC).
+              </p>
+            </div>
+            <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-1.5">
+              <div class="flex items-center gap-2 text-emerald-600 dark:text-emerald-400 font-bold text-sm">
+                <i data-lucide="lock" class="w-4 h-4 shrink-0"></i>
+                <span>Prywatna Przestrzeń</span>
+              </div>
+              <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                Po zalogowaniu przez Google Twoje statystyki i przerwane egzaminy zapisują się bezpiecznie wyłącznie dla Twojego konta.
+              </p>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-3">
+            <button type="button" data-action="scroll-to-demo" class="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 text-xs sm:text-sm font-bold shadow-md transition inline-flex items-center gap-2">
+              <i data-lucide="play" class="w-4 h-4"></i>
+              <span>Przetestuj tryb demo poniżej</span>
+            </button>
+            <span class="text-xs text-slate-500 dark:text-slate-400">
+              Bez zakładania konta i bez zapisywania danych
             </span>
           </div>
-          <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Symulator Egzaminu Elektryka • Normy 2026</p>
         </div>
+
+        <!-- Right Column: Google Login Card -->
+        <div class="lg:col-span-5">
+          <div class="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-7 border border-slate-200 dark:border-slate-800 shadow-xl space-y-5 animate-scale-up">
+            <div class="space-y-1.5">
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[11px] font-bold">
+                <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
+                <span>Prywatne konto ucznia</span>
+              </span>
+              <h2 class="text-xl font-extrabold text-slate-900 dark:text-white">Wejdź do swojej przestrzeni</h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                Zaloguj się przez Google (Gmail), aby odblokować wszystkie 84 pytania, egzaminy, powtórki i synchronizację postępów między urządzeniami.
+              </p>
+            </div>
+
+            <!-- Auth Error Banner -->
+            <div id="auth-error-banner" class="hidden rounded-2xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 p-3.5 text-xs text-rose-700 dark:text-rose-300 flex items-start gap-2.5">
+              <i data-lucide="alert-circle" class="w-4 h-4 shrink-0 mt-0.5"></i>
+              <span id="auth-error-message" class="font-semibold leading-relaxed"></span>
+            </div>
+
+            <!-- Not Configured Notice (shown when !google_enabled) -->
+            <div id="auth-not-configured-box" class="hidden rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 p-3.5 text-xs text-amber-800 dark:text-amber-300 space-y-1.5">
+              <p class="font-bold flex items-center gap-1.5">
+                <i data-lucide="alert-triangle" class="w-4 h-4 shrink-0"></i>
+                <span>Logowanie Google nie jest jeszcze skonfigurowane</span>
+              </p>
+              <p class="leading-relaxed">
+                Aby włączyć logowanie kontem Gmail, uzupełnij zmienne <code class="font-mono font-semibold">GOOGLE_CLIENT_ID</code> i <code class="font-mono font-semibold">GOOGLE_CLIENT_SECRET</code> w pliku <code class="font-mono font-semibold">.env</code> na serwerze i zrestartuj kontener.
+              </p>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="space-y-3">
+              <button type="button" id="btn-google-login" data-action="google-login" class="w-full py-3.5 px-5 rounded-2xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-750 text-slate-800 dark:text-white font-bold text-sm border border-slate-300 dark:border-slate-700 shadow-md hover:shadow-lg transition flex items-center justify-center gap-3 disabled:opacity-50 disabled:cursor-not-allowed">
+                <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                  <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/>
+                  <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"/>
+                  <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"/>
+                  <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"/>
+                </svg>
+                <span>Zaloguj się przez Google (Gmail)</span>
+              </button>
+
+              <button type="button" id="btn-continue-guest" data-action="continue-guest" class="hidden w-full py-3 px-4 rounded-2xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800/80 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold text-xs sm:text-sm transition flex items-center justify-center gap-2">
+                <i data-lucide="book-open" class="w-4 h-4"></i>
+                <span>Kontynuuj w trybie lokalnym (Gość)</span>
+              </button>
+            </div>
+
+            <div class="pt-2 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-400 space-y-1">
+              <p>• Bezpieczne uwierzytelnianie OAuth 2.0 + PKCE</p>
+              <p>• Wyizolowana baza postępów i egzaminów na Twoim koncie</p>
+            </div>
+          </div>
+        </div>
+
       </div>
 
-      <!-- Sync Benefits -->
-      <div class="rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/60 p-4 space-y-2 text-xs text-slate-600 dark:text-slate-300">
-        <p class="font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
-          <i data-lucide="shield-check" class="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0"></i>
-          <span>Twoje postępy zawsze pod ręką</span>
-        </p>
-        <p class="leading-relaxed">
-          Zaloguj się kontem Google (Gmail), aby bezpiecznie zapisywać rozwiązane pytania, historię egzaminów oraz powtórki i kontynuować naukę na telefonie, laptopie lub tablecie.
-        </p>
-      </div>
+      <!-- Interactive Ephemeral Demo Section -->
+      <div id="demo-section" class="rounded-3xl bg-slate-100/80 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 p-5 sm:p-8 space-y-5">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div class="space-y-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border border-amber-300 dark:border-amber-800 text-[11px] font-bold uppercase tracking-wide">
+                Tryb Demo • Bez zapisu progresu
+              </span>
+              <span id="demo-score-pill" class="px-2.5 py-0.5 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200">
+                Wynik demo: 0/0
+              </span>
+            </div>
+            <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white">
+              Sprawdź przykładowe pytania przed logowaniem
+            </h2>
+            <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-400">
+              Rozwiąż zestaw 5 pytań próbnych wraz z pełnymi objaśnieniami i normami. Twoje odpowiedzi w trybie demo nie są zapisywane w bazie ani w przeglądarce.
+            </p>
+          </div>
 
-      <!-- Auth Error Banner -->
-      <div id="auth-error-banner" class="hidden rounded-2xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 p-3.5 text-xs text-rose-700 dark:text-rose-300 flex items-start gap-2.5">
-        <i data-lucide="alert-circle" class="w-4 h-4 shrink-0 mt-0.5"></i>
-        <span id="auth-error-message" class="font-semibold leading-relaxed"></span>
-      </div>
+          <div class="flex items-center gap-3 self-start md:self-auto shrink-0">
+            <div class="text-right">
+              <div id="demo-progress-counter" class="text-xs font-bold text-slate-700 dark:text-slate-300">Pytanie demo 0 z 5</div>
+              <div class="w-28 sm:w-32 bg-slate-200 dark:bg-slate-700 h-2 rounded-full overflow-hidden mt-1">
+                <div id="demo-progress-bar" class="progress-fill bg-blue-600 h-full rounded-full" style="width: 0%"></div>
+              </div>
+            </div>
+            <button type="button" id="btn-reload-demo" data-action="reload-demo" class="px-3.5 py-2 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold shadow-sm transition inline-flex items-center gap-1.5" title="Wylosuj nowy zestaw pytań demo">
+              <i data-lucide="shuffle" class="w-3.5 h-3.5"></i>
+              <span>Nowy zestaw</span>
+            </button>
+          </div>
+        </div>
 
-      <!-- Not Configured Notice (shown when !google_enabled) -->
-      <div id="auth-not-configured-box" class="hidden rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 p-3.5 text-xs text-amber-800 dark:text-amber-300 space-y-1.5">
-        <p class="font-bold flex items-center gap-1.5">
-          <i data-lucide="alert-triangle" class="w-4 h-4 shrink-0"></i>
-          <span>Logowanie Google nie jest jeszcze skonfigurowane</span>
-        </p>
-        <p class="leading-relaxed">
-          Aby włączyć logowanie kontem Gmail, uzupełnij zmienne <code class="font-mono font-semibold">GOOGLE_CLIENT_ID</code> i <code class="font-mono font-semibold">GOOGLE_CLIENT_SECRET</code> w pliku <code class="font-mono font-semibold">.env</code> na serwerze i zrestartuj kontener.
-        </p>
-      </div>
+        <!-- Demo Question Card -->
+        <div id="demo-card-container">
+          <!-- Populated dynamically by static/js/views/demo.js -->
+        </div>
 
-      <!-- Action Buttons -->
-      <div class="space-y-3">
-        <button type="button" id="btn-google-login" data-action="google-login" class="w-full py-3.5 px-5 rounded-2xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-750 text-slate-800 dark:text-white font-bold text-sm border border-slate-300 dark:border-slate-700 shadow-md hover:shadow-lg transition flex items-center justify-center gap-3 disabled:opacity-50 disabled:cursor-not-allowed">
-          <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
-            <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/>
-            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"/>
-            <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"/>
-            <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"/>
-          </svg>
-          <span>Zaloguj się przez Google (Gmail)</span>
-        </button>
+        <!-- Demo Footer Navigation & Completion CTA -->
+        <div class="flex items-center justify-between gap-3">
+          <button type="button" id="demo-btn-prev" data-action="prev-demo" class="px-4 py-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition inline-flex items-center gap-1.5">
+            <i data-lucide="chevron-left" class="w-4 h-4"></i>
+            <span>Poprzednie</span>
+          </button>
+          <button type="button" id="demo-btn-next" data-action="next-demo" class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-bold transition inline-flex items-center gap-1.5">
+            <span>Następne pytanie</span>
+            <i data-lucide="chevron-right" class="w-4 h-4"></i>
+          </button>
+        </div>
 
-        <button type="button" id="btn-continue-guest" data-action="continue-guest" class="hidden w-full py-3 px-4 rounded-2xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800/80 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold text-xs sm:text-sm transition flex items-center justify-center gap-2">
-          <i data-lucide="book-open" class="w-4 h-4"></i>
-          <span>Kontynuuj w trybie lokalnym (Gość)</span>
-        </button>
+        <div id="demo-summary-banner" class="hidden rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-lg">
+          <div class="space-y-1">
+            <div class="font-extrabold text-base sm:text-lg">
+              Ukończyłeś próbę demo z wynikiem <span id="demo-summary-score">0 / 5</span>!
+            </div>
+            <p class="text-xs text-blue-100">
+              Wynik nie został zapisany. Zaloguj się kontem Google, aby odblokować pełną bazę 84 pytań, symulację egzaminu 20 min oraz prywatną historię postępów.
+            </p>
+          </div>
+          <button type="button" id="btn-demo-summary-login" data-action="google-login" class="px-5 py-3 rounded-xl bg-white hover:bg-blue-50 disabled:opacity-60 disabled:cursor-not-allowed text-blue-700 font-extrabold text-xs sm:text-sm whitespace-nowrap shadow transition shrink-0">
+            Zaloguj przez Google
+          </button>
+        </div>
       </div>
 
       <p class="text-[11px] text-center text-slate-400">
-        Bezpieczne logowanie OAuth 2.0 (PKCE) • Izolowane dane postępu na koncie • <span data-app-version class="font-mono font-semibold text-slate-500 dark:text-slate-300">v1.2.0</span>
+        SEP G1 2026 • Bezpieczne logowanie OAuth 2.0 (PKCE) • Wersja <span data-app-version class="font-mono font-semibold text-slate-500 dark:text-slate-300">v1.3.0</span>
       </p>
     </div>
   </section>
@@ -169,8 +331,8 @@
           </button>
         </div>
 
-        <!-- Guest Mode: Open Google Login Panel Button -->
-        <button type="button" id="btn-open-login-panel" data-action="open-login-panel" class="hidden items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-blue-50 dark:bg-blue-950/50 hover:bg-blue-100 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 text-xs font-bold whitespace-nowrap shrink-0 transition" title="Zaloguj przez konto Google (Gmail)">
+        <!-- Guest Mode: Open Landing / Google Login Panel Button -->
+        <button type="button" id="btn-open-login-panel" data-action="open-login-panel" class="hidden items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-blue-50 dark:bg-blue-950/50 hover:bg-blue-100 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 text-xs font-bold whitespace-nowrap shrink-0 transition" title="Strona startowa, tryb demo i logowanie Google">
           <span class="hidden sm:inline lg:hidden xl:inline">Zaloguj </span><span>Google</span>
         </button>
 
@@ -758,7 +920,7 @@
   </main>
 
   <footer class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pb-20 lg:pb-6 text-center text-xs text-slate-400 dark:text-slate-500 flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
-    <span>SEP G1 2026 • Wersja <strong data-app-version class="font-mono text-slate-600 dark:text-slate-300">v1.2.0</strong></span>
+    <span>SEP G1 2026 • Wersja <strong data-app-version class="font-mono text-slate-600 dark:text-slate-300">v1.3.0</strong></span>
     <span aria-hidden="true">•</span>
     <button type="button" data-action="show-info-modal" class="hover:text-blue-600 dark:hover:text-blue-400 underline underline-offset-2 transition">
       O aplikacji i normach 2026
@@ -798,7 +960,7 @@
       <div class="rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700/70 p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs">
         <div class="flex items-center gap-2">
           <span class="text-slate-500 dark:text-slate-400">Wersja aplikacji:</span>
-          <span id="app-version-modal" data-app-version class="px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300 font-mono font-bold">v1.2.0</span>
+          <span id="app-version-modal" data-app-version class="px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300 font-mono font-bold">v1.3.0</span>
         </div>
         <div class="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
           <span class="text-slate-500 dark:text-slate-400">Baza wiedzy:</span>

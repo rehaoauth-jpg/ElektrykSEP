@@ -24,6 +24,7 @@ from backend.models import (
     AuthMeResponse,
     AuthUser,
     CategoryInfo,
+    DemoResponse,
     ExamCompleteRequest,
     ExamResponse,
     HealthResponse,
@@ -44,7 +45,7 @@ DATA_DIR = PROJECT_ROOT / "data"
 QUESTIONS_FILE = DATA_DIR / "questions.json"
 STATIC_DIR = PROJECT_ROOT / "static"
 
-APP_VERSION = "1.2.0"
+APP_VERSION = "1.3.0"
 VALID_SCOPES = {"E", "D", "ALL"}
 MAX_ACTIVE_EXAM_BYTES = 256 * 1024  # 256 KB
 
@@ -304,6 +305,71 @@ def get_question_by_id(question_id: str) -> Dict[str, Any]:
     raise HTTPException(status_code=404, detail=f"Question with ID '{question_id}' not found")
 
 
+def _select_balanced_questions(
+    eligible: List[Dict[str, Any]],
+    count: int,
+) -> List[Dict[str, Any]]:
+    """Selects up to `count` unique questions balanced round-robin across categories."""
+    if not eligible or count <= 0:
+        return []
+
+    by_category: Dict[str, List[Dict[str, Any]]] = {}
+    for q in eligible:
+        cat = q.get("category", "Ogólne")
+        by_category.setdefault(cat, []).append(q)
+
+    for cat in by_category:
+        random.shuffle(by_category[cat])
+
+    categories = list(by_category.keys())
+    random.shuffle(categories)
+
+    selected: List[Dict[str, Any]] = []
+    selected_ids: Set[str] = set()
+    target_count = min(count, len(eligible))
+    cat_indexes = {cat: 0 for cat in categories}
+
+    added_in_round = True
+    while len(selected) < target_count and added_in_round:
+        added_in_round = False
+        for cat in categories:
+            if len(selected) >= target_count:
+                break
+            idx = cat_indexes[cat]
+            if idx < len(by_category[cat]):
+                q = by_category[cat][idx]
+                cat_indexes[cat] += 1
+                q_id = str(q.get("id"))
+                if q_id not in selected_ids:
+                    selected.append(q)
+                    selected_ids.add(q_id)
+                    added_in_round = True
+
+    if len(selected) < target_count:
+        remaining = [q for q in eligible if str(q.get("id")) not in selected_ids]
+        random.shuffle(remaining)
+        selected.extend(remaining[: target_count - len(selected)])
+
+    random.shuffle(selected)
+    return selected
+
+
+@app.get("/api/demo", response_model=DemoResponse)
+def get_demo_questions(
+    count: int = Query(5, ge=3, le=8, description="Sample demo question count (3-8)"),
+) -> DemoResponse:
+    """Returns a small representative sample of questions for unauthenticated landing page demo mode."""
+    questions = load_questions_data()
+    categories = {q.get("category", "Inne") for q in questions if "category" in q}
+    selected = _select_balanced_questions(list(questions), count)
+    return DemoResponse(
+        total=len(selected),
+        total_bank_questions=len(questions),
+        total_categories=len(categories),
+        questions=selected,
+    )
+
+
 @app.get("/api/exam", response_model=ExamResponse)
 def get_exam(
     scope: str = Query("ALL", description="Exam scope: E, D, ALL"),
@@ -327,61 +393,7 @@ def get_exam(
     else:
         eligible = list(questions)
 
-    if not eligible:
-        return ExamResponse(
-            scope=target_scope,
-            total=0,
-            duration_minutes=20,
-            passing_score_percent=80,
-            questions=[],
-        )
-
-    # Group eligible questions by category
-    by_category: Dict[str, List[Dict[str, Any]]] = {}
-    for q in eligible:
-        cat = q.get("category", "Ogólne")
-        by_category.setdefault(cat, []).append(q)
-
-    # Shuffle questions within each category
-    for cat in by_category:
-        random.shuffle(by_category[cat])
-
-    categories = list(by_category.keys())
-    random.shuffle(categories)
-
-    selected: List[Dict[str, Any]] = []
-    selected_ids = set()
-
-    # Balanced selection: distribute questions across categories
-    target_count = min(count, len(eligible))
-    cat_indexes = {cat: 0 for cat in categories}
-
-    # Round-robin selection across categories
-    added_in_round = True
-    while len(selected) < target_count and added_in_round:
-        added_in_round = False
-        for cat in categories:
-            if len(selected) >= target_count:
-                break
-            idx = cat_indexes[cat]
-            if idx < len(by_category[cat]):
-                q = by_category[cat][idx]
-                cat_indexes[cat] += 1
-                q_id = str(q.get("id"))
-                if q_id not in selected_ids:
-                    selected.append(q)
-                    selected_ids.add(q_id)
-                    added_in_round = True
-
-    # If still not enough, take remaining from eligible
-    if len(selected) < target_count:
-        remaining = [q for q in eligible if str(q.get("id")) not in selected_ids]
-        random.shuffle(remaining)
-        needed = target_count - len(selected)
-        selected.extend(remaining[:needed])
-
-    # Shuffle the final exam order
-    random.shuffle(selected)
+    selected = _select_balanced_questions(eligible, count)
 
     return ExamResponse(
         scope=target_scope,

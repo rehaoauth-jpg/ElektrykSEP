@@ -3,7 +3,7 @@
  */
 
 import { escapeHtml, renderLucide } from '../utils.js';
-import { renderQuestionOptionsHtml } from '../components.js';
+import { renderQuestionOptionsHtml, renderQuestionExplanationHtml } from '../components.js';
 
 export function updateLearnScopeButtonsUI(scope) {
   ['ALL', 'E', 'D'].forEach(s => {
@@ -96,70 +96,9 @@ export function renderLearnView({ learnState, isBookmarked }) {
     hoverAccent: 'blue'
   });
 
-  let explanationHtml = '';
-  if (answered) {
-    const isCorrect = String(selectedOption) === String(q.correct_option_id);
-    const exp = q.explanation || {};
-    const simpleExp = exp.simple_explanation || (typeof exp === 'string' ? exp : '');
-    const legalNorm = exp.legal_norm || '';
-    const whyOthers = exp.why_others_wrong || '';
-
-    let whyOthersFormatted = '';
-    if (typeof whyOthers === 'object' && whyOthers !== null && !Array.isArray(whyOthers)) {
-      whyOthersFormatted = Object.entries(whyOthers).map(([key, val]) => `
-        <div class="flex items-start gap-2 text-xs">
-          <span class="font-bold text-rose-500 dark:text-rose-400 font-mono">${escapeHtml(key)}:</span>
-          <span class="text-slate-600 dark:text-slate-300">${escapeHtml(val)}</span>
-        </div>
-      `).join('');
-    } else if (whyOthers) {
-      whyOthersFormatted = `<p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">${escapeHtml(String(whyOthers))}</p>`;
-    }
-
-    explanationHtml = `
-      <div class="mt-6 rounded-2xl p-5 border animate-fade-in ${isCorrect ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-950 dark:text-emerald-100' : 'bg-rose-500/10 border-rose-500/30 text-rose-950 dark:text-rose-100'}">
-        <div class="flex items-center gap-2 mb-3">
-          <div class="w-7 h-7 rounded-xl flex items-center justify-center ${isCorrect ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white'}">
-            <i data-lucide="${isCorrect ? 'check' : 'x'}" class="w-4 h-4"></i>
-          </div>
-          <span class="font-extrabold text-sm sm:text-base">
-            ${isCorrect ? 'Świetnie! Prawidłowa odpowiedź' : 'Niestety, to błąd! Zobacz wyjaśnienie poniżej'}
-          </span>
-        </div>
-
-        ${simpleExp ? `
-          <div class="space-y-1 mt-3 pt-3 border-t border-slate-200/50 dark:border-slate-700/50">
-            <span class="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-              <i data-lucide="lightbulb" class="w-3.5 h-3.5 text-amber-500"></i> Wyjaśnienie zasady:
-            </span>
-            <p class="text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed">${escapeHtml(simpleExp)}</p>
-          </div>
-        ` : ''}
-
-        ${whyOthersFormatted ? `
-          <div class="space-y-1.5 mt-3 pt-3 border-t border-slate-200/50 dark:border-slate-700/50">
-            <span class="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-              <i data-lucide="alert-triangle" class="w-3.5 h-3.5 text-amber-500"></i> Dlaczego pozostałe opcje są błędne:
-            </span>
-            <div class="space-y-1 pt-1">
-              ${whyOthersFormatted}
-            </div>
-          </div>
-        ` : ''}
-
-        ${legalNorm ? `
-          <div class="mt-3 pt-3 border-t border-slate-200/50 dark:border-slate-700/50 flex flex-wrap items-center gap-2">
-            <span class="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-              <i data-lucide="scale" class="w-3.5 h-3.5 text-blue-500"></i> Podstawa prawna / Norma:
-            </span>
-            <span class="px-2.5 py-1 rounded-lg bg-blue-100 dark:bg-blue-950/80 text-blue-800 dark:text-blue-300 border border-blue-300 dark:border-blue-800 font-mono text-xs font-semibold">
-              ${escapeHtml(legalNorm)}
-            </span>
-          </div>
-        ` : ''}
-      </div>
-    `;
-  }
+  const explanationHtml = answered
+    ? renderQuestionExplanationHtml(q, selectedOption)
+    : '';
 
   container.innerHTML = `
     <div class="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 border border-slate-200 dark:border-slate-800 shadow-sm space-y-5">

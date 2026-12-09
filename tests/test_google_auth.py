@@ -606,3 +606,40 @@ def test_admin_stats_reset_delete_and_allowed_emails_bypass(
         # Deleted user's next request fails immediately with 401
         assert user_client.get("/api/session").status_code == 401
         assert admin_client.delete("/api/admin/users/google:usr-1").status_code == 404
+
+
+# ============================================================================
+# 6. Public Landing Demo Endpoint (/api/demo)
+# ============================================================================
+
+
+def test_demo_endpoint_works_unauthenticated_and_without_db_writes(
+    isolated_env: Path, monkeypatch: pytest.MonkeyPatch
+):
+    """GET /api/demo remains accessible without login even when AUTH_REQUIRED=true and writes nothing to SQLite."""
+    _enable_google_oauth(monkeypatch)
+
+    with TestClient(app) as client:
+        # Must work without session cookie when auth_required=True
+        resp = client.get("/api/demo?count=5")
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["total"] == 5
+        assert data["total_bank_questions"] == 84
+        assert data["total_categories"] == 7
+        assert len(data["questions"]) == 5
+
+        ids = [str(q["id"]) for q in data["questions"]]
+        categories = {q["category"] for q in data["questions"]}
+        assert len(ids) == len(set(ids))
+        assert len(categories) >= 4
+
+        # Validation on count bounds (3..8)
+        assert client.get("/api/demo?count=2").status_code == 422
+        assert client.get("/api/demo?count=9").status_code == 422
+
+        # Must NOT create any user records or modify default session
+        users_data = database.list_users_with_stats()
+        assert users_data["summary"]["total_users"] == 0
+        default_sess = database.get_session()
+        assert default_sess["is_empty"] is True

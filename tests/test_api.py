@@ -401,6 +401,8 @@ def test_frontend_assets_integrity():
     assert "data-app-version" in html_content, "Missing app version element on page"
     assert "btn-open-admin" in html_content, "Missing admin header button"
     assert "view-admin" in html_content, "Missing admin dashboard view"
+    assert "demo-section" in html_content, "Missing landing page demo section"
+    assert "demo-card-container" in html_content, "Missing landing page demo card container"
 
     # Verify modular scripts, Tailwind external config, local Lucide, and stylesheet
     assert 'type="module"' in html_content and 'src="/static/app.js"' in html_content
@@ -421,6 +423,7 @@ def test_frontend_assets_integrity():
         Path("static/js/views/review.js"),
         Path("static/js/views/knowledge.js"),
         Path("static/js/views/stats.js"),
+        Path("static/js/views/demo.js"),
     ]
     for fpath in expected_files:
         assert fpath.exists(), f"Missing frontend asset {fpath}"

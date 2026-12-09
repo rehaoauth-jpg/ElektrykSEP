@@ -532,6 +532,7 @@ Aplikacja udostępnia przejrzysty interfejs programistyczny REST:
 | `GET` | `/api/health` | — | Sprawdzenie stanu backendu (`healthcheck`). Zwraca `{ "status": "ok", "question_count": N }`. |
 | `GET` | `/api/categories` | — | Lista wszystkich kategorii pytań wraz z liczbą pytań w każdej z nich. |
 | `GET` | `/api/questions` | `scope` (opcjonalny: `E`, `D`, `ALL`), `category` (opcjonalny), `search` (opcjonalny) | Lista pytań przefiltrowana wg zadanych kryteriów. |
+| `GET` | `/api/demo` | `count` (opcjonalny: `3`–`8`, domyślnie `5`) | Zestaw przykładowych pytań do trybu demo na stronie startowej (bez zapisywania progresu). |
 | `GET` | `/api/questions/{id}` | — | Pobranie pojedynczego pytania po unikalnym identyfikatorze `id`. |
 | `GET` | `/api/exam` | `scope` (opcjonalny: `E`, `D`, `ALL`, domyślnie `ALL`) | Losowy, zbalansowany arkusz 15 pytań z podziałem na kategorie. |
 | `GET` | `/api/session` | — | Pobranie pełnego stanu sesji zalogowanego użytkownika (lub domyślnej w trybie lokalnym; HTTP `401` gdy `AUTH_REQUIRED=true` bez sesji). |

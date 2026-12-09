@@ -27,7 +27,7 @@ class HealthResponse(BaseModel):
     status: str = "ok"
     question_count: int
     categories_count: int
-    version: str = "1.2.0"
+    version: str = "1.3.0"
 
 
 class CategoryInfo(BaseModel):
@@ -41,6 +41,13 @@ class ExamResponse(BaseModel):
     total: int
     duration_minutes: int = 20
     passing_score_percent: int = 80
+    questions: List[Question]
+
+
+class DemoResponse(BaseModel):
+    total: int
+    total_bank_questions: int
+    total_categories: int
     questions: List[Question]
 
 
