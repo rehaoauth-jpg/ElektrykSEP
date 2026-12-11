@@ -29,7 +29,7 @@ Opcje:
 
 Zmienne środowiskowe (opcjonalne nadpisanie):
   CTID, CT_HOSTNAME, CT_CORES, CT_RAM, CT_DISK, CT_BRIDGE, CT_IP, CT_GATEWAY,
-  CT_VLAN, CT_STORAGE, CT_TEMPLATE_STORAGE, ENABLE_AUTO_UPDATE
+  CT_VLAN, CT_STORAGE, CT_TEMPLATE_STORAGE
 USAGE
             exit 0
             ;;
@@ -103,7 +103,9 @@ CT_GATEWAY="${CT_GATEWAY:-}"
 CT_VLAN="${CT_VLAN:-}"
 CT_STORAGE="${CT_STORAGE:-$(detect_storage_for_content rootdir)}"
 CT_TEMPLATE_STORAGE="${CT_TEMPLATE_STORAGE:-$(detect_storage_for_content vztmpl)}"
-ENABLE_AUTO_UPDATE="${ENABLE_AUTO_UPDATE:-true}"
+if [ "${ENABLE_AUTO_UPDATE:-false}" = "true" ]; then
+    echo "[OSTRZEŻENIE] ENABLE_AUTO_UPDATE jest ignorowane — automatyczne aktualizacje są wyłączone ze względów bezpieczeństwa." >&2
+fi
 
 # 4. Tryb interaktywny (whiptail lub fallback tekstowy read)
 run_whiptail_wizard() {
@@ -133,12 +135,6 @@ run_whiptail_wizard() {
     fi
 
     CT_VLAN="$(whiptail --title "Konfiguracja Sieci" --inputbox "VLAN Tag (zostaw puste jeśli brak):" 9 60 "$CT_VLAN" 3>&1 1>&2 2>&3 </dev/tty)" || exit 0
-
-    if whiptail --title "Auto-Aktualizacja" --yesno "Czy włączyć automatyczne aktualizacje z GitHuba co 15 minut (systemd timer)?" 9 65 </dev/tty; then
-        ENABLE_AUTO_UPDATE="true"
-    else
-        ENABLE_AUTO_UPDATE="false"
-    fi
 }
 
 run_text_wizard() {
@@ -169,12 +165,6 @@ run_text_wizard() {
             read -r -p "Gateway [${CT_GATEWAY}]: " ans <"$tty_in"; CT_GATEWAY="${ans:-$CT_GATEWAY}"
         fi
         read -r -p "VLAN Tag (opcjonalnie) [${CT_VLAN}]: " ans <"$tty_in"; CT_VLAN="${ans:-$CT_VLAN}"
-        read -r -p "Automatyczne aktualizacje z GitHuba co 15 min? [T/n]: " ans <"$tty_in"
-        if [[ "$ans" =~ ^[nN]$ ]]; then
-            ENABLE_AUTO_UPDATE="false"
-        else
-            ENABLE_AUTO_UPDATE="true"
-        fi
     fi
 }
 
@@ -187,6 +177,38 @@ if [ "$USE_DEFAULTS" != "true" ] && { [ -t 0 ] || [ -e /dev/tty ]; }; then
 fi
 
 # 5. Walidacja wykrytych/podanych parametrów
+if [[ ! "$CTID" =~ ^[0-9]+$ ]] || [ "$CTID" -lt 100 ] || [ "$CTID" -gt 999999999 ]; then
+    echo "[BŁĄD] Nieprawidłowy identyfikator CTID: '${CTID}' (wymagana liczba 100..999999999)." >&2
+    exit 1
+fi
+
+if [[ ! "$APP_DIR" =~ ^/[a-zA-Z0-9_./-]+$ ]] || [[ "/${APP_DIR}/" == *"/../"* ]] || [[ "/${APP_DIR}/" == *"/./"* ]]; then
+    echo "[BŁĄD] Nieprawidłowa ścieżka APP_DIR: '${APP_DIR}'." >&2
+    exit 1
+fi
+while [ "$APP_DIR" != "/" ] && [ "${APP_DIR%/}" != "$APP_DIR" ]; do
+    APP_DIR="${APP_DIR%/}"
+done
+if [ "$APP_DIR" = "/" ]; then
+    echo "[BŁĄD] APP_DIR nie może wskazywać katalogu głównego '/'." >&2
+    exit 1
+fi
+
+if [[ ! "$BRANCH" =~ ^[a-zA-Z0-9_./-]+$ ]] || [[ "$BRANCH" == -* ]]; then
+    echo "[BŁĄD] Nieprawidłowa nazwa gałęzi BRANCH: '${BRANCH}'." >&2
+    exit 1
+fi
+
+if [[ ! "$REPO_URL" =~ ^https://[a-zA-Z0-9._/:@-]+$ ]]; then
+    echo "[BŁĄD] Nieprawidłowy adres repozytorium REPO_URL (wymagane https://): '${REPO_URL}'." >&2
+    exit 1
+fi
+
+if [[ ! "$CT_CORES" =~ ^[0-9]+$ ]] || [[ ! "$CT_RAM" =~ ^[0-9]+$ ]] || [[ ! "$CT_DISK" =~ ^[0-9]+$ ]]; then
+    echo "[BŁĄD] CT_CORES, CT_RAM oraz CT_DISK muszą być liczbami całkowitymi." >&2
+    exit 1
+fi
+
 if [ -z "$CT_STORAGE" ]; then
     echo "[BŁĄD] Nie znaleziono aktywnego storage dla zawartości 'rootdir'. Ustaw CT_STORAGE." >&2
     exit 1
@@ -277,24 +299,28 @@ fi
 
 # 9. Instalacja aplikacji wewnątrz kontenera
 echo "[5/5] Instalacja Elektryk SEP G1 wewnątrz kontenera ${CTID}..."
-UPDATE_FLAG="--auto-update"
-if [ "$ENABLE_AUTO_UPDATE" != "true" ]; then
-    UPDATE_FLAG="--no-auto-update"
-fi
-
-pct exec "$CTID" -- env DEBIAN_FRONTEND=noninteractive bash -c "
+pct exec "$CTID" -- env DEBIAN_FRONTEND=noninteractive bash -c '
     set -euo pipefail
+    target_dir="$1"
+    target_branch="$2"
+    target_repo="$3"
     apt-get update -qq
     apt-get install -y -qq --no-install-recommends git curl ca-certificates
-    if [ -d '${APP_DIR}/.git' ]; then
-        git -c safe.directory='${APP_DIR}' -C '${APP_DIR}' fetch origin '${BRANCH}'
-        git -c safe.directory='${APP_DIR}' -C '${APP_DIR}' checkout '${BRANCH}'
-        git -c safe.directory='${APP_DIR}' -C '${APP_DIR}' pull --ff-only origin '${BRANCH}'
-    else
-        git clone --branch '${BRANCH}' '${REPO_URL}' '${APP_DIR}'
+    if [ -L "${target_dir}" ]; then
+        echo "[BŁĄD] Bezpieczeństwo: ${target_dir} jest dowiązaniem symbolicznym." >&2
+        exit 1
     fi
-    bash '${APP_DIR}/deploy/proxmox-lxc/install.sh' '${UPDATE_FLAG}'
-"
+    if [ -d "${target_dir}/.git" ]; then
+        chown root:root "${target_dir}"
+        find "${target_dir}" -mindepth 1 -maxdepth 1 ! -name data -exec chown -R -h root:root {} +
+        git -c safe.directory="${target_dir}" -c core.hooksPath=/dev/null -C "${target_dir}" fetch origin "${target_branch}"
+        git -c safe.directory="${target_dir}" -c core.hooksPath=/dev/null -C "${target_dir}" checkout "${target_branch}"
+        git -c safe.directory="${target_dir}" -c core.hooksPath=/dev/null -C "${target_dir}" pull --ff-only origin "${target_branch}"
+    else
+        git -c core.hooksPath=/dev/null clone --branch "${target_branch}" "${target_repo}" "${target_dir}"
+    fi
+    APP_DIR="${target_dir}" BRANCH="${target_branch}" REPO_URL="${target_repo}" bash "${target_dir}/deploy/proxmox-lxc/install.sh"
+' _ "$APP_DIR" "$BRANCH" "$REPO_URL"
 
 CT_FINAL_IP="$(pct exec "$CTID" -- hostname -I 2>/dev/null | awk '{print $1}' || true)"
 if [ -z "$CT_FINAL_IP" ]; then
@@ -305,8 +331,9 @@ echo ""
 echo "========================================================================"
 echo "  ✅ Kontener Proxmox LXC (CTID: ${CTID}) gotowy!"
 echo "========================================================================"
-echo "  🌐 Adres aplikacji:     http://${CT_FINAL_IP}:8080"
-echo "  📖 Dokumentacja API:    http://${CT_FINAL_IP}:8080/docs"
+echo "  🔒 Nasłuch domyślny:   http://127.0.0.1:8080 wewnątrz CT (reverse proxy / tunel)"
+echo "     Adres CT (LAN):      ${CT_FINAL_IP} (ustaw BIND_HOST=0.0.0.0 w ${APP_DIR}/.env jeśli wystawiasz bez proxy)"
+echo "  📖 Dokumentacja /docs:  domyślnie wyłączona (ENABLE_DOCS=false)"
 echo "  🚪 Wejście do konsoli:  pct enter ${CTID}"
 echo "  🔄 Aktualizacja ręczna: wpisz 'update' wewnątrz konsoli CT ${CTID}"
 echo "========================================================================"

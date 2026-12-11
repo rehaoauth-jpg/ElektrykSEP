@@ -27,9 +27,15 @@ def isolated_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         "GOOGLE_CLIENT_ID",
         "GOOGLE_CLIENT_SECRET",
         "GOOGLE_REDIRECT_URI",
+        "APP_BASE_URL",
+        "TRUST_PROXY_HEADERS",
+        "TRUSTED_PROXY_IPS",
+        "TRUSTED_HOSTS",
+        "FORCE_HTTPS_COOKIES",
         "SESSION_SECRET",
         "ALLOWED_EMAILS",
         "ADMIN_EMAILS",
+        "ALLOW_ALL_GOOGLE_ACCOUNTS",
         "AUTH_REQUIRED",
     ):
         monkeypatch.delenv(var, raising=False)
@@ -127,6 +133,9 @@ def _login_user_via_mock_oauth(
     assert cb_resp.status_code == 302
     assert cb_resp.headers["location"] == "/"
     assert auth.SESSION_COOKIE_NAME in client.cookies
+    csrf_tok = client.cookies.get(auth.CSRF_COOKIE_NAME)
+    assert csrf_tok
+    client.headers[auth.CSRF_HEADER_NAME] = csrf_tok
     assert captured["token_data"]["code"] == f"auth-code-{sub}"
     assert "code_verifier" in captured["token_data"]
 
@@ -135,14 +144,14 @@ def _login_user_via_mock_oauth(
 # 1. /api/auth/me & Session Protection (401 vs Guest Mode)
 # ============================================================================
 
-def test_auth_me_when_google_not_configured(isolated_env: Path):
-    """Without Google OAuth env vars, auth_required and google_enabled must be False."""
+def test_auth_me_when_google_not_configured(isolated_env: Path, monkeypatch: pytest.MonkeyPatch):
+    """Without Google OAuth or AUTH_REQUIRED env vars, backend must fail closed (auth_required=True); explicit AUTH_REQUIRED=false opts into guest mode."""
     with TestClient(app) as client:
         resp = client.get("/api/auth/me")
         assert resp.status_code == 200
         assert resp.json() == {
             "authenticated": False,
-            "auth_required": False,
+            "auth_required": True,
             "google_enabled": False,
             "user": None,
         }
@@ -151,7 +160,15 @@ def test_auth_me_when_google_not_configured(isolated_env: Path):
         login_resp = client.get("/api/auth/google/login", follow_redirects=False)
         assert login_resp.status_code == 503
 
-        # Local guest mode works on /api/session
+        # Shared 'default' session must remain inaccessible (401) by default
+        assert client.get("/api/session").status_code == 401
+
+        # Explicit opt-in AUTH_REQUIRED=false enables local guest mode
+        monkeypatch.setenv("AUTH_REQUIRED", "false")
+        me_guest = client.get("/api/auth/me")
+        assert me_guest.status_code == 200
+        assert me_guest.json()["auth_required"] is False
+
         sess_resp = client.get("/api/session")
         assert sess_resp.status_code == 200
         assert sess_resp.json()["session_id"] == "default"
@@ -206,8 +223,29 @@ def test_session_endpoints_require_auth_when_google_enabled(
 def test_google_login_redirect_pkce_and_proxy_headers(
     isolated_env: Path, monkeypatch: pytest.MonkeyPatch
 ):
-    """Verify 302 redirect to Google with PKCE S256, X-Forwarded-* redirect_uri, and signed cookie."""
+    """Verify untrusted X-Forwarded-* headers are ignored by default and respected only when explicitly trusted."""
     _enable_google_oauth(monkeypatch)
+
+    # 1) Default (TRUST_PROXY_HEADERS unset/false): spoofed X-Forwarded-* MUST be ignored
+    with TestClient(app) as client:
+        untrusted_resp = client.get(
+            "/api/auth/google/login",
+            headers={
+                "X-Forwarded-Proto": "https",
+                "X-Forwarded-Host": "evil.attacker.example",
+            },
+            follow_redirects=False,
+        )
+        assert untrusted_resp.status_code == 302
+        untrusted_qs = parse_qs(urlparse(untrusted_resp.headers["location"]).query)
+        assert untrusted_qs["redirect_uri"] == ["http://testserver/api/auth/google/callback"]
+        untrusted_cookie_hdr = untrusted_resp.headers.get("set-cookie", "")
+        assert "Secure" not in untrusted_cookie_hdr
+
+    # 2) Explicit TRUST_PROXY_HEADERS=true + TRUSTED_PROXY_IPS + TRUSTED_HOSTS
+    monkeypatch.setenv("TRUST_PROXY_HEADERS", "true")
+    monkeypatch.setenv("TRUSTED_PROXY_IPS", "testclient")
+    monkeypatch.setenv("TRUSTED_HOSTS", "sep.mikrus.example.pl")
 
     with TestClient(app) as client:
         resp = client.get(
@@ -234,7 +272,7 @@ def test_google_login_redirect_pkce_and_proxy_headers(
         assert qs["code_challenge_method"] == ["S256"]
         assert len(qs["state"][0]) >= 20
 
-        # Signed OAuth state cookie must be set with Secure flag under X-Forwarded-Proto: https
+        # Signed OAuth state cookie must be set with Secure flag under trusted X-Forwarded-Proto: https
         set_cookie_hdr = resp.headers.get("set-cookie", "")
         assert auth.OAUTH_STATE_COOKIE_NAME in set_cookie_hdr
         assert "HttpOnly" in set_cookie_hdr
@@ -296,8 +334,9 @@ def test_google_callback_rejects_invalid_or_missing_state(
 def test_google_callback_enforces_allowed_emails_and_verified_email(
     isolated_env: Path, monkeypatch: pytest.MonkeyPatch
 ):
-    """Verify ALLOWED_EMAILS whitelist and email_verified=False rejection."""
+    """Verify ALLOWED_EMAILS restricts logins even with default ALLOW_ALL_GOOGLE_ACCOUNTS=true, plus email_verified=False rejection."""
     _enable_google_oauth(monkeypatch, allowed_emails="AllowedUser@gmail.com, boss@example.com")
+    assert auth.is_allow_all_google_accounts() is True
 
     with TestClient(app) as client:
         # 1) Unallowed Gmail
@@ -356,7 +395,7 @@ def test_multi_user_sqlite_isolation_and_logout(
     isolated_env: Path, monkeypatch: pytest.MonkeyPatch
 ):
     """Two Google accounts must have completely isolated stats, mistakes, bookmarks, learn_state, and exams."""
-    _enable_google_oauth(monkeypatch)
+    _enable_google_oauth(monkeypatch, allowed_emails="user1@gmail.com,user2@gmail.com")
     sample_q = load_questions_data()[0]
     qid = str(sample_q["id"])
     wrong_opt = next(
@@ -430,7 +469,9 @@ def test_multi_user_sqlite_isolation_and_logout(
         assert qid in s1_check["mistakes"]
         assert s1_check["bookmarks"] == [qid]
 
-        # User 1 logs out -> cookie cleared, /api/auth/me unauthenticated, /api/session returns 401
+        # User 1 logs out -> cookie cleared, /api/auth/me unauthenticated, /api/session returns 401, replay fails
+        captured_cookie = client1.cookies.get(auth.SESSION_COOKIE_NAME)
+        assert captured_cookie
         logout_resp = client1.post("/api/auth/logout")
         assert logout_resp.status_code == 200
         assert logout_resp.json()["authenticated"] is False
@@ -441,6 +482,11 @@ def test_multi_user_sqlite_isolation_and_logout(
 
         sess_after = client1.get("/api/session")
         assert sess_after.status_code == 401
+
+        with TestClient(app) as replay_client:
+            replay_client.cookies.set(auth.SESSION_COOKIE_NAME, captured_cookie)
+            assert replay_client.get("/api/session").status_code == 401
+            assert replay_client.get("/api/auth/me").json()["authenticated"] is False
 
         # User 2 remains logged in and unaffected
         assert client2.get("/api/session").status_code == 200
@@ -468,7 +514,7 @@ def test_admin_endpoints_enforce_auth_and_admin_role(
     isolated_env: Path, monkeypatch: pytest.MonkeyPatch
 ):
     """Unauthenticated gets 401; regular Google user gets 403; ADMIN_EMAILS gets full access."""
-    _enable_google_oauth(monkeypatch)
+    _enable_google_oauth(monkeypatch, allowed_emails="student@gmail.com")
     monkeypatch.setenv("ADMIN_EMAILS", "BossAdmin@gmail.com")
 
     # 1) Unauthenticated access is always 401

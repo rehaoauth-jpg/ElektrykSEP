@@ -37,6 +37,7 @@ scratch/
 *.tmp
 
 # Editor & OS files
+.agents/
 .idea/
 .vscode/
 *.swp

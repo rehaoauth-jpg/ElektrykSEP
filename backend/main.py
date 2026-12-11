@@ -1,3 +1,4 @@
+from collections import OrderedDict, deque
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -5,17 +6,21 @@ import copy
 import hmac
 import json
 import logging
+import math
 import os
 import random
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Set
+import threading
+import time
+from typing import Any, Dict, List, Optional, Set, Tuple
 from urllib.parse import quote
 
-from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 from backend import auth, database
 from backend.models import (
@@ -38,6 +43,8 @@ from backend.models import (
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("sep_backend")
+security_logger = logging.getLogger("elektryk.security")
+security_logger.setLevel(logging.INFO)
 
 # Base paths
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -48,14 +55,16 @@ STATIC_DIR = PROJECT_ROOT / "static"
 APP_VERSION = "1.4.0"
 VALID_SCOPES = {"E", "D", "ALL"}
 MAX_ACTIVE_EXAM_BYTES = 256 * 1024  # 256 KB
+MAX_BATCH_MISTAKES_BYTES = 64 * 1024  # 64 KB
 
 CSP_POLICY = (
     "default-src 'self'; "
-    "script-src 'self' https://cdn.tailwindcss.com; "
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
-    "font-src 'self' https://fonts.gstatic.com; "
+    "script-src 'self'; "
+    "style-src 'self'; "
+    "font-src 'self'; "
     "img-src 'self' data: https://lh3.googleusercontent.com; "
     "connect-src 'self'; "
+    "form-action 'self'; "
     "object-src 'none'; "
     "base-uri 'self'; "
     "frame-ancestors 'none'"
@@ -114,16 +123,12 @@ def _hydrate_session_response(state: Dict[str, Any]) -> SessionStateResponse:
                 continue
             item = dict(entry)
             if "questionIds" in item and isinstance(item["questionIds"], list):
-                custom_map = item.pop("customQuestions", {})
-                if not isinstance(custom_map, dict):
-                    custom_map = {}
+                item.pop("customQuestions", None)
                 full_questions: List[Dict[str, Any]] = []
                 for qid in item["questionIds"]:
                     qid_str = str(qid).strip()
                     if qid_str in q_lookup:
                         full_questions.append(q_lookup[qid_str])
-                    elif qid_str in custom_map:
-                        full_questions.append(custom_map[qid_str])
                 item["questions"] = full_questions
             hydrated_history.append(item)
         hydrated["exam_history"] = hydrated_history
@@ -134,18 +139,31 @@ def _hydrate_session_response(state: Dict[str, Any]) -> SessionStateResponse:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Lifespan handler for FastAPI application initialization."""
-    STATIC_DIR.mkdir(parents=True, exist_ok=True)
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    if not STATIC_DIR.exists():
+        STATIC_DIR.mkdir(parents=True, exist_ok=True)
+    if not DATA_DIR.exists():
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
     load_questions_data()
     database.init_db()
     yield
 
+
+def is_docs_enabled() -> bool:
+    """Returns True only when ENABLE_DOCS is explicitly enabled (disabled by default)."""
+    raw = os.environ.get("ENABLE_DOCS", "").strip().lower()
+    return raw in {"true", "1", "yes", "on"}
+
+
+_DOCS_ENABLED = is_docs_enabled()
 
 app = FastAPI(
     title="Elektryk SEP G1 - Portal Egzaminacyjny",
     description="API przygotowujące do egzaminu SEP Grupa 1 (Eksploatacja E, Dozór D, ALL)",
     version=APP_VERSION,
     lifespan=lifespan,
+    docs_url="/docs" if _DOCS_ENABLED else None,
+    redoc_url="/redoc" if _DOCS_ENABLED else None,
+    openapi_url="/openapi.json" if _DOCS_ENABLED else None,
 )
 
 # CORS configuration (same-origin by default; optional comma-separated ALLOWED_ORIGINS)
@@ -159,16 +177,152 @@ app.add_middleware(
     allow_origins=ALLOWED_ORIGINS,
     allow_credentials=False,
     allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-    allow_headers=["Content-Type", "Accept"],
+    allow_headers=["Content-Type", "Accept", auth.CSRF_HEADER_NAME],
 )
 
 
-# Security and Cache Headers Middleware
-@app.middleware("http")
-async def add_security_and_cache_headers(request: Request, call_next):
-    response = await call_next(request)
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
+    """Returns a generic 422 JSON error without leaking internal Pydantic schema details."""
+    logger.warning(
+        "Request validation error on %s %s (%d error(s))",
+        request.method,
+        request.url.path,
+        len(exc.errors()),
+    )
+    return JSONResponse(
+        status_code=422,
+        content={"detail": "Nieprawidłowe dane żądania."},
+    )
 
-    # Modern security headers
+_JSON_MUTATION_PATHS = {
+    "/api/session/learn-position",
+    "/api/session/learn-answer",
+    "/api/session/mistakes/batch",
+    "/api/session/active-exam",
+    "/api/session/exams/complete",
+    "/api/session/theme",
+    "/api/session/import",
+}
+
+
+def _audit_log(
+    event: str,
+    *,
+    level: int = logging.INFO,
+    request: Optional[Request] = None,
+    client_ip: Optional[str] = None,
+    outcome: str = "success",
+    **fields: Any,
+) -> None:
+    """Emits a structured JSON security audit log record without secrets, tokens, or cookies."""
+    ip = client_ip or (auth.get_client_ip(request) if request is not None else None)
+    record: Dict[str, Any] = {
+        "event": event,
+        "outcome": outcome,
+        "ts": datetime.now(timezone.utc).isoformat(),
+    }
+    if ip:
+        record["client_ip"] = ip
+    if request is not None:
+        record["method"] = request.method
+        record["path"] = request.url.path
+    for key, val in fields.items():
+        if val is not None:
+            record[key] = val
+    security_logger.log(level, json.dumps(record, ensure_ascii=False, separators=(",", ":")))
+
+
+class SlidingWindowRateLimiter:
+    """Thread-safe, memory-bounded per-key sliding-window rate limiter."""
+
+    def __init__(self, max_keys: int = 10_000) -> None:
+        self.max_keys = max(1, int(max_keys))
+        self._lock = threading.Lock()
+        self._buckets: OrderedDict[str, Tuple[deque[float], float]] = OrderedDict()
+        self._ops = 0
+
+    def _prune_expired_locked(self, now: float) -> None:
+        stale_keys = [
+            key
+            for key, (dq, window_seconds) in self._buckets.items()
+            if not dq or (now - dq[-1]) >= window_seconds
+        ]
+        for key in stale_keys:
+            self._buckets.pop(key, None)
+
+    def allow(self, key: str, limit: int, window_seconds: float = 60.0) -> Tuple[bool, int]:
+        if limit <= 0:
+            return False, max(1, math.ceil(window_seconds))
+        now = time.monotonic()
+        cutoff = now - window_seconds
+        with self._lock:
+            self._ops += 1
+            if self._ops % 256 == 0:
+                self._prune_expired_locked(now)
+
+            entry = self._buckets.get(key)
+            if entry is None:
+                if len(self._buckets) >= self.max_keys:
+                    self._prune_expired_locked(now)
+                while len(self._buckets) >= self.max_keys:
+                    self._buckets.popitem(last=False)
+                dq: deque[float] = deque()
+            else:
+                dq, _ = entry
+                while dq and dq[0] <= cutoff:
+                    dq.popleft()
+
+            if len(dq) >= limit:
+                retry_after = max(1, math.ceil(window_seconds - (now - dq[0])))
+                self._buckets[key] = (dq, window_seconds)
+                self._buckets.move_to_end(key)
+                return False, retry_after
+
+            dq.append(now)
+            self._buckets[key] = (dq, window_seconds)
+            self._buckets.move_to_end(key)
+            return True, 0
+
+    def reset(self) -> None:
+        with self._lock:
+            self._buckets.clear()
+            self._ops = 0
+
+
+_rate_limiter = SlidingWindowRateLimiter(max_keys=10_000)
+
+
+def reset_rate_limiter() -> None:
+    """Clears all in-memory rate-limit counters (intended for isolated test runs)."""
+    _rate_limiter.reset()
+
+
+def _resolve_rate_limit_rule(path: str) -> Optional[Tuple[str, int, float]]:
+    if path.startswith("/api/auth/"):
+        return ("auth", 20, 60.0)
+    if path == "/api/demo":
+        return ("demo", 30, 60.0)
+    if path == "/api/admin" or path.startswith("/api/admin/"):
+        return ("admin", 30, 60.0)
+    if path.startswith("/api/questions") or path == "/api/exam" or path == "/api/categories":
+        return ("questions", 120, 60.0)
+    if path.startswith("/api/session"):
+        return ("session", 180, 60.0)
+    return None
+
+
+def _is_csrf_protected_mutation(method: str, path: str) -> bool:
+    if method.upper() not in {"POST", "PUT", "DELETE"}:
+        return False
+    return (
+        path == "/api/auth/logout"
+        or path.startswith("/api/session")
+        or path.startswith("/api/admin")
+    )
+
+
+def _apply_security_and_cache_headers(request: Request, response: Response) -> Response:
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
@@ -180,26 +334,257 @@ async def add_security_and_cache_headers(request: Request, call_next):
         or path.startswith("/redoc")
         or path == "/openapi.json"
     )
-    if not is_docs_route:
+    if not (_DOCS_ENABLED and is_docs_route):
         response.headers["Content-Security-Policy"] = CSP_POLICY
 
-    # Cache control policies
     if path == "/" or path.endswith(".html"):
         response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
         response.headers["Pragma"] = "no-cache"
         response.headers["Expires"] = "0"
     elif path.startswith("/static/"):
-        # Static assets (css, js, vendor) can be cached by browser
         response.headers["Cache-Control"] = "public, max-age=3600"
-    elif path.startswith("/api/session") or path.startswith("/api/auth"):
-        # Session and auth state must never be served from stale browser/proxy cache
+    elif path.startswith("/api/session") or path.startswith("/api/auth") or path.startswith("/api/admin"):
         response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
         response.headers["Pragma"] = "no-cache"
     elif path.startswith("/api/"):
-        # API calls should return fresh data
         response.headers["Cache-Control"] = "no-cache, must-revalidate"
 
     return response
+
+
+# Security, Rate Limiting, Audit Logging & CSRF Middleware
+@app.middleware("http")
+async def add_security_and_cache_headers(request: Request, call_next):
+    path = request.url.path
+    if auth.is_rate_limit_enabled():
+        rule = _resolve_rate_limit_rule(path)
+        if rule is not None:
+            bucket, limit, window_sec = rule
+            client_ip = auth.get_client_ip(request)
+            allowed, retry_after = _rate_limiter.allow(f"{bucket}:{client_ip}", limit, window_sec)
+            if not allowed:
+                _audit_log(
+                    "rate_limit_exceeded",
+                    level=logging.WARNING,
+                    request=request,
+                    client_ip=client_ip,
+                    outcome="blocked",
+                    bucket=bucket,
+                    limit=limit,
+                    retry_after=retry_after,
+                )
+                return _apply_security_and_cache_headers(
+                    request,
+                    JSONResponse(
+                        status_code=429,
+                        content={"detail": "Zbyt wiele żądań. Spróbuj ponownie za chwilę."},
+                        headers={"Retry-After": str(retry_after)},
+                    ),
+                )
+
+    if _is_csrf_protected_mutation(request.method, path):
+        sec_fetch_site = (request.headers.get("sec-fetch-site") or "").strip().lower()
+        if sec_fetch_site and sec_fetch_site not in {"same-origin", "none"}:
+            _audit_log(
+                "auth_forbidden",
+                level=logging.WARNING,
+                request=request,
+                outcome="denied",
+                reason="sec_fetch_site",
+                sec_fetch_site=sec_fetch_site,
+            )
+            return _apply_security_and_cache_headers(
+                request,
+                JSONResponse(
+                    status_code=403,
+                    content={"detail": "Zablokowano żądanie międzywitrynowe (Sec-Fetch-Site)."},
+                ),
+            )
+
+        origin = request.headers.get("origin")
+        referer = request.headers.get("referer")
+        if origin is not None or referer is not None:
+            try:
+                expected_origin = auth.get_expected_origin(request)
+            except auth.InvalidHostError:
+                _audit_log(
+                    "auth_forbidden",
+                    level=logging.WARNING,
+                    request=request,
+                    outcome="denied",
+                    reason="invalid_host",
+                )
+                return _apply_security_and_cache_headers(
+                    request,
+                    JSONResponse(
+                        status_code=400,
+                        content={"detail": "Nieprawidłowy lub niezaufany nagłówek Host."},
+                    ),
+                )
+            if origin is not None:
+                if not auth.is_same_origin_header(origin, expected_origin, allow_path=False):
+                    _audit_log(
+                        "auth_forbidden",
+                        level=logging.WARNING,
+                        request=request,
+                        outcome="denied",
+                        reason="origin_mismatch",
+                    )
+                    return _apply_security_and_cache_headers(
+                        request,
+                        JSONResponse(
+                            status_code=403,
+                            content={"detail": "Niedozwolone pochodzenie żądania (Origin)."},
+                        ),
+                    )
+            elif referer is not None:
+                if not auth.is_same_origin_header(referer, expected_origin, allow_path=True):
+                    _audit_log(
+                        "auth_forbidden",
+                        level=logging.WARNING,
+                        request=request,
+                        outcome="denied",
+                        reason="referer_mismatch",
+                    )
+                    return _apply_security_and_cache_headers(
+                        request,
+                        JSONResponse(
+                            status_code=403,
+                            content={"detail": "Niedozwolony nagłówek Referer."},
+                        ),
+                    )
+
+        raw_ct = (request.headers.get("content-type") or "").strip()
+        media_type = raw_ct.split(";", 1)[0].strip().lower() if raw_ct else ""
+        if raw_ct and media_type != "application/json":
+            return _apply_security_and_cache_headers(
+                request,
+                JSONResponse(
+                    status_code=415,
+                    content={"detail": "Wymagany nagłówek Content-Type: application/json."},
+                ),
+            )
+        if not raw_ct and request.method.upper() in {"POST", "PUT"}:
+            content_len = (request.headers.get("content-length") or "").strip()
+            has_body = bool(content_len and content_len.isdigit() and int(content_len) > 0)
+            if path in _JSON_MUTATION_PATHS or has_body:
+                return _apply_security_and_cache_headers(
+                    request,
+                    JSONResponse(
+                        status_code=415,
+                        content={"detail": "Wymagany nagłówek Content-Type: application/json."},
+                    ),
+                )
+
+    response = await call_next(request)
+    return _apply_security_and_cache_headers(request, response)
+
+
+# ============================================================================
+# Session Context & Authentication Helpers
+# ============================================================================
+
+
+@dataclass
+class SessionContext:
+    session_id: str
+    session_name: str
+    authenticated: bool
+    user: Optional[Dict[str, Any]] = None
+
+
+def _get_authenticated_user(request: Request) -> Optional[Dict[str, Any]]:
+    """Verifies signed session cookie, server-side jti state, user existence, and live allowlist."""
+    raw_cookie = request.cookies.get(auth.SESSION_COOKIE_NAME)
+    payload = auth.verify_cookie_payload(raw_cookie)
+    if not payload:
+        return None
+    uid = payload.get("uid")
+    jti = payload.get("jti")
+    if not uid or not isinstance(jti, str) or not jti.strip():
+        return None
+    jti_hash = auth.hash_session_jti(jti)
+    user = database.get_active_auth_session_user(jti_hash=jti_hash, user_id=str(uid))
+    if user is None:
+        return None
+    if not auth.is_email_allowed(user.get("email")):
+        return None
+    return user
+
+
+def resolve_session_context(request: Request) -> SessionContext:
+    """Resolves the active user's isolated session_id, enforcing 401 when auth is required."""
+    user = _get_authenticated_user(request)
+    if user is not None:
+        return SessionContext(
+            session_id=user["id"],
+            session_name=user.get("name") or user.get("email") or user["id"],
+            authenticated=True,
+            user=user,
+        )
+
+    if auth.is_auth_required():
+        _audit_log(
+            "auth_unauthorized",
+            level=logging.WARNING,
+            request=request,
+            outcome="denied",
+            reason="unauthenticated",
+        )
+        raise HTTPException(
+            status_code=401,
+            detail="Wymagane logowanie przez konto Google.",
+        )
+
+    return SessionContext(
+        session_id=database.DEFAULT_SESSION_ID,
+        session_name=database.DEFAULT_SESSION_NAME,
+        authenticated=False,
+        user=None,
+    )
+
+
+def require_csrf(request: Request) -> None:
+    """Enforces double-submit CSRF cookie (elektryk_csrf) matching X-CSRF-Token header."""
+    csrf_cookie = request.cookies.get(auth.CSRF_COOKIE_NAME) or ""
+    csrf_header = request.headers.get(auth.CSRF_HEADER_NAME) or ""
+    if (
+        not csrf_cookie
+        or not csrf_header
+        or not hmac.compare_digest(csrf_cookie, csrf_header)
+    ):
+        _audit_log(
+            "auth_forbidden",
+            level=logging.WARNING,
+            request=request,
+            outcome="denied",
+            reason="csrf_mismatch",
+        )
+        raise HTTPException(
+            status_code=403,
+            detail="Brakujący lub nieprawidłowy token CSRF.",
+        )
+
+
+def resolve_session_mutation_context(request: Request) -> SessionContext:
+    """Resolves active session context (401 when unauthenticated) and enforces CSRF token (403)."""
+    ctx = resolve_session_context(request)
+    require_csrf(request)
+    return ctx
+
+
+def _set_csrf_cookie(response: Response, request: Request, token: Optional[str] = None) -> str:
+    csrf_val = token or auth.generate_csrf_token()
+    response.set_cookie(
+        key=auth.CSRF_COOKIE_NAME,
+        value=csrf_val,
+        max_age=auth.get_session_ttl_seconds(),
+        httponly=False,
+        samesite="lax",
+        secure=auth.is_https_request(request),
+        path="/",
+    )
+    return csrf_val
 
 
 # ============================================================================
@@ -221,7 +606,9 @@ def get_health() -> HealthResponse:
 
 
 @app.get("/api/categories", response_model=List[CategoryInfo])
-def get_categories() -> List[CategoryInfo]:
+def get_categories(
+    ctx: SessionContext = Depends(resolve_session_context),
+) -> List[CategoryInfo]:
     """Returns all unique category names with question counts and breakdown by scope."""
     questions = load_questions_data()
     cat_map: Dict[str, Dict[str, Any]] = {}
@@ -247,6 +634,7 @@ def get_questions(
     category: Optional[str] = Query(None, description="Category name filter"),
     search: Optional[str] = Query(None, description="Search term in question text, options, explanations"),
     exact_scope: bool = Query(False, description="Exact scope match only (default false allows general questions)"),
+    ctx: SessionContext = Depends(resolve_session_context),
 ) -> List[Dict[str, Any]]:
     """Fetches questions filtered by scope, category, and/or search term."""
     questions = load_questions_data()
@@ -293,7 +681,10 @@ def get_questions(
 
 
 @app.get("/api/questions/{question_id}", response_model=Dict[str, Any])
-def get_question_by_id(question_id: str) -> Dict[str, Any]:
+def get_question_by_id(
+    question_id: str,
+    ctx: SessionContext = Depends(resolve_session_context),
+) -> Dict[str, Any]:
     """Returns a single question by ID (string or integer)."""
     questions = load_questions_data()
     target_id_str = str(question_id).strip()
@@ -374,6 +765,7 @@ def get_demo_questions(
 def get_exam(
     scope: str = Query("ALL", description="Exam scope: E, D, ALL"),
     count: int = Query(15, ge=1, le=50, description="Total question count for exam (1-50)"),
+    ctx: SessionContext = Depends(resolve_session_context),
 ) -> ExamResponse:
     """Generates a balanced random exam of specified count (default 15) for given scope."""
     target_scope = scope.strip().upper()
@@ -409,53 +801,22 @@ def get_exam(
 # ============================================================================
 
 
-@dataclass
-class SessionContext:
-    session_id: str
-    session_name: str
-    authenticated: bool
-    user: Optional[Dict[str, Any]] = None
-
-
-def _get_authenticated_user(request: Request) -> Optional[Dict[str, Any]]:
-    """Extracts and verifies the signed session cookie and fetches the user from SQLite."""
-    raw_cookie = request.cookies.get(auth.SESSION_COOKIE_NAME)
-    payload = auth.verify_cookie_payload(raw_cookie)
-    if not payload:
-        return None
-    uid = payload.get("uid")
-    if not uid:
-        return None
-    return database.get_user_by_id(str(uid))
-
-
-def resolve_session_context(request: Request) -> SessionContext:
-    """Resolves the active user's isolated session_id, enforcing 401 when auth is required."""
-    user = _get_authenticated_user(request)
-    if user is not None:
-        return SessionContext(
-            session_id=user["id"],
-            session_name=user.get("name") or user.get("email") or user["id"],
-            authenticated=True,
-            user=user,
-        )
-
-    if auth.is_auth_required():
-        raise HTTPException(
-            status_code=401,
-            detail="Wymagane logowanie przez konto Google.",
-        )
-
-    return SessionContext(
-        session_id=database.DEFAULT_SESSION_ID,
-        session_name=database.DEFAULT_SESSION_NAME,
-        authenticated=False,
-        user=None,
-    )
+_ALLOWED_OAUTH_ERROR_CODES = frozenset({
+    "access_denied",
+    "missing_params",
+    "invalid_state",
+    "oauth_not_configured",
+    "oauth_failed",
+    "token_exchange_failed",
+    "userinfo_failed",
+    "email_not_verified",
+    "email_not_allowed",
+})
 
 
 def _auth_error_redirect(request: Request, error_code: str) -> RedirectResponse:
-    resp = RedirectResponse(url=f"/?auth_error={quote(error_code)}", status_code=302)
+    safe_code = error_code if error_code in _ALLOWED_OAUTH_ERROR_CODES else "oauth_failed"
+    resp = RedirectResponse(url=f"/?auth_error={quote(safe_code)}", status_code=302)
     resp.delete_cookie(
         key=auth.OAUTH_STATE_COOKIE_NAME,
         path="/",
@@ -467,15 +828,19 @@ def _auth_error_redirect(request: Request, error_code: str) -> RedirectResponse:
 
 
 @app.get("/api/auth/me", response_model=AuthMeResponse)
-def get_auth_me(request: Request) -> AuthMeResponse:
+def get_auth_me(request: Request, response: Response) -> AuthMeResponse:
     """Returns current authentication status and user profile without exposing secrets."""
+    existing_csrf = (request.cookies.get(auth.CSRF_COOKIE_NAME) or "").strip()
+    if len(existing_csrf) < 16:
+        _set_csrf_cookie(response, request)
+
     user = _get_authenticated_user(request)
     auth_user = (
         AuthUser(
             id=user["id"],
             email=user["email"],
             name=user.get("name"),
-            picture=user.get("picture"),
+            picture=auth.sanitize_avatar_url(user.get("picture")) or None,
             is_admin=auth.is_admin_email(user.get("email")),
         )
         if user is not None
@@ -493,12 +858,19 @@ def get_auth_me(request: Request) -> AuthMeResponse:
 def get_auth_google_login(request: Request):
     """Initiates Google OAuth 2.0 Authorization Code + PKCE S256 login flow."""
     if not auth.is_google_enabled():
+        logger.warning("Google OAuth login requested while OAuth client credentials are not configured")
         raise HTTPException(
             status_code=503,
-            detail="Logowanie Google OAuth nie jest skonfigurowane na serwerze (brak GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET).",
+            detail="Logowanie Google OAuth nie jest skonfigurowane na serwerze.",
         )
 
-    redirect_uri = auth.get_redirect_uri(request)
+    try:
+        redirect_uri = auth.get_redirect_uri(request)
+    except auth.InvalidHostError:
+        raise HTTPException(
+            status_code=400,
+            detail="Nieprawidłowy lub niezaufany nagłówek Host.",
+        )
     state = auth.secrets.token_urlsafe(32)
     code_verifier, code_challenge = auth.generate_pkce_pair()
 
@@ -542,18 +914,47 @@ async def get_auth_google_callback(
         return _auth_error_redirect(request, error)
 
     if not code or not state:
+        _audit_log(
+            "auth_invalid_state",
+            level=logging.WARNING,
+            request=request,
+            outcome="denied",
+            reason="missing_params",
+        )
         return _auth_error_redirect(request, "missing_params")
 
     raw_oauth_cookie = request.cookies.get(auth.OAUTH_STATE_COOKIE_NAME)
     oauth_payload = auth.verify_cookie_payload(raw_oauth_cookie)
     if not oauth_payload:
+        _audit_log(
+            "auth_invalid_state",
+            level=logging.WARNING,
+            request=request,
+            outcome="denied",
+            reason="missing_or_expired_state_cookie",
+        )
         return _auth_error_redirect(request, "invalid_state")
 
     expected_state = str(oauth_payload.get("state") or "")
     code_verifier = str(oauth_payload.get("code_verifier") or "")
-    redirect_uri = str(oauth_payload.get("redirect_uri") or auth.get_redirect_uri(request))
+    redirect_uri = str(oauth_payload.get("redirect_uri") or "")
+    if not redirect_uri:
+        try:
+            redirect_uri = auth.get_redirect_uri(request)
+        except auth.InvalidHostError:
+            raise HTTPException(
+                status_code=400,
+                detail="Nieprawidłowy lub niezaufany nagłówek Host.",
+            )
 
     if not expected_state or not hmac.compare_digest(expected_state, str(state)):
+        _audit_log(
+            "auth_invalid_state",
+            level=logging.WARNING,
+            request=request,
+            outcome="denied",
+            reason="state_mismatch",
+        )
         return _auth_error_redirect(request, "invalid_state")
 
     if not auth.is_google_enabled():
@@ -570,6 +971,10 @@ async def get_auth_google_callback(
         return _auth_error_redirect(request, "oauth_failed")
 
     if err_code or not profile:
+        if err_code == "email_not_allowed":
+            _audit_log("auth_email_not_allowed", level=logging.WARNING, request=request, outcome="denied")
+        elif err_code == "email_not_verified":
+            _audit_log("auth_unverified_email", level=logging.WARNING, request=request, outcome="denied")
         return _auth_error_redirect(request, err_code or "oauth_failed")
 
     user = database.upsert_google_user(
@@ -579,9 +984,23 @@ async def get_auth_google_callback(
         picture=profile.get("picture"),
     )
 
-    signed_session = auth.sign_cookie_payload(
-        {"uid": user["id"]},
-        ttl_seconds=auth.SESSION_TTL_SECONDS,
+    ttl_seconds = auth.get_session_ttl_seconds()
+    signed_session, jti_hash, created_at, expires_at = auth.create_session_token(
+        user_id=user["id"],
+        ttl_seconds=ttl_seconds,
+    )
+    database.create_auth_session(
+        jti_hash=jti_hash,
+        user_id=user["id"],
+        expires_at=expires_at,
+        created_at=created_at,
+    )
+    _audit_log(
+        "auth_login_success",
+        level=logging.INFO,
+        request=request,
+        outcome="success",
+        actor_id=user["id"],
     )
 
     is_https = auth.is_https_request(request)
@@ -596,25 +1015,45 @@ async def get_auth_google_callback(
     response.set_cookie(
         key=auth.SESSION_COOKIE_NAME,
         value=signed_session,
-        max_age=auth.SESSION_TTL_SECONDS,
+        max_age=ttl_seconds,
         httponly=True,
         samesite="lax",
         secure=is_https,
         path="/",
     )
+    _set_csrf_cookie(response, request)
     return response
 
 
 @app.post("/api/auth/logout")
-def post_auth_logout(request: Request):
-    """Logs out the user by clearing the signed session cookie."""
+def post_auth_logout(
+    request: Request,
+    _csrf: None = Depends(require_csrf),
+):
+    """Logs out the user by revoking the server-side session and clearing session/CSRF cookies."""
+    raw_cookie = request.cookies.get(auth.SESSION_COOKIE_NAME)
+    payload = auth.verify_cookie_payload(raw_cookie)
+    actor_id = str(payload["uid"]) if payload and payload.get("uid") else None
+    if payload and isinstance(payload.get("jti"), str) and payload["jti"].strip():
+        database.revoke_auth_session(auth.hash_session_jti(payload["jti"]))
+
+    _audit_log("auth_logout", level=logging.INFO, request=request, outcome="success", actor_id=actor_id)
+
+    is_https = auth.is_https_request(request)
     response = JSONResponse(content={"status": "ok", "authenticated": False})
     response.delete_cookie(
         key=auth.SESSION_COOKIE_NAME,
         path="/",
         httponly=True,
         samesite="lax",
-        secure=auth.is_https_request(request),
+        secure=is_https,
+    )
+    response.delete_cookie(
+        key=auth.CSRF_COOKIE_NAME,
+        path="/",
+        httponly=False,
+        samesite="lax",
+        secure=is_https,
     )
     return response
 
@@ -628,14 +1067,29 @@ def resolve_admin_context(request: Request) -> SessionContext:
     """Requires an authenticated Google user whose email is listed in ADMIN_EMAILS."""
     user = _get_authenticated_user(request)
     if user is None:
+        _audit_log(
+            "auth_unauthorized",
+            level=logging.WARNING,
+            request=request,
+            outcome="denied",
+            reason="admin_unauthenticated",
+        )
         raise HTTPException(
             status_code=401,
             detail="Wymagane logowanie przez konto Google.",
         )
     if not auth.is_admin_email(user.get("email")):
+        _audit_log(
+            "auth_forbidden",
+            level=logging.WARNING,
+            request=request,
+            outcome="denied",
+            actor_id=user["id"],
+            reason="admin_role_required",
+        )
         raise HTTPException(
             status_code=403,
-            detail="Brak uprawnień administratora. Dodaj swój adres e-mail do ADMIN_EMAILS w .env.",
+            detail="Brak uprawnień administratora.",
         )
     return SessionContext(
         session_id=user["id"],
@@ -643,6 +1097,13 @@ def resolve_admin_context(request: Request) -> SessionContext:
         authenticated=True,
         user=user,
     )
+
+
+def resolve_admin_mutation_context(request: Request) -> SessionContext:
+    """Requires authenticated admin user (401/403) and enforces CSRF token (403)."""
+    ctx = resolve_admin_context(request)
+    require_csrf(request)
+    return ctx
 
 
 @app.get("/api/admin/users", response_model=AdminDashboardResponse)
@@ -657,30 +1118,73 @@ def get_admin_users(
 @app.post("/api/admin/users/{user_id}/reset")
 def post_admin_reset_user(
     user_id: str,
-    ctx: SessionContext = Depends(resolve_admin_context),
+    request: Request,
+    ctx: SessionContext = Depends(resolve_admin_mutation_context),
 ):
     """Resets learning/exam progress for the given user while keeping their Google account."""
     target = database.get_user_by_id(user_id)
     if target is None:
+        _audit_log(
+            "admin_user_reset",
+            level=logging.WARNING,
+            request=request,
+            outcome="not_found",
+            actor_id=ctx.session_id,
+            target_user_id=user_id,
+        )
         raise HTTPException(status_code=404, detail="Nie znaleziono użytkownika.")
     database.reset_session(session_id=user_id)
+    _audit_log(
+        "admin_user_reset",
+        level=logging.INFO,
+        request=request,
+        outcome="success",
+        actor_id=ctx.session_id,
+        target_user_id=user_id,
+    )
     return {"status": "ok", "user_id": user_id, "reset": True}
 
 
 @app.delete("/api/admin/users/{user_id}")
 def delete_admin_user(
     user_id: str,
-    ctx: SessionContext = Depends(resolve_admin_context),
+    request: Request,
+    ctx: SessionContext = Depends(resolve_admin_mutation_context),
 ):
     """Deletes the given user account and all associated session data from SQLite."""
     if user_id == ctx.session_id:
+        _audit_log(
+            "admin_user_delete",
+            level=logging.WARNING,
+            request=request,
+            outcome="denied",
+            actor_id=ctx.session_id,
+            target_user_id=user_id,
+            reason="self_delete_forbidden",
+        )
         raise HTTPException(
             status_code=400,
             detail="Nie możesz usunąć aktualnie zalogowanego konta administratora.",
         )
     deleted = database.delete_user_and_session(user_id)
     if not deleted:
+        _audit_log(
+            "admin_user_delete",
+            level=logging.WARNING,
+            request=request,
+            outcome="not_found",
+            actor_id=ctx.session_id,
+            target_user_id=user_id,
+        )
         raise HTTPException(status_code=404, detail="Nie znaleziono użytkownika.")
+    _audit_log(
+        "admin_user_delete",
+        level=logging.INFO,
+        request=request,
+        outcome="success",
+        actor_id=ctx.session_id,
+        target_user_id=user_id,
+    )
     return {"status": "ok", "user_id": user_id, "deleted": True}
 
 
@@ -696,10 +1200,72 @@ def get_session_state(ctx: SessionContext = Depends(resolve_session_context)) ->
     return _hydrate_session_response(state)
 
 
+def _require_known_question(question_id: Any, q_lookup: Dict[str, Dict[str, Any]]) -> Tuple[str, Dict[str, Any]]:
+    qid_str = str(question_id).strip() if question_id is not None else ""
+    matched = q_lookup.get(qid_str)
+    if not qid_str or matched is None:
+        raise HTTPException(
+            status_code=400,
+            detail="Nieznany identyfikator pytania.",
+        )
+    return qid_str, matched
+
+
+def _validate_and_project_exam_questions(
+    raw_questions: List[Any],
+    q_lookup: Dict[str, Dict[str, Any]],
+) -> List[Dict[str, Any]]:
+    projected: List[Dict[str, Any]] = []
+    for raw_q in raw_questions:
+        if not isinstance(raw_q, dict) or raw_q.get("id") is None:
+            raise HTTPException(status_code=400, detail="Nieprawidłowa struktura pytania w egzaminie.")
+        _, ref_q = _require_known_question(raw_q.get("id"), q_lookup)
+        projected.append(dict(ref_q))
+    return projected
+
+
+def _validate_exam_user_answers(
+    raw_answers: Dict[str, Any],
+    q_lookup: Dict[str, Dict[str, Any]],
+) -> Dict[str, Optional[str]]:
+    cleaned: Dict[str, Optional[str]] = {}
+    for k, v in (raw_answers or {}).items():
+        qid_str, _ = _require_known_question(k, q_lookup)
+        cleaned[qid_str] = str(v) if v is not None else None
+    return cleaned
+
+
+async def _parse_bounded_model(
+    request: Request,
+    model_cls: type[BaseModel],
+    max_bytes: int = MAX_ACTIVE_EXAM_BYTES,
+    size_error_detail: str = "Przekroczono maksymalny dozwolony rozmiar żądania (256 KB).",
+) -> Any:
+    content_length = request.headers.get("content-length")
+    if content_length and content_length.isdigit() and int(content_length) > max_bytes:
+        raise HTTPException(status_code=413, detail=size_error_detail)
+    raw_body = await request.body()
+    if len(raw_body) > max_bytes:
+        raise HTTPException(status_code=413, detail=size_error_detail)
+    if not raw_body or not raw_body.strip():
+        parsed: Any = {}
+    else:
+        try:
+            parsed = json.loads(raw_body.decode("utf-8"))
+        except Exception:
+            raise HTTPException(status_code=422, detail="Nieprawidłowy format JSON.")
+    if not isinstance(parsed, dict):
+        raise HTTPException(status_code=422, detail="Dane żądania muszą być obiektem JSON.")
+    try:
+        return model_cls.model_validate(parsed)
+    except ValidationError:
+        raise HTTPException(status_code=422, detail="Nieprawidłowe dane wejściowe.")
+
+
 @app.put("/api/session/learn-position", response_model=SessionStateResponse)
 def update_learn_position(
     payload: LearnPositionUpdate,
-    ctx: SessionContext = Depends(resolve_session_context),
+    ctx: SessionContext = Depends(resolve_session_mutation_context),
 ) -> SessionStateResponse:
     """Updates learn mode filters (scope, category) and current question position."""
     scope_val = None
@@ -718,7 +1284,12 @@ def update_learn_position(
         )
 
     update_qid = "currentQuestionId" in payload.model_fields_set
-    qid_str = str(payload.currentQuestionId) if payload.currentQuestionId is not None else None
+    qid_str = str(payload.currentQuestionId).strip() if payload.currentQuestionId is not None else None
+    if update_qid and qid_str is not None:
+        if qid_str == "":
+            qid_str = None
+        else:
+            _require_known_question(qid_str, _get_questions_lookup())
 
     state = database.update_learn_position(
         scope=scope_val,
@@ -734,20 +1305,15 @@ def update_learn_position(
 @app.post("/api/session/learn-answer", response_model=SessionStateResponse)
 def post_learn_answer(
     payload: LearnAnswerRequest,
-    ctx: SessionContext = Depends(resolve_session_context),
+    ctx: SessionContext = Depends(resolve_session_mutation_context),
 ) -> SessionStateResponse:
-    """Saves an answer from Learn Mode, validating correctness server-side when question exists."""
-    qid_str = str(payload.questionId).strip()
+    """Saves an answer from Learn Mode, strictly validating question ID and correctness server-side."""
     q_lookup = _get_questions_lookup()
-    matched_q = q_lookup.get(qid_str)
+    qid_str, matched_q = _require_known_question(payload.questionId, q_lookup)
 
-    if matched_q is not None:
-        # Always compute correctness and category authoritatively on the server
-        is_correct = str(payload.selectedOption).strip() == str(matched_q.get("correct_option_id")).strip()
-        category = matched_q.get("category")
-    else:
-        is_correct = bool(payload.isCorrect) if payload.isCorrect is not None else False
-        category = payload.category
+    # Always compute correctness and category authoritatively on the server
+    is_correct = str(payload.selectedOption).strip() == str(matched_q.get("correct_option_id")).strip()
+    category = matched_q.get("category")
 
     state = database.record_learn_answer(
         question_id=qid_str,
@@ -760,12 +1326,19 @@ def post_learn_answer(
 
 
 @app.post("/api/session/mistakes/batch", response_model=SessionStateResponse)
-def post_mistakes_batch(
-    payload: MistakesBatchRequest,
-    ctx: SessionContext = Depends(resolve_session_context),
+async def post_mistakes_batch(
+    request: Request,
+    ctx: SessionContext = Depends(resolve_session_mutation_context),
 ) -> SessionStateResponse:
-    """Batch-adds a list of question IDs to mistakes."""
-    qids = [str(qid) for qid in payload.question_ids]
+    """Batch-adds a validated list of known question IDs to mistakes."""
+    payload: MistakesBatchRequest = await _parse_bounded_model(
+        request,
+        MistakesBatchRequest,
+        max_bytes=MAX_BATCH_MISTAKES_BYTES,
+        size_error_detail="Przekroczono maksymalny dozwolony rozmiar listy błędów (64 KB).",
+    )
+    q_lookup = _get_questions_lookup()
+    qids = [_require_known_question(qid, q_lookup)[0] for qid in payload.question_ids]
     state = database.add_mistakes_batch(qids, session_id=ctx.session_id)
     return _hydrate_session_response(state)
 
@@ -773,26 +1346,28 @@ def post_mistakes_batch(
 @app.post("/api/session/mistakes/{question_id}", response_model=SessionStateResponse)
 def post_mistake(
     question_id: str,
-    ctx: SessionContext = Depends(resolve_session_context),
+    ctx: SessionContext = Depends(resolve_session_mutation_context),
 ) -> SessionStateResponse:
-    """Adds or increments a mistake entry for a question ID."""
-    state = database.add_mistake(question_id, session_id=ctx.session_id)
+    """Adds or increments a mistake entry for a known question ID."""
+    qid_str, _ = _require_known_question(question_id, _get_questions_lookup())
+    state = database.add_mistake(qid_str, session_id=ctx.session_id)
     return _hydrate_session_response(state)
 
 
 @app.delete("/api/session/mistakes/{question_id}", response_model=SessionStateResponse)
 def delete_mistake(
     question_id: str,
-    ctx: SessionContext = Depends(resolve_session_context),
+    ctx: SessionContext = Depends(resolve_session_mutation_context),
 ) -> SessionStateResponse:
-    """Removes a question ID from mistakes."""
-    state = database.remove_mistake(question_id, session_id=ctx.session_id)
+    """Removes a known question ID from mistakes."""
+    qid_str, _ = _require_known_question(question_id, _get_questions_lookup())
+    state = database.remove_mistake(qid_str, session_id=ctx.session_id)
     return _hydrate_session_response(state)
 
 
 @app.delete("/api/session/mistakes", response_model=SessionStateResponse)
 def delete_all_mistakes(
-    ctx: SessionContext = Depends(resolve_session_context),
+    ctx: SessionContext = Depends(resolve_session_mutation_context),
 ) -> SessionStateResponse:
     """Clears all mistakes from the session."""
     state = database.clear_mistakes(session_id=ctx.session_id)
@@ -802,10 +1377,11 @@ def delete_all_mistakes(
 @app.post("/api/session/bookmarks/{question_id}/toggle", response_model=SessionStateResponse)
 def post_toggle_bookmark(
     question_id: str,
-    ctx: SessionContext = Depends(resolve_session_context),
+    ctx: SessionContext = Depends(resolve_session_mutation_context),
 ) -> SessionStateResponse:
-    """Toggles a question ID in bookmarks and returns updated session state."""
-    state, is_bookmarked = database.toggle_bookmark(question_id, session_id=ctx.session_id)
+    """Toggles a known question ID in bookmarks and returns updated session state."""
+    qid_str, _ = _require_known_question(question_id, _get_questions_lookup())
+    state, is_bookmarked = database.toggle_bookmark(qid_str, session_id=ctx.session_id)
     state["bookmarked"] = is_bookmarked
     return _hydrate_session_response(state)
 
@@ -814,9 +1390,9 @@ def post_toggle_bookmark(
 @app.post("/api/session/active-exam", response_model=SessionStateResponse)
 async def put_active_exam(
     request: Request,
-    ctx: SessionContext = Depends(resolve_session_context),
+    ctx: SessionContext = Depends(resolve_session_mutation_context),
 ) -> SessionStateResponse:
-    """Saves or clears (active_exam: null) an ongoing exam on the server with size and schema validation."""
+    """Saves or clears (active_exam: null) an ongoing exam on the server with size, schema, and question ID validation."""
     content_length = request.headers.get("content-length")
     if content_length and content_length.isdigit() and int(content_length) > MAX_ACTIVE_EXAM_BYTES:
         raise HTTPException(
@@ -855,22 +1431,37 @@ async def put_active_exam(
             try:
                 validated = ActiveExamPayload.model_validate(active_exam)
                 active_exam = validated.model_dump()
-            except ValidationError as exc:
+            except ValidationError:
                 raise HTTPException(
                     status_code=400,
-                    detail=f"Nieprawidłowe dane aktywnego egzaminu: {exc.errors()}",
+                    detail="Nieprawidłowe dane aktywnego egzaminu.",
                 )
+            q_lookup = _get_questions_lookup()
+            active_exam["questions"] = _validate_and_project_exam_questions(
+                active_exam.get("questions") or [],
+                q_lookup,
+            )
+            active_exam["userAnswers"] = _validate_exam_user_answers(
+                active_exam.get("userAnswers") or {},
+                q_lookup,
+            )
 
     state = database.set_active_exam(active_exam, session_id=ctx.session_id)
     return _hydrate_session_response(state)
 
 
 @app.post("/api/session/exams/complete", response_model=SessionStateResponse)
-def post_complete_exam(
-    payload: ExamCompleteRequest,
-    ctx: SessionContext = Depends(resolve_session_context),
+async def post_complete_exam(
+    request: Request,
+    ctx: SessionContext = Depends(resolve_session_mutation_context),
 ) -> SessionStateResponse:
-    """Finalizes a completed exam using authoritative server question data."""
+    """Finalizes a completed exam using strictly validated and server-projected question data."""
+    payload: ExamCompleteRequest = await _parse_bounded_model(
+        request,
+        ExamCompleteRequest,
+        max_bytes=MAX_ACTIVE_EXAM_BYTES,
+        size_error_detail="Przekroczono maksymalny dozwolony rozmiar danych egzaminu (256 KB).",
+    )
     scope = (payload.scope or "ALL").strip().upper()
     if scope not in VALID_SCOPES:
         raise HTTPException(
@@ -881,19 +1472,14 @@ def post_complete_exam(
     q_lookup = _get_questions_lookup()
     known_ids: Set[str] = set(q_lookup.keys())
 
-    normalized_questions: List[Dict[str, Any]] = []
+    normalized_questions = _validate_and_project_exam_questions(payload.questions, q_lookup)
+    user_answers_str = _validate_exam_user_answers(payload.userAnswers, q_lookup)
+
     question_outcomes: List[Dict[str, Any]] = []
     category_breakdown: Dict[str, Dict[str, int]] = {}
 
-    user_answers_str = {str(k): v for k, v in (payload.userAnswers or {}).items()}
-
-    for raw_q in payload.questions:
-        qid_str = str(raw_q.get("id", "")).strip()
-        ref_q = q_lookup.get(qid_str, {})
-        # Server reference data ALWAYS takes precedence over client payload
-        q_obj = {**raw_q, **ref_q} if ref_q else dict(raw_q)
-        normalized_questions.append(q_obj)
-
+    for q_obj in normalized_questions:
+        qid_str = str(q_obj.get("id", "")).strip()
         correct_id = q_obj.get("correct_option_id")
         category = q_obj.get("category") or "Ogólne"
         user_choice = user_answers_str.get(qid_str)
@@ -959,7 +1545,7 @@ def post_complete_exam(
 @app.delete("/api/session/stats", response_model=SessionStateResponse)
 def delete_session_stats(
     include_history: bool = Query(False, description="Also clear completed exam history"),
-    ctx: SessionContext = Depends(resolve_session_context),
+    ctx: SessionContext = Depends(resolve_session_mutation_context),
 ) -> SessionStateResponse:
     """Resets session statistics (optionally clearing exam_history too)."""
     state = database.reset_stats(include_history=include_history, session_id=ctx.session_id)
@@ -968,7 +1554,7 @@ def delete_session_stats(
 
 @app.delete("/api/session/exam-history", response_model=SessionStateResponse)
 def delete_exam_history(
-    ctx: SessionContext = Depends(resolve_session_context),
+    ctx: SessionContext = Depends(resolve_session_mutation_context),
 ) -> SessionStateResponse:
     """Clears completed exam history."""
     state = database.clear_exam_history(session_id=ctx.session_id)
@@ -978,7 +1564,7 @@ def delete_exam_history(
 @app.put("/api/session/theme", response_model=SessionStateResponse)
 def put_session_theme(
     payload: ThemeUpdateRequest,
-    ctx: SessionContext = Depends(resolve_session_context),
+    ctx: SessionContext = Depends(resolve_session_mutation_context),
 ) -> SessionStateResponse:
     """Saves theme preference ('light', 'dark', or null)."""
     theme_val: Optional[str] = None
@@ -995,18 +1581,39 @@ def put_session_theme(
 
 
 @app.post("/api/session/import", response_model=SessionStateResponse)
-def post_session_import(
-    payload: SessionImportRequest,
-    ctx: SessionContext = Depends(resolve_session_context),
+async def post_session_import(
+    request: Request,
+    ctx: SessionContext = Depends(resolve_session_mutation_context),
 ) -> SessionStateResponse:
     """One-time migration of localStorage data if the server session is empty."""
-    raw_data = payload.model_dump(exclude_none=True)
-    known_ids = set(_get_questions_lookup().keys())
-    state, imported = database.import_session_data(
-        raw_data,
-        known_question_ids=known_ids,
-        session_id=ctx.session_id,
+    payload: SessionImportRequest = await _parse_bounded_model(
+        request,
+        SessionImportRequest,
+        max_bytes=MAX_ACTIVE_EXAM_BYTES,
+        size_error_detail="Przekroczono maksymalny dozwolony rozmiar importu sesji (256 KB).",
     )
+    raw_data = payload.model_dump(exclude_none=True)
+    q_lookup = _get_questions_lookup()
+    known_ids = set(q_lookup.keys())
+
+    if payload.active_exam is not None and isinstance(raw_data.get("active_exam"), dict):
+        raw_data["active_exam"]["questions"] = _validate_and_project_exam_questions(
+            raw_data["active_exam"].get("questions") or [],
+            q_lookup,
+        )
+        raw_data["active_exam"]["userAnswers"] = _validate_exam_user_answers(
+            raw_data["active_exam"].get("userAnswers") or {},
+            q_lookup,
+        )
+
+    try:
+        state, imported = database.import_session_data(
+            raw_data,
+            known_question_ids=known_ids,
+            session_id=ctx.session_id,
+        )
+    except (ValueError, TypeError):
+        raise HTTPException(status_code=422, detail="Nieprawidłowy format danych importu sesji.")
     state["imported"] = imported
     return _hydrate_session_response(state)
 

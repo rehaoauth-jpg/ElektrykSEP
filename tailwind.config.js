@@ -1,5 +1,16 @@
-tailwind.config = {
+/** @type {import('tailwindcss').Config} */
+module.exports = {
   darkMode: 'class',
+  content: [
+    './static/index.html',
+    './static/app.js',
+    './static/js/**/*.js',
+  ],
+  safelist: [
+    {
+      pattern: /^(?:bg|text|border)-(?:brand-(?:50|100|200|500|600|700|800|900)|electric-(?:amber|yellow|cyan))$/,
+    },
+  ],
   theme: {
     extend: {
       colors: {
@@ -17,8 +28,9 @@ tailwind.config = {
           amber: '#f59e0b',
           yellow: '#eab308',
           cyan: '#06b6d4',
-        }
-      }
-    }
-  }
+        },
+      },
+    },
+  },
+  plugins: [],
 };

@@ -76,4 +76,13 @@ echo.
 echo Uruchamianie serwera Uvicorn (nacisnij Ctrl+C, aby zakonczyc)...
 echo.
 
-python -m uvicorn backend.main:app --host 0.0.0.0 --port 8080
+if not defined BIND_HOST (
+    if defined HOST (
+        set "BIND_HOST=%HOST%"
+    ) else (
+        set "BIND_HOST=127.0.0.1"
+    )
+)
+if not defined PORT set "PORT=8080"
+
+python -m uvicorn backend.main:app --host "%BIND_HOST%" --port "%PORT%"

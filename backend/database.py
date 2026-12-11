@@ -1,13 +1,15 @@
 from __future__ import annotations
 
+from contextlib import contextmanager
 import copy
 import json
 import os
 import sqlite3
 import threading
+import time
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, Iterator, List, Optional, Set, Tuple
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_DB_PATH = PROJECT_ROOT / "data" / "progress.db"
@@ -93,34 +95,88 @@ def _ensure_schema_and_wal(conn: sqlite3.Connection, db_path: Path) -> None:
         conn.execute(
             "ALTER TABLE users ADD COLUMN login_count INTEGER NOT NULL DEFAULT 1;"
         )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS auth_sessions (
+            jti_hash TEXT PRIMARY KEY,
+            user_id TEXT NOT NULL,
+            created_at INTEGER NOT NULL,
+            expires_at INTEGER NOT NULL,
+            revoked_at INTEGER
+        );
+        """
+    )
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_auth_sessions_user_id ON auth_sessions(user_id);"
+    )
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_auth_sessions_expires_at ON auth_sessions(expires_at);"
+    )
     _initialized_db_paths.add(str(db_path.resolve()))
 
 
-def _connect() -> sqlite3.Connection:
-    """Opens a SQLite connection, running one-time WAL/schema setup if needed for this DB path."""
+def _connect(*, isolation_level: Optional[str] = None) -> sqlite3.Connection:
+    """Opens a SQLite connection with busy_timeout and one-time WAL/schema setup."""
     db_path = get_db_path()
-    db_path.parent.mkdir(parents=True, exist_ok=True)
+    if not db_path.parent.exists():
+        db_path.parent.mkdir(parents=True, exist_ok=True)
     key = str(db_path.resolve())
     needs_init = (key not in _initialized_db_paths) or (not db_path.exists())
 
-    conn = sqlite3.connect(str(db_path), timeout=30.0, check_same_thread=False)
+    conn = sqlite3.connect(
+        str(db_path),
+        timeout=30.0,
+        isolation_level=isolation_level,
+        check_same_thread=False,
+    )
     conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA busy_timeout = 5000;")
     if needs_init:
         _ensure_schema_and_wal(conn, db_path)
     return conn
 
 
-def init_db() -> None:
-    """Initializes the SQLite database (WAL mode, schema) and ensures the default session row exists."""
+@contextmanager
+def _write_tx() -> Iterator[sqlite3.Connection]:
+    """Acquires _db_lock and runs a serialized SQLite BEGIN IMMEDIATE transaction."""
     with _db_lock:
-        db_path = get_db_path()
-        _initialized_db_paths.discard(str(db_path.resolve()))
-        conn = _connect()
+        conn = _connect(isolation_level=None)
+        in_tx = False
         try:
-            _ensure_default_row(conn)
-            conn.commit()
+            conn.execute("BEGIN IMMEDIATE;")
+            in_tx = True
+            yield conn
+            conn.execute("COMMIT;")
+            in_tx = False
+        except Exception:
+            if in_tx:
+                try:
+                    conn.execute("ROLLBACK;")
+                except sqlite3.Error:
+                    pass
+            raise
         finally:
             conn.close()
+
+
+@contextmanager
+def _read_conn() -> Iterator[sqlite3.Connection]:
+    """Acquires _db_lock and opens a short-lived read-only autocommit connection."""
+    with _db_lock:
+        conn = _connect(isolation_level=None)
+        try:
+            yield conn
+        finally:
+            conn.close()
+
+
+def init_db() -> None:
+    """Initializes the SQLite database (WAL mode, schema) and ensures the default session row exists."""
+    db_path = get_db_path()
+    with _db_lock:
+        _initialized_db_paths.discard(str(db_path.resolve()))
+    with _write_tx() as conn:
+        _ensure_default_row(conn)
 
 
 def _ensure_default_row(conn: sqlite3.Connection, session_id: str = DEFAULT_SESSION_ID) -> sqlite3.Row:
@@ -165,22 +221,32 @@ def _safe_json_loads(raw: Optional[str], fallback: Any) -> Any:
         return copy.deepcopy(fallback)
 
 
+def _safe_nonneg_int(value: Any, default: int = 0, minimum: int = 0) -> int:
+    """Safely coerces stored or fallback numeric values into an int >= minimum."""
+    if value is None or isinstance(value, bool):
+        return max(minimum, default)
+    try:
+        return max(minimum, int(value))
+    except (TypeError, ValueError):
+        return max(minimum, default)
+
+
 def _normalize_stats(raw: Any) -> Dict[str, Any]:
     base = default_stats()
     if not isinstance(raw, dict):
         return base
-    base["totalAnswered"] = max(0, int(raw.get("totalAnswered") or 0))
-    base["totalCorrect"] = max(0, int(raw.get("totalCorrect") or 0))
-    base["examsAttempted"] = max(0, int(raw.get("examsAttempted") or 0))
-    base["examsPassed"] = max(0, int(raw.get("examsPassed") or 0))
+    base["totalAnswered"] = _safe_nonneg_int(raw.get("totalAnswered"), default=0)
+    base["totalCorrect"] = _safe_nonneg_int(raw.get("totalCorrect"), default=0)
+    base["examsAttempted"] = _safe_nonneg_int(raw.get("examsAttempted"), default=0)
+    base["examsPassed"] = _safe_nonneg_int(raw.get("examsPassed"), default=0)
     cats = raw.get("categories")
     if isinstance(cats, dict):
         normalized_cats: Dict[str, Dict[str, int]] = {}
         for k, v in cats.items():
             if isinstance(v, dict):
                 normalized_cats[str(k)] = {
-                    "answered": max(0, int(v.get("answered") or 0)),
-                    "correct": max(0, int(v.get("correct") or 0)),
+                    "answered": _safe_nonneg_int(v.get("answered"), default=0),
+                    "correct": _safe_nonneg_int(v.get("correct"), default=0),
                 }
         base["categories"] = normalized_cats
     return base
@@ -194,7 +260,7 @@ def _record_mistake_entry(
     """Shared helper to insert or increment a mistake entry."""
     existing = mistakes.get(qid_str, {"count": 0, "date": now, "mastered": False})
     mistakes[qid_str] = {
-        "count": int(existing.get("count") or 0) + 1,
+        "count": _safe_nonneg_int(existing.get("count"), default=0) + 1,
         "date": now,
         "mastered": False,
     }
@@ -205,10 +271,12 @@ def _normalize_mistakes(raw: Any) -> Dict[str, Dict[str, Any]]:
         return {}
     result: Dict[str, Dict[str, Any]] = {}
     for k, v in raw.items():
-        qid = str(k)
+        qid = str(k).strip()
+        if not qid:
+            continue
         if isinstance(v, dict):
             result[qid] = {
-                "count": max(1, int(v.get("count") or 1)),
+                "count": _safe_nonneg_int(v.get("count"), default=1, minimum=1),
                 "date": str(v.get("date") or utc_now_iso()),
                 "mastered": bool(v.get("mastered", False)),
             }
@@ -265,23 +333,28 @@ def _compact_history_entry(
     entry: Dict[str, Any],
     known_question_ids: Optional[Set[str]] = None,
 ) -> Dict[str, Any]:
-    """Converts bulky `questions` list in an exam_history entry into compact `questionIds`."""
+    """Converts `questions` list in an exam_history entry into compact `questionIds` (never storing unverified customQuestions)."""
     compact = copy.deepcopy(entry)
     questions = compact.pop("questions", None)
     if isinstance(questions, list):
         q_ids: List[str] = []
-        custom_questions: Dict[str, Dict[str, Any]] = {}
         for q in questions:
             if isinstance(q, dict) and q.get("id") is not None:
                 qid_str = str(q["id"]).strip()
-                q_ids.append(qid_str)
-                if known_question_ids is None or qid_str not in known_question_ids:
-                    custom_questions[qid_str] = q
             elif q is not None:
-                q_ids.append(str(q).strip())
+                qid_str = str(q).strip()
+            else:
+                continue
+            if qid_str and (known_question_ids is None or qid_str in known_question_ids):
+                q_ids.append(qid_str)
         compact["questionIds"] = q_ids
-        if custom_questions:
-            compact["customQuestions"] = custom_questions
+    elif isinstance(compact.get("questionIds"), list):
+        compact["questionIds"] = [
+            str(qid).strip()
+            for qid in compact["questionIds"]
+            if str(qid).strip() and (known_question_ids is None or str(qid).strip() in known_question_ids)
+        ]
+    compact.pop("customQuestions", None)
     return compact
 
 
@@ -300,8 +373,8 @@ def _compute_is_empty(state: Dict[str, Any]) -> bool:
     exam_history = state.get("exam_history", [])
 
     has_stats = (
-        int(stats.get("totalAnswered") or 0) > 0
-        or int(stats.get("examsAttempted") or 0) > 0
+        _safe_nonneg_int(stats.get("totalAnswered"), default=0) > 0
+        or _safe_nonneg_int(stats.get("examsAttempted"), default=0) > 0
         or len(stats.get("categories") or {}) > 0
     )
     has_answered_map = len(learn_state.get("answeredMap") or {}) > 0
@@ -402,6 +475,14 @@ def _save_state(
     return _row_to_session_dict(updated_row, conn=conn)
 
 
+def _clean_picture(picture: Optional[str]) -> Optional[str]:
+    """Sanitizes stored or incoming avatar URLs via backend.auth.sanitize_avatar_url (returns None if invalid)."""
+    from backend.auth import sanitize_avatar_url
+
+    cleaned = sanitize_avatar_url(picture)
+    return cleaned or None
+
+
 def upsert_google_user(
     sub: str,
     email: str,
@@ -413,77 +494,67 @@ def upsert_google_user(
     now = utc_now_iso()
     clean_email = str(email).strip()
     clean_name = str(name).strip() if name else clean_email
-    clean_picture = str(picture).strip() if picture else None
+    clean_picture = _clean_picture(picture)
 
-    with _db_lock:
-        conn = _connect()
-        try:
-            existing = conn.execute(
-                "SELECT * FROM users WHERE user_id = ?", (user_id,)
-            ).fetchone()
-            if existing is not None:
-                conn.execute(
-                    """
-                    UPDATE users
-                    SET email = ?, name = ?, picture = ?, last_login_at = ?,
-                        login_count = COALESCE(login_count, 0) + 1
-                    WHERE user_id = ?
-                    """,
-                    (clean_email, clean_name, clean_picture, now, user_id),
-                )
-            else:
-                conn.execute(
-                    """
-                    INSERT INTO users (user_id, email, name, picture, created_at, last_login_at, login_count)
-                    VALUES (?, ?, ?, ?, ?, ?, 1)
-                    """,
-                    (user_id, clean_email, clean_name, clean_picture, now, now),
-                )
-            row = conn.execute(
-                "SELECT * FROM users WHERE user_id = ?", (user_id,)
-            ).fetchone()
-            conn.commit()
-            row_keys = row.keys()
-            return {
-                "id": row["user_id"],
-                "user_id": row["user_id"],
-                "email": row["email"],
-                "name": row["name"],
-                "picture": row["picture"],
-                "created_at": row["created_at"],
-                "last_login_at": row["last_login_at"],
-                "login_count": int(row["login_count"]) if "login_count" in row_keys and row["login_count"] is not None else 1,
-            }
-        finally:
-            conn.close()
+    with _write_tx() as conn:
+        existing = conn.execute(
+            "SELECT * FROM users WHERE user_id = ?", (user_id,)
+        ).fetchone()
+        if existing is not None:
+            conn.execute(
+                """
+                UPDATE users
+                SET email = ?, name = ?, picture = ?, last_login_at = ?,
+                    login_count = COALESCE(login_count, 0) + 1
+                WHERE user_id = ?
+                """,
+                (clean_email, clean_name, clean_picture, now, user_id),
+            )
+        else:
+            conn.execute(
+                """
+                INSERT INTO users (user_id, email, name, picture, created_at, last_login_at, login_count)
+                VALUES (?, ?, ?, ?, ?, ?, 1)
+                """,
+                (user_id, clean_email, clean_name, clean_picture, now, now),
+            )
+        row = conn.execute(
+            "SELECT * FROM users WHERE user_id = ?", (user_id,)
+        ).fetchone()
+        row_keys = row.keys()
+        return {
+            "id": row["user_id"],
+            "user_id": row["user_id"],
+            "email": row["email"],
+            "name": row["name"],
+            "picture": _clean_picture(row["picture"]),
+            "created_at": row["created_at"],
+            "last_login_at": row["last_login_at"],
+            "login_count": int(row["login_count"]) if "login_count" in row_keys and row["login_count"] is not None else 1,
+        }
 
 
 def get_user_by_id(user_id: str) -> Optional[Dict[str, Any]]:
     """Fetches a user profile by user_id (e.g. 'google:12345')."""
     if not user_id:
         return None
-    with _db_lock:
-        conn = _connect()
-        try:
-            row = conn.execute(
-                "SELECT * FROM users WHERE user_id = ?", (str(user_id),)
-            ).fetchone()
-            conn.commit()
-            if row is None:
-                return None
-            row_keys = row.keys()
-            return {
-                "id": row["user_id"],
-                "user_id": row["user_id"],
-                "email": row["email"],
-                "name": row["name"],
-                "picture": row["picture"],
-                "created_at": row["created_at"],
-                "last_login_at": row["last_login_at"],
-                "login_count": int(row["login_count"]) if "login_count" in row_keys and row["login_count"] is not None else 1,
-            }
-        finally:
-            conn.close()
+    with _read_conn() as conn:
+        row = conn.execute(
+            "SELECT * FROM users WHERE user_id = ?", (str(user_id),)
+        ).fetchone()
+        if row is None:
+            return None
+        row_keys = row.keys()
+        return {
+            "id": row["user_id"],
+            "user_id": row["user_id"],
+            "email": row["email"],
+            "name": row["name"],
+            "picture": _clean_picture(row["picture"]),
+            "created_at": row["created_at"],
+            "last_login_at": row["last_login_at"],
+            "login_count": int(row["login_count"]) if "login_count" in row_keys and row["login_count"] is not None else 1,
+        }
 
 
 def _parse_iso_utc(value: Optional[str]) -> Optional[datetime]:
@@ -503,32 +574,27 @@ def list_users_with_stats(admin_emails: Optional[Set[str]] = None) -> Dict[str, 
     admin_set = {e.strip().lower() for e in (admin_emails or set()) if e and e.strip()}
     now = datetime.now(timezone.utc)
 
-    with _db_lock:
-        conn = _connect()
-        try:
-            rows = conn.execute(
-                """
-                SELECT
-                    u.user_id,
-                    u.email,
-                    u.name,
-                    u.picture,
-                    u.created_at,
-                    u.last_login_at,
-                    u.login_count,
-                    s.stats,
-                    s.mistakes,
-                    s.bookmarks,
-                    s.active_exam,
-                    s.updated_at AS session_updated_at
-                FROM users u
-                LEFT JOIN session_state s ON s.session_id = u.user_id
-                ORDER BY u.last_login_at DESC, u.created_at DESC
-                """
-            ).fetchall()
-            conn.commit()
-        finally:
-            conn.close()
+    with _read_conn() as conn:
+        rows = conn.execute(
+            """
+            SELECT
+                u.user_id,
+                u.email,
+                u.name,
+                u.picture,
+                u.created_at,
+                u.last_login_at,
+                u.login_count,
+                s.stats,
+                s.mistakes,
+                s.bookmarks,
+                s.active_exam,
+                s.updated_at AS session_updated_at
+            FROM users u
+            LEFT JOIN session_state s ON s.session_id = u.user_id
+            ORDER BY u.last_login_at DESC, u.created_at DESC
+            """
+        ).fetchall()
 
     users_out: List[Dict[str, Any]] = []
     active_24h = 0
@@ -566,7 +632,7 @@ def list_users_with_stats(admin_emails: Optional[Set[str]] = None) -> Dict[str, 
                 "id": row["user_id"],
                 "email": row["email"],
                 "name": row["name"] or row["email"],
-                "picture": row["picture"],
+                "picture": _clean_picture(row["picture"]),
                 "is_admin": row["email"].strip().lower() in admin_set,
                 "created_at": row["created_at"],
                 "last_login_at": row["last_login_at"],
@@ -595,38 +661,122 @@ def list_users_with_stats(admin_emails: Optional[Set[str]] = None) -> Dict[str, 
     }
 
 
+def create_auth_session(
+    jti_hash: str,
+    user_id: str,
+    expires_at: int,
+    created_at: Optional[int] = None,
+) -> None:
+    """Persists a server-side auth session record and prunes expired session rows."""
+    now_ts = int(time.time()) if created_at is None else int(created_at)
+    with _write_tx() as conn:
+        conn.execute("DELETE FROM auth_sessions WHERE expires_at <= ?", (int(time.time()),))
+        conn.execute(
+            """
+            INSERT INTO auth_sessions (jti_hash, user_id, created_at, expires_at, revoked_at)
+            VALUES (?, ?, ?, ?, NULL)
+            """,
+            (str(jti_hash), str(user_id), now_ts, int(expires_at)),
+        )
+
+
+def revoke_auth_session(jti_hash: str) -> bool:
+    """Marks a server-side auth session as revoked immediately (e.g. on logout)."""
+    clean_hash = str(jti_hash or "").strip()
+    if not clean_hash:
+        return False
+    now_ts = int(time.time())
+    with _write_tx() as conn:
+        cur = conn.execute(
+            """
+            UPDATE auth_sessions
+            SET revoked_at = COALESCE(revoked_at, ?)
+            WHERE jti_hash = ?
+            """,
+            (now_ts, clean_hash),
+        )
+        return cur.rowcount > 0
+
+
+def prune_expired_auth_sessions() -> int:
+    """Deletes expired server-side auth session records and returns the removed row count."""
+    now_ts = int(time.time())
+    with _write_tx() as conn:
+        cur = conn.execute("DELETE FROM auth_sessions WHERE expires_at <= ?", (now_ts,))
+        return int(cur.rowcount or 0)
+
+
+def get_active_auth_session_user(jti_hash: str, user_id: str) -> Optional[Dict[str, Any]]:
+    """Checks that an auth_sessions row exists, is unrevoked and unexpired, and returns its user."""
+    clean_hash = str(jti_hash or "").strip()
+    clean_uid = str(user_id or "").strip()
+    if not clean_hash or not clean_uid:
+        return None
+    now_ts = int(time.time())
+    expired_hit = False
+    with _read_conn() as conn:
+        row = conn.execute(
+            """
+            SELECT
+                u.user_id,
+                u.email,
+                u.name,
+                u.picture,
+                u.created_at,
+                u.last_login_at,
+                u.login_count,
+                s.expires_at,
+                s.revoked_at
+            FROM auth_sessions s
+            JOIN users u ON u.user_id = s.user_id
+            WHERE s.jti_hash = ? AND s.user_id = ?
+            """,
+            (clean_hash, clean_uid),
+        ).fetchone()
+        if row is None or row["revoked_at"] is not None:
+            return None
+        if int(row["expires_at"]) <= now_ts:
+            expired_hit = True
+        else:
+            row_keys = row.keys()
+            return {
+                "id": row["user_id"],
+                "user_id": row["user_id"],
+                "email": row["email"],
+                "name": row["name"],
+                "picture": _clean_picture(row["picture"]),
+                "created_at": row["created_at"],
+                "last_login_at": row["last_login_at"],
+                "login_count": int(row["login_count"]) if "login_count" in row_keys and row["login_count"] is not None else 1,
+            }
+    if expired_hit:
+        with _write_tx() as conn:
+            conn.execute("DELETE FROM auth_sessions WHERE expires_at <= ?", (now_ts,))
+    return None
+
+
 def delete_user_and_session(user_id: str) -> bool:
-    """Deletes a Google user profile and their isolated session_state row from SQLite."""
+    """Deletes a Google user profile, their auth_sessions, and their session_state row from SQLite."""
     clean_id = str(user_id or "").strip()
     if not clean_id or clean_id == DEFAULT_SESSION_ID:
         return False
-    with _db_lock:
-        conn = _connect()
-        try:
-            existing = conn.execute(
-                "SELECT 1 FROM users WHERE user_id = ?", (clean_id,)
-            ).fetchone()
-            if existing is None:
-                conn.commit()
-                return False
-            conn.execute("DELETE FROM session_state WHERE session_id = ?", (clean_id,))
-            conn.execute("DELETE FROM users WHERE user_id = ?", (clean_id,))
-            conn.commit()
-            return True
-        finally:
-            conn.close()
+    with _write_tx() as conn:
+        existing = conn.execute(
+            "SELECT 1 FROM users WHERE user_id = ?", (clean_id,)
+        ).fetchone()
+        if existing is None:
+            return False
+        conn.execute("DELETE FROM auth_sessions WHERE user_id = ?", (clean_id,))
+        conn.execute("DELETE FROM session_state WHERE session_id = ?", (clean_id,))
+        conn.execute("DELETE FROM users WHERE user_id = ?", (clean_id,))
+        return True
 
 
 def get_session(session_id: str = DEFAULT_SESSION_ID) -> Dict[str, Any]:
     """Reads full session state from SQLite."""
-    with _db_lock:
-        conn = _connect()
-        try:
-            row = _ensure_default_row(conn, session_id)
-            conn.commit()
-            return _row_to_session_dict(row, conn=conn)
-        finally:
-            conn.close()
+    with _write_tx() as conn:
+        row = _ensure_default_row(conn, session_id)
+        return _row_to_session_dict(row, conn=conn)
 
 
 def update_learn_position(
@@ -638,25 +788,19 @@ def update_learn_position(
     session_id: str = DEFAULT_SESSION_ID,
 ) -> Dict[str, Any]:
     """Updates learn mode position filters and current question index."""
-    with _db_lock:
-        conn = _connect()
-        try:
-            row = _ensure_default_row(conn, session_id)
-            state = _row_to_session_dict(row)
-            ls = state["learn_state"]
-            if scope is not None:
-                ls["scope"] = scope.strip().upper()
-            if category is not None:
-                ls["category"] = category.strip()
-            if current_index is not None:
-                ls["currentIndex"] = max(0, int(current_index))
-            if update_question_id:
-                ls["currentQuestionId"] = str(current_question_id) if current_question_id is not None else None
-            saved = _save_state(conn, state, session_id)
-            conn.commit()
-            return saved
-        finally:
-            conn.close()
+    with _write_tx() as conn:
+        row = _ensure_default_row(conn, session_id)
+        state = _row_to_session_dict(row)
+        ls = state["learn_state"]
+        if scope is not None:
+            ls["scope"] = scope.strip().upper()
+        if category is not None:
+            ls["category"] = category.strip()
+        if current_index is not None:
+            ls["currentIndex"] = max(0, int(current_index))
+        if update_question_id:
+            ls["currentQuestionId"] = str(current_question_id) if current_question_id is not None else None
+        return _save_state(conn, state, session_id)
 
 
 def record_learn_answer(
@@ -669,40 +813,34 @@ def record_learn_answer(
     """Records an answer in learn mode, updating answeredMap, stats, and mistakes if wrong."""
     now = utc_now_iso()
     qid_str = str(question_id)
-    with _db_lock:
-        conn = _connect()
-        try:
-            row = _ensure_default_row(conn, session_id)
-            state = _row_to_session_dict(row)
+    with _write_tx() as conn:
+        row = _ensure_default_row(conn, session_id)
+        state = _row_to_session_dict(row)
 
-            # Update learn_state.answeredMap
-            state["learn_state"]["answeredMap"][qid_str] = {
-                "selectedOption": str(selected_option),
-                "isCorrect": bool(is_correct),
-                "updatedAt": now,
-            }
-            state["learn_state"]["currentQuestionId"] = qid_str
+        # Update learn_state.answeredMap
+        state["learn_state"]["answeredMap"][qid_str] = {
+            "selectedOption": str(selected_option),
+            "isCorrect": bool(is_correct),
+            "updatedAt": now,
+        }
+        state["learn_state"]["currentQuestionId"] = qid_str
 
-            # Update stats
-            stats = state["stats"]
-            stats["totalAnswered"] += 1
+        # Update stats
+        stats = state["stats"]
+        stats["totalAnswered"] += 1
+        if is_correct:
+            stats["totalCorrect"] += 1
+        if category:
+            cat_entry = stats["categories"].setdefault(category, {"answered": 0, "correct": 0})
+            cat_entry["answered"] += 1
             if is_correct:
-                stats["totalCorrect"] += 1
-            if category:
-                cat_entry = stats["categories"].setdefault(category, {"answered": 0, "correct": 0})
-                cat_entry["answered"] += 1
-                if is_correct:
-                    cat_entry["correct"] += 1
+                cat_entry["correct"] += 1
 
-            # Update mistakes if incorrect
-            if not is_correct:
-                _record_mistake_entry(state["mistakes"], qid_str, now)
+        # Update mistakes if incorrect
+        if not is_correct:
+            _record_mistake_entry(state["mistakes"], qid_str, now)
 
-            saved = _save_state(conn, state, session_id)
-            conn.commit()
-            return saved
-        finally:
-            conn.close()
+        return _save_state(conn, state, session_id)
 
 
 def add_mistake(question_id: str, session_id: str = DEFAULT_SESSION_ID) -> Dict[str, Any]:
@@ -713,74 +851,51 @@ def add_mistake(question_id: str, session_id: str = DEFAULT_SESSION_ID) -> Dict[
 def add_mistakes_batch(question_ids: List[str], session_id: str = DEFAULT_SESSION_ID) -> Dict[str, Any]:
     """Adds or increments mistake entries for a batch of question IDs."""
     now = utc_now_iso()
-    with _db_lock:
-        conn = _connect()
-        try:
-            row = _ensure_default_row(conn, session_id)
-            state = _row_to_session_dict(row)
-            for qid in question_ids:
-                qid_str = str(qid).strip()
-                if not qid_str:
-                    continue
-                _record_mistake_entry(state["mistakes"], qid_str, now)
-            saved = _save_state(conn, state, session_id)
-            conn.commit()
-            return saved
-        finally:
-            conn.close()
+    with _write_tx() as conn:
+        row = _ensure_default_row(conn, session_id)
+        state = _row_to_session_dict(row)
+        for qid in question_ids:
+            qid_str = str(qid).strip()
+            if not qid_str:
+                continue
+            _record_mistake_entry(state["mistakes"], qid_str, now)
+        return _save_state(conn, state, session_id)
 
 
 def remove_mistake(question_id: str, session_id: str = DEFAULT_SESSION_ID) -> Dict[str, Any]:
     """Removes a question from mistakes."""
     qid_str = str(question_id).strip()
-    with _db_lock:
-        conn = _connect()
-        try:
-            row = _ensure_default_row(conn, session_id)
-            state = _row_to_session_dict(row)
-            state["mistakes"].pop(qid_str, None)
-            saved = _save_state(conn, state, session_id)
-            conn.commit()
-            return saved
-        finally:
-            conn.close()
+    with _write_tx() as conn:
+        row = _ensure_default_row(conn, session_id)
+        state = _row_to_session_dict(row)
+        state["mistakes"].pop(qid_str, None)
+        return _save_state(conn, state, session_id)
 
 
 def clear_mistakes(session_id: str = DEFAULT_SESSION_ID) -> Dict[str, Any]:
     """Clears all mistakes."""
-    with _db_lock:
-        conn = _connect()
-        try:
-            row = _ensure_default_row(conn, session_id)
-            state = _row_to_session_dict(row)
-            state["mistakes"] = {}
-            saved = _save_state(conn, state, session_id)
-            conn.commit()
-            return saved
-        finally:
-            conn.close()
+    with _write_tx() as conn:
+        row = _ensure_default_row(conn, session_id)
+        state = _row_to_session_dict(row)
+        state["mistakes"] = {}
+        return _save_state(conn, state, session_id)
 
 
 def toggle_bookmark(question_id: str, session_id: str = DEFAULT_SESSION_ID) -> Tuple[Dict[str, Any], bool]:
     """Toggles a question ID in bookmarks and returns (session_state, is_bookmarked)."""
     qid_str = str(question_id).strip()
-    with _db_lock:
-        conn = _connect()
-        try:
-            row = _ensure_default_row(conn, session_id)
-            state = _row_to_session_dict(row)
-            bookmarks = state["bookmarks"]
-            if qid_str in bookmarks:
-                bookmarks.remove(qid_str)
-                is_bookmarked = False
-            else:
-                bookmarks.append(qid_str)
-                is_bookmarked = True
-            saved = _save_state(conn, state, session_id)
-            conn.commit()
-            return saved, is_bookmarked
-        finally:
-            conn.close()
+    with _write_tx() as conn:
+        row = _ensure_default_row(conn, session_id)
+        state = _row_to_session_dict(row)
+        bookmarks = state["bookmarks"]
+        if qid_str in bookmarks:
+            bookmarks.remove(qid_str)
+            is_bookmarked = False
+        else:
+            bookmarks.append(qid_str)
+            is_bookmarked = True
+        saved = _save_state(conn, state, session_id)
+        return saved, is_bookmarked
 
 
 def set_active_exam(
@@ -788,22 +903,16 @@ def set_active_exam(
     session_id: str = DEFAULT_SESSION_ID,
 ) -> Dict[str, Any]:
     """Saves or clears the active in-progress exam."""
-    with _db_lock:
-        conn = _connect()
-        try:
-            row = _ensure_default_row(conn, session_id)
-            state = _row_to_session_dict(row)
-            if active_exam is not None:
-                exam_copy = copy.deepcopy(active_exam)
-                exam_copy["updatedAt"] = utc_now_iso()
-                state["active_exam"] = exam_copy
-            else:
-                state["active_exam"] = None
-            saved = _save_state(conn, state, session_id)
-            conn.commit()
-            return saved
-        finally:
-            conn.close()
+    with _write_tx() as conn:
+        row = _ensure_default_row(conn, session_id)
+        state = _row_to_session_dict(row)
+        if active_exam is not None:
+            exam_copy = copy.deepcopy(active_exam)
+            exam_copy["updatedAt"] = utc_now_iso()
+            state["active_exam"] = exam_copy
+        else:
+            state["active_exam"] = None
+        return _save_state(conn, state, session_id)
 
 
 def complete_exam(
@@ -817,45 +926,39 @@ def complete_exam(
     now = utc_now_iso()
     compact_entry = _compact_history_entry(history_entry, known_question_ids=known_question_ids)
 
-    with _db_lock:
-        conn = _connect()
-        try:
-            row = _ensure_default_row(conn, session_id)
-            state = _row_to_session_dict(row)
+    with _write_tx() as conn:
+        row = _ensure_default_row(conn, session_id)
+        state = _row_to_session_dict(row)
 
-            # Update stats & mistakes per question
-            stats = state["stats"]
-            stats["examsAttempted"] += 1
-            if passed:
-                stats["examsPassed"] += 1
+        # Update stats & mistakes per question
+        stats = state["stats"]
+        stats["examsAttempted"] += 1
+        if passed:
+            stats["examsPassed"] += 1
 
-            for item in question_outcomes:
-                qid_str = str(item["id"])
-                is_correct = bool(item["is_correct"])
-                cat = item.get("category")
+        for item in question_outcomes:
+            qid_str = str(item["id"])
+            is_correct = bool(item["is_correct"])
+            cat = item.get("category")
 
-                stats["totalAnswered"] += 1
+            stats["totalAnswered"] += 1
+            if is_correct:
+                stats["totalCorrect"] += 1
+
+            if cat:
+                cat_entry = stats["categories"].setdefault(cat, {"answered": 0, "correct": 0})
+                cat_entry["answered"] += 1
                 if is_correct:
-                    stats["totalCorrect"] += 1
+                    cat_entry["correct"] += 1
 
-                if cat:
-                    cat_entry = stats["categories"].setdefault(cat, {"answered": 0, "correct": 0})
-                    cat_entry["answered"] += 1
-                    if is_correct:
-                        cat_entry["correct"] += 1
+            if not is_correct:
+                _record_mistake_entry(state["mistakes"], qid_str, now)
 
-                if not is_correct:
-                    _record_mistake_entry(state["mistakes"], qid_str, now)
+        # Prepend compact entry to exam_history (capped at MAX_EXAM_HISTORY)
+        state["exam_history"] = [compact_entry, *state["exam_history"]][:MAX_EXAM_HISTORY]
+        state["active_exam"] = None
 
-            # Prepend compact entry to exam_history (capped at MAX_EXAM_HISTORY)
-            state["exam_history"] = [compact_entry, *state["exam_history"]][:MAX_EXAM_HISTORY]
-            state["active_exam"] = None
-
-            saved = _save_state(conn, state, session_id)
-            conn.commit()
-            return saved
-        finally:
-            conn.close()
+        return _save_state(conn, state, session_id)
 
 
 def reset_stats(
@@ -863,69 +966,45 @@ def reset_stats(
     session_id: str = DEFAULT_SESSION_ID,
 ) -> Dict[str, Any]:
     """Resets user statistics and optionally clears exam history."""
-    with _db_lock:
-        conn = _connect()
-        try:
-            row = _ensure_default_row(conn, session_id)
-            state = _row_to_session_dict(row)
-            state["stats"] = default_stats()
-            if include_history:
-                state["exam_history"] = []
-            saved = _save_state(conn, state, session_id)
-            conn.commit()
-            return saved
-        finally:
-            conn.close()
+    with _write_tx() as conn:
+        row = _ensure_default_row(conn, session_id)
+        state = _row_to_session_dict(row)
+        state["stats"] = default_stats()
+        if include_history:
+            state["exam_history"] = []
+        return _save_state(conn, state, session_id)
 
 
 def reset_session(session_id: str = DEFAULT_SESSION_ID) -> Dict[str, Any]:
     """Resets all learning/exam progress for the given session while preserving theme & user account."""
-    with _db_lock:
-        conn = _connect()
-        try:
-            row = _ensure_default_row(conn, session_id)
-            state = _row_to_session_dict(row)
-            state["stats"] = default_stats()
-            state["mistakes"] = {}
-            state["bookmarks"] = []
-            state["learn_state"] = default_learn_state()
-            state["active_exam"] = None
-            state["exam_history"] = []
-            saved = _save_state(conn, state, session_id)
-            conn.commit()
-            return saved
-        finally:
-            conn.close()
+    with _write_tx() as conn:
+        row = _ensure_default_row(conn, session_id)
+        state = _row_to_session_dict(row)
+        state["stats"] = default_stats()
+        state["mistakes"] = {}
+        state["bookmarks"] = []
+        state["learn_state"] = default_learn_state()
+        state["active_exam"] = None
+        state["exam_history"] = []
+        return _save_state(conn, state, session_id)
 
 
 def clear_exam_history(session_id: str = DEFAULT_SESSION_ID) -> Dict[str, Any]:
     """Clears completed exam history."""
-    with _db_lock:
-        conn = _connect()
-        try:
-            row = _ensure_default_row(conn, session_id)
-            state = _row_to_session_dict(row)
-            state["exam_history"] = []
-            saved = _save_state(conn, state, session_id)
-            conn.commit()
-            return saved
-        finally:
-            conn.close()
+    with _write_tx() as conn:
+        row = _ensure_default_row(conn, session_id)
+        state = _row_to_session_dict(row)
+        state["exam_history"] = []
+        return _save_state(conn, state, session_id)
 
 
 def set_theme(theme: Optional[str], session_id: str = DEFAULT_SESSION_ID) -> Dict[str, Any]:
     """Saves theme preference ('light', 'dark', or None)."""
-    with _db_lock:
-        conn = _connect()
-        try:
-            row = _ensure_default_row(conn, session_id)
-            state = _row_to_session_dict(row)
-            state["theme"] = theme if theme in {"light", "dark"} else None
-            saved = _save_state(conn, state, session_id)
-            conn.commit()
-            return saved
-        finally:
-            conn.close()
+    with _write_tx() as conn:
+        row = _ensure_default_row(conn, session_id)
+        state = _row_to_session_dict(row)
+        state["theme"] = theme if theme in {"light", "dark"} else None
+        return _save_state(conn, state, session_id)
 
 
 def import_session_data(
@@ -934,36 +1013,43 @@ def import_session_data(
     session_id: str = DEFAULT_SESSION_ID,
 ) -> Tuple[Dict[str, Any], bool]:
     """One-time migration from localStorage when the server session is empty."""
-    with _db_lock:
-        conn = _connect()
-        try:
-            row = _ensure_default_row(conn, session_id)
-            state = _row_to_session_dict(row)
-            if not state["is_empty"]:
-                conn.commit()
-                return state, False
+    with _write_tx() as conn:
+        row = _ensure_default_row(conn, session_id)
+        state = _row_to_session_dict(row)
+        if not state["is_empty"]:
+            return state, False
 
-            if "stats" in payload and payload["stats"] is not None:
-                state["stats"] = _normalize_stats(payload["stats"])
-            if "mistakes" in payload and payload["mistakes"] is not None:
-                state["mistakes"] = _normalize_mistakes(payload["mistakes"])
-            if "bookmarks" in payload and payload["bookmarks"] is not None:
-                state["bookmarks"] = _normalize_bookmarks(payload["bookmarks"])
-            if "learn_state" in payload and payload["learn_state"] is not None:
-                state["learn_state"] = _normalize_learn_state(payload["learn_state"])
-            if "active_exam" in payload and isinstance(payload["active_exam"], dict):
-                state["active_exam"] = payload["active_exam"]
-            if "exam_history" in payload and payload["exam_history"] is not None:
-                raw_hist = _normalize_exam_history(payload["exam_history"])
-                state["exam_history"] = [
-                    _compact_history_entry(entry, known_question_ids=known_question_ids)
-                    for entry in raw_hist
-                ]
-            if "theme" in payload and payload["theme"] in {"light", "dark"}:
-                state["theme"] = payload["theme"]
+        if "stats" in payload and payload["stats"] is not None:
+            state["stats"] = _normalize_stats(payload["stats"])
+        if "mistakes" in payload and payload["mistakes"] is not None:
+            norm_mistakes = _normalize_mistakes(payload["mistakes"])
+            if known_question_ids is not None:
+                norm_mistakes = {k: v for k, v in norm_mistakes.items() if k in known_question_ids}
+            state["mistakes"] = norm_mistakes
+        if "bookmarks" in payload and payload["bookmarks"] is not None:
+            norm_bookmarks = _normalize_bookmarks(payload["bookmarks"])
+            if known_question_ids is not None:
+                norm_bookmarks = [b for b in norm_bookmarks if b in known_question_ids]
+            state["bookmarks"] = norm_bookmarks
+        if "learn_state" in payload and payload["learn_state"] is not None:
+            norm_learn = _normalize_learn_state(payload["learn_state"])
+            if known_question_ids is not None:
+                norm_learn["answeredMap"] = {
+                    k: v for k, v in norm_learn.get("answeredMap", {}).items() if k in known_question_ids
+                }
+                if norm_learn.get("currentQuestionId") not in known_question_ids:
+                    norm_learn["currentQuestionId"] = None
+            state["learn_state"] = norm_learn
+        if "active_exam" in payload and isinstance(payload["active_exam"], dict):
+            state["active_exam"] = payload["active_exam"]
+        if "exam_history" in payload and payload["exam_history"] is not None:
+            raw_hist = _normalize_exam_history(payload["exam_history"])
+            state["exam_history"] = [
+                _compact_history_entry(entry, known_question_ids=known_question_ids)
+                for entry in raw_hist
+            ]
+        if "theme" in payload and payload["theme"] in {"light", "dark"}:
+            state["theme"] = payload["theme"]
 
-            saved = _save_state(conn, state, session_id)
-            conn.commit()
-            return saved, True
-        finally:
-            conn.close()
+        saved = _save_state(conn, state, session_id)
+        return saved, True

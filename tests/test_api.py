@@ -14,6 +14,12 @@ from backend.main import app, QUESTIONS_FILE, load_questions_data
 
 client = TestClient(app)
 
+
+@pytest.fixture(autouse=True)
+def _guest_mode_for_api_tests(monkeypatch: pytest.MonkeyPatch):
+    """Explicit opt-in guest mode for question/exam API contract tests in this module."""
+    monkeypatch.setenv("AUTH_REQUIRED", "false")
+
 REQUIRED_CATEGORIES = [
     "BHP i Pierwsza Pomoc",
     "Układy sieciowe nn (TN, TT, IT)",
@@ -356,7 +362,7 @@ def test_static_files_served():
     """Verify modular static assets and vendor files are properly served via /static/."""
     static_paths = [
         "/static/app.js",
-        "/static/tailwind-config.js",
+        "/static/css/tailwind.css",
         "/static/style.css",
         "/static/index.html",
         "/static/vendor/lucide.min.js",
@@ -412,16 +418,17 @@ def test_frontend_assets_integrity():
     assert "continueAsGuest" not in app_js_content, "continueAsGuest must be removed from app.js"
     assert "openLoginPanel" not in app_js_content, "openLoginPanel must be removed from app.js"
 
-    # Verify modular scripts, Tailwind external config, local Lucide, and stylesheet
+    # Verify modular scripts, locally compiled Tailwind CSS, local Lucide, and stylesheet
     assert 'type="module"' in html_content and 'src="/static/app.js"' in html_content
-    assert 'src="/static/tailwind-config.js"' in html_content
+    assert 'cdn.tailwindcss.com' not in html_content
+    assert 'href="/static/css/tailwind.css"' in html_content
     assert 'src="/static/vendor/lucide.min.js"' in html_content
     assert 'href="/static/style.css"' in html_content
 
-    # Verify all modular JS files exist and are non-empty
+    # Verify all modular JS files and compiled CSS exist and are non-empty
     expected_files = [
         Path("static/app.js"),
-        Path("static/tailwind-config.js"),
+        Path("static/css/tailwind.css"),
         Path("static/vendor/lucide.min.js"),
         Path("static/js/utils.js"),
         Path("static/js/storage.js"),

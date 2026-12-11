@@ -6,6 +6,10 @@
 import { escapeHtml, renderLucide, soundfx } from './js/utils.js';
 import {
   KEYS,
+  buildMutationHeaders,
+  getScopedStorageKey,
+  clearSessionStorage,
+  clearForeignSessionStorage,
   safeStorageSet,
   safeStorageRemove,
   readLocalMistakes,
@@ -30,19 +34,39 @@ import { renderDemoView } from './js/views/demo.js';
 
 let pendingConfirmAction = null;
 
+const AUTH_ERROR_FALLBACK_MESSAGE = 'Wystąpił błąd podczas logowania przez Google. Spróbuj ponownie.';
+
 const AUTH_ERROR_MESSAGES = {
   access_denied: 'Logowanie przez Google zostało anulowane.',
-  email_not_allowed: 'Ten adres e-mail nie znajduje się na liście dozwolonych kont (ALLOWED_EMAILS).',
+  oauth_denied: 'Logowanie przez Google zostało anulowane.',
+  email_not_allowed: 'Ten adres e-mail nie ma uprawnień dostępu do tej aplikacji.',
   email_not_verified: 'Twoje konto Google nie ma zweryfikowanego adresu e-mail.',
+  unverified_email: 'Twoje konto Google nie ma zweryfikowanego adresu e-mail.',
   invalid_state: 'Sesja logowania OAuth wygasła lub jest nieprawidłowa. Spróbuj zalogować się ponownie.',
   missing_params: 'Brak wymaganych parametrów odpowiedzi OAuth z Google. Spróbuj zalogować się ponownie.',
   oauth_not_configured: 'Logowanie Google nie jest skonfigurowane na serwerze.',
   token_exchange_failed: 'Nie udało się wymienić kodu autoryzacji Google na token dostępu. Sprawdź konfigurację.',
   userinfo_failed: 'Nie udało się pobrać danych profilu użytkownika z Google.',
   oauth_failed: 'Wystąpił błąd podczas logowania przez Google. Spróbuj ponownie.',
+  auth_failed: 'Wystąpił błąd podczas logowania przez Google. Spróbuj ponownie.',
   not_configured: 'Logowanie Google nie jest skonfigurowane na serwerze.',
   session_expired: 'Twoja sesja wygasła. Zaloguj się ponownie przez Google.'
 };
+
+function sanitizeAvatarUrl(rawUrl) {
+  if (typeof rawUrl !== 'string') return '';
+  const trimmed = rawUrl.trim();
+  if (!trimmed || trimmed.length > 2048) return '';
+  if (/[\s\x00-\x1f\x7f\\]/.test(trimmed)) return '';
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:' || !parsed.hostname) return '';
+    if (parsed.username || parsed.password) return '';
+    return parsed.toString();
+  } catch (_err) {
+    return '';
+  }
+}
 
 const app = {
   // State
@@ -172,7 +196,7 @@ const app = {
     const me = await this.sessionApi.getAuthMe();
     this.applyAuthMe(me);
 
-    if (authErrorMsg || !this.authState.authenticated) {
+    if (authErrorMsg || (!this.authState.authenticated && this.authState.auth_required)) {
       this.showLoginScreen(authErrorMsg);
       renderLucide();
       return;
@@ -201,7 +225,9 @@ const app = {
       const remainingQuery = params.toString();
       const cleanUrl = window.location.pathname + (remainingQuery ? `?${remainingQuery}` : '') + window.location.hash;
       window.history.replaceState({}, document.title, cleanUrl);
-      return AUTH_ERROR_MESSAGES[errCode] || `Nie udało się zalogować (${errCode}).`;
+      return Object.hasOwn(AUTH_ERROR_MESSAGES, errCode)
+        ? AUTH_ERROR_MESSAGES[errCode]
+        : AUTH_ERROR_FALLBACK_MESSAGE;
     } catch (e) {
       return null;
     }
@@ -270,8 +296,9 @@ const app = {
       if (initialsEl) initialsEl.textContent = initials;
 
       if (avatarImg) {
-        if (u.picture) {
-          avatarImg.src = u.picture;
+        const safeAvatarUrl = sanitizeAvatarUrl(u.picture);
+        if (safeAvatarUrl) {
+          avatarImg.src = safeAvatarUrl;
           avatarImg.classList.remove('hidden');
           if (initialsEl) initialsEl.classList.add('hidden');
         } else {
@@ -305,7 +332,7 @@ const app = {
   },
 
   async enterAppShell() {
-    if (!this.authState.authenticated) {
+    if (!this.authState.authenticated && this.authState.auth_required) {
       this.showLoginScreen(null);
       return;
     }
@@ -321,6 +348,7 @@ const app = {
 
     if (!this.dataLoaded) {
       await this.loadData({ skipInitialRender: true });
+      if (!this.authState.authenticated && this.authState.auth_required) return;
       this.dataLoaded = true;
     }
 
@@ -349,22 +377,34 @@ const app = {
     window.location.href = '/api/auth/google/login';
   },
 
-  async logout() {
+  getActiveStorageScopeId() {
+    if (this.authState.authenticated && this.authState.user && this.authState.user.id) {
+      return String(this.authState.user.id);
+    }
+    return null;
+  },
+
+  clearUserClientState() {
     if (this.examState.timerInterval) {
       clearInterval(this.examState.timerInterval);
       this.examState.timerInterval = null;
     }
     this.examState.status = 'idle';
-    this.sessionApi.bumpExamGeneration();
+    if (this.sessionApi) {
+      this.sessionApi.bumpExamGeneration();
+    }
+    clearSessionStorage(true);
+    this.resetInMemorySession();
+  },
 
+  async logout() {
+    if (this.sessionApi) {
+      this.sessionApi.bumpExamGeneration();
+    }
     await this.sessionApi.logout();
 
-    // Clear user-specific local cache so subsequent users do not inherit prior session data
-    safeStorageRemove(KEYS.STATS);
-    safeStorageRemove(KEYS.MISTAKES);
-    safeStorageRemove(KEYS.BOOKMARKS);
-
-    this.resetInMemorySession();
+    // Clear user-specific local cache and memory so subsequent users do not inherit prior session data
+    this.clearUserClientState();
 
     const me = await this.sessionApi.getAuthMe();
     this.applyAuthMe(me);
@@ -387,21 +427,29 @@ const app = {
       theme: this.sessionState.theme,
       updated_at: null
     };
+    this.learnState.currentIndex = 0;
     this.learnState.answeredMap = {};
     this.learnState.selectedOption = null;
     this.learnState.answered = false;
+    this.examState.examId = null;
+    this.examState.questions = [];
+    this.examState.userAnswers = {};
+    this.examState.flagged = {};
+    this.examState.mistakes = [];
+    this.adminState = {
+      loading: false,
+      searchTerm: '',
+      summary: null,
+      users: []
+    };
     this.updateReviewBadges();
   },
 
   handleUnauthorized() {
-    if (this.examState.timerInterval) {
-      clearInterval(this.examState.timerInterval);
-      this.examState.timerInterval = null;
-    }
-    this.examState.status = 'idle';
     this.authState.authenticated = false;
     this.authState.auth_required = true;
     this.authState.user = null;
+    this.clearUserClientState();
     this.renderAuthHeaderUI();
     this.showLoginScreen(AUTH_ERROR_MESSAGES.session_expired);
   },
@@ -436,41 +484,58 @@ const app = {
   },
 
   async initServerSession() {
+    const isAuthedUser = Boolean(this.authState.authenticated && this.authState.user && this.authState.user.id);
+    const scopeId = isAuthedUser ? String(this.authState.user.id) : null;
+    if (isAuthedUser) {
+      clearForeignSessionStorage(scopeId);
+    }
+
     const session = await this.sessionApi.getSession();
     if (!session) {
-      this.loadLocalCacheIntoSession();
+      if (isAuthedUser || !this.authState.auth_required) {
+        this.loadLocalCacheIntoSession();
+      }
       this.filterLearnQuestions({ skipRender: true });
       return;
     }
 
     let activeSession = session;
 
-    // One-time migration from legacy browser localStorage if server session is empty
+    // One-time migration of progress from localStorage is allowed only in unauthenticated
+    // local guest mode (AUTH_REQUIRED=false). Authenticated Google accounts must never
+    // auto-import leftover unscoped or another user's localStorage on shared browsers.
     if (session.is_empty && typeof window.localStorage !== 'undefined') {
-      const localStats = readLocalStats();
-      const localMistakes = readLocalMistakes();
-      const localBookmarks = readLocalBookmarks();
       const localTheme = readLocalTheme();
+      if (!isAuthedUser && !this.authState.auth_required) {
+        const localStats = readLocalStats(null);
+        const localMistakes = readLocalMistakes(null);
+        const localBookmarks = readLocalBookmarks(null);
 
-      const hasLegacyData =
-        (localStats.totalAnswered > 0) ||
-        (localStats.examsAttempted > 0) ||
-        (Object.keys(localMistakes).length > 0) ||
-        (localBookmarks.length > 0) ||
-        (localTheme === 'light' || localTheme === 'dark');
+        const hasLegacyData =
+          (localStats.totalAnswered > 0) ||
+          (localStats.examsAttempted > 0) ||
+          (Object.keys(localMistakes).length > 0) ||
+          (localBookmarks.length > 0) ||
+          (localTheme === 'light' || localTheme === 'dark');
 
-      if (hasLegacyData) {
-        const imported = await this.sessionApi.importSession({
-          stats: localStats,
-          mistakes: localMistakes,
-          bookmarks: localBookmarks,
-          theme: localTheme
-        });
+        if (hasLegacyData) {
+          const imported = await this.sessionApi.importSession({
+            stats: localStats,
+            mistakes: localMistakes,
+            bookmarks: localBookmarks,
+            theme: localTheme
+          });
+          if (imported) {
+            activeSession = imported;
+            if (imported.imported) {
+              showToast('Zsynchronizowano lokalne postępy z sesją serwerową', 'success');
+            }
+          }
+        }
+      } else if (localTheme === 'light' || localTheme === 'dark') {
+        const imported = await this.sessionApi.importSession({ theme: localTheme });
         if (imported) {
           activeSession = imported;
-          if (imported.imported) {
-            showToast('Zsynchronizowano lokalne postępy z sesją serwerową', 'success');
-          }
         }
       }
     }
@@ -479,16 +544,25 @@ const app = {
   },
 
   loadLocalCacheIntoSession() {
-    this.sessionState.stats = readLocalStats();
-    this.sessionState.mistakes = readLocalMistakes();
-    this.sessionState.bookmarks = readLocalBookmarks();
+    const scopeId = this.getActiveStorageScopeId();
+    this.sessionState.stats = readLocalStats(scopeId);
+    this.sessionState.mistakes = readLocalMistakes(scopeId);
+    this.sessionState.bookmarks = readLocalBookmarks(scopeId);
     this.sessionState.theme = readLocalTheme();
   },
 
   mirrorSessionToLocalCache() {
-    safeStorageSet(KEYS.STATS, this.sessionState.stats);
-    safeStorageSet(KEYS.MISTAKES, this.sessionState.mistakes);
-    safeStorageSet(KEYS.BOOKMARKS, this.sessionState.bookmarks);
+    if (!this.authState.authenticated && this.authState.auth_required) {
+      return;
+    }
+    const scopeId = this.getActiveStorageScopeId();
+    clearForeignSessionStorage(scopeId);
+    safeStorageSet(getScopedStorageKey(KEYS.STATS, scopeId), this.sessionState.stats);
+    safeStorageSet(getScopedStorageKey(KEYS.MISTAKES, scopeId), this.sessionState.mistakes);
+    safeStorageSet(getScopedStorageKey(KEYS.BOOKMARKS, scopeId), this.sessionState.bookmarks);
+    if (scopeId) {
+      safeStorageSet(getScopedStorageKey(KEYS.OWNER, scopeId), scopeId);
+    }
     if (this.sessionState.theme === 'light' || this.sessionState.theme === 'dark') {
       safeStorageSet(KEYS.THEME, this.sessionState.theme);
     }
@@ -564,19 +638,13 @@ const app = {
     });
 
     const flushActiveExam = () => {
-      if (this.examState.status === 'running') {
+      if (this.examState.status === 'running' && (this.authState.authenticated || !this.authState.auth_required)) {
         const payload = JSON.stringify({ active_exam: this.buildActiveExamPayload() });
-        if (navigator.sendBeacon) {
-          try {
-            const blob = new Blob([payload], { type: 'application/json' });
-            navigator.sendBeacon('/api/session/active-exam', blob);
-            return;
-          } catch (e) {}
-        }
         try {
           fetch('/api/session/active-exam', {
             method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
+            credentials: 'same-origin',
+            headers: buildMutationHeaders(),
             body: payload,
             keepalive: true
           });
@@ -721,7 +789,7 @@ const app = {
       confirmLabel: 'Tak, wyczyść listę',
       onConfirm: async () => {
         this.sessionState.mistakes = {};
-        safeStorageRemove(KEYS.MISTAKES);
+        safeStorageRemove(getScopedStorageKey(KEYS.MISTAKES, this.getActiveStorageScopeId()));
         this.updateReviewBadges();
         this.renderReviewView();
 
@@ -777,7 +845,7 @@ const app = {
           examsPassed: 0,
           categories: {}
         };
-        safeStorageRemove(KEYS.STATS);
+        safeStorageRemove(getScopedStorageKey(KEYS.STATS, this.getActiveStorageScopeId()));
         this.renderStatsView();
 
         const updated = await this.sessionApi.resetStats();
@@ -843,7 +911,11 @@ const app = {
   // --- DATA LOADING ---
   async loadData({ skipInitialRender = false } = {}) {
     try {
-      const catRes = await fetch('/api/categories');
+      const catRes = await fetch('/api/categories', { credentials: 'same-origin' });
+      if (catRes.status === 401) {
+        this.handleUnauthorized();
+        return;
+      }
       if (catRes.ok) {
         const catData = await catRes.json();
         this.categories = Array.isArray(catData) ? catData : (catData.categories || []);
@@ -853,7 +925,11 @@ const app = {
     }
 
     try {
-      const qRes = await fetch('/api/questions');
+      const qRes = await fetch('/api/questions', { credentials: 'same-origin' });
+      if (qRes.status === 401) {
+        this.handleUnauthorized();
+        return;
+      }
       if (qRes.ok) {
         const qData = await qRes.json();
         this.allQuestions = Array.isArray(qData) ? qData : (qData.questions || []);
@@ -1224,7 +1300,13 @@ const app = {
 
     let examQuestions = [];
     try {
-      const res = await fetch(`/api/exam?scope=${encodeURIComponent(scope)}`);
+      const res = await fetch(`/api/exam?scope=${encodeURIComponent(scope)}`, {
+        credentials: 'same-origin'
+      });
+      if (res.status === 401) {
+        this.handleUnauthorized();
+        return;
+      }
       if (res.ok) {
         const data = await res.json();
         examQuestions = data.questions || [];
@@ -2298,7 +2380,7 @@ const app = {
   renderLucide
 };
 
-window.app = app;
+export { app, sanitizeAvatarUrl };
 
 document.addEventListener('DOMContentLoaded', () => {
   app.init();

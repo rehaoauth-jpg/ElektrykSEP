@@ -56,4 +56,5 @@ echo ""
 echo "Uruchamianie serwera Uvicorn (naciśnij Ctrl+C, aby zatrzymać)..."
 echo ""
 
-exec python -m uvicorn backend.main:app --host 0.0.0.0 --port 8080
+BIND_HOST="${HOST:-${BIND_HOST:-127.0.0.1}}"
+exec python -m uvicorn backend.main:app --host "$BIND_HOST" --port "${PORT:-8080}"

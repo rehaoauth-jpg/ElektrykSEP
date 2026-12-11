@@ -15,7 +15,7 @@ Nowoczesna, interaktywna aplikacja webowa przygotowująca kandydatów do państw
 
 ## 🚀 Szybki Start (Quickstart)
 
-Aplikację można uruchomić natychmiast na kilka sposobów: **skryptem 1-kliknięciowym**, w **kontenerze Docker** albo jako dedykowany **kontener LXC na Proxmoxie** z automatycznymi aktualizacjami z repozytorium [ElektrykSEP](https://github.com/rehaoauth-jpg/ElektrykSEP).
+Aplikację można uruchomić natychmiast na kilka sposobów: **skryptem 1-kliknięciowym**, w **kontenerze Docker** albo jako dedykowany **kontener LXC na Proxmoxie** z bezpieczną aktualizacją i backupem SQLite z repozytorium [ElektrykSEP](https://github.com/rehaoauth-jpg/ElektrykSEP).
 
 ### Sposób 1: Skrypty 1-Kliknięciowe (Natywne uruchomienie bez Dockera – Najszybsze!)
 
@@ -98,10 +98,10 @@ pip install -r requirements.txt
 pip install -r requirements-dev.txt
 
 # 3. Uruchomienie serwera aplikacji (produkcja lokalna)
-uvicorn backend.main:app --host 0.0.0.0 --port 8080
+uvicorn backend.main:app --host 127.0.0.1 --port 8080
 
 # Tryb developerski (automatyczny reload przy zmianach w kodzie):
-uvicorn backend.main:app --host 0.0.0.0 --port 8080 --reload
+uvicorn backend.main:app --host 127.0.0.1 --port 8080 --reload
 ```
 
 Aplikacja będzie dostępna pod adresem: **http://localhost:8080**  
@@ -109,9 +109,9 @@ Dokumentacja Swagger UI: **http://localhost:8080/docs**
 
 ---
 
-### Sposób 5: Kontener LXC na Proxmox (z automatyczną aktualizacją z GitHuba)
+### Sposób 5: Kontener LXC na Proxmox (bezpieczna aktualizacja z GitHuba)
 
-Rozwiązanie idealne do stałego hostowania w sieci domowej / firmowej na **Proxmox VE**. Aplikacja działa jako usługa `systemd` pod nieuprzywilejowanym użytkownikiem systemowym `elektryk` i automatycznie pobiera nowe wydania z GitHuba (`https://github.com/rehaoauth-jpg/ElektrykSEP`).
+Rozwiązanie idealne do stałego hostowania w sieci domowej / firmowej na **Proxmox VE**. Aplikacja działa jako usługa `systemd` pod nieuprzywilejowanym użytkownikiem systemowym `elektryk` z prawem zapisu ograniczonym wyłącznie do katalogu `data/`, podczas gdy kod aplikacji, `.git/`, `.venv/` oraz `deploy/` pozostają własnością `root:root`. Aktualizacje wykonuje się **ręcznie jako `root`** z repozytorium (`https://github.com/rehaoauth-jpg/ElektrykSEP`).
 
 #### Opcja 5A: Tworzenie kontenera bezpośrednio z głównego terminala hosta Proxmox (jak Proxmox Community Scripts)
 
@@ -144,40 +144,39 @@ Skrypt [`deploy/proxmox-lxc/install.sh`](file:///c:/Users/AI/Documents/Antigravi
 1. Instaluje `git`, `python3`, `python3-venv`, `python3-pip`, `curl`, `sqlite3` i `ca-certificates`.
 2. Tworzy użytkownika systemowego `elektryk` (bez powłoki logowania).
 3. Konfiguruje środowisko `.venv` i instaluje produkcyjne zależności z `requirements.txt`.
-4. Rejestruje i uruchamia usługę `elektryk-sep.service` na porcie `8080` (`--proxy-headers`).
-5. Włącza timer automatycznej aktualizacji `elektryk-sep-update.timer` (możesz go pominąć flagą `--no-auto-update`).
-6. Wyświetla adres IP kontenera wraz z portem `8080`.
+4. Ustawia ścisłe uprawnienia: `/opt/elektryk-sep`, `.git/`, `.venv/`, `deploy/` oraz `data/questions.json` należą do `root:root` (`0755`/`0644`), a użytkownik `elektryk` ma prawo zapisu wyłącznie w `/opt/elektryk-sep/data` (bez `data/backups/`, które należy do `root:root` z prawami `0700`).
+5. Rejestruje i uruchamia izolowaną usługę `elektryk-sep.service` (systemd sandboxing: `ProtectSystem=strict`, `ReadWritePaths=/opt/elektryk-sep/data`, `NoNewPrivileges=true`, `CapabilityBoundingSet=`) nasłuchującą domyślnie na `127.0.0.1:8080` (`BIND_HOST=127.0.0.1`, `--proxy-headers --forwarded-allow-ips 127.0.0.1`; konfiguracja nadpisywana w `/opt/elektryk-sep/.env`) oraz tworzy polecenie `update` / `elektryk-update`.
+6. Pozostawia timer automatycznych aktualizacji `elektryk-sep-update.timer` **domyślnie wyłączony** (i wyłącza ewentualne starsze jednostki automatyczne).
+7. Wyświetla podsumowanie instalacji (w tym domyślny bind `127.0.0.1:8080` dla reverse proxy / tunelu oraz wyłączone `/docs`).
 
-#### Jak działa automatyczna aktualizacja (Zero Downtime + Backup SQLite):
-- Timer [`elektryk-sep-update.timer`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/deploy/proxmox-lxc/elektryk-sep-update.timer) uruchamia [`deploy/proxmox-lxc/update.sh`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/deploy/proxmox-lxc/update.sh) 2 minuty po starcie kontenera, a następnie **co 15 minut**.
-- Skrypt wykonuje `git fetch origin main` i porównuje lokalny commit `HEAD` ze zdalnym `origin/main` — **jeśli nie ma nowej wersji, kończy pracę bez restartu aplikacji (zero downtime)**.
-- Gdy pojawi się nowa wersja na GitHubie:
-  1. Tworzy bezpieczny backup bazy postępów poleceniem `sqlite3 ... ".backup ..."` do `data/backups/progress-YYYYMMDD-HHMMSS.db` (przechowuje maks. **5** najnowszych kopii).
-  2. Pobiera zmiany (`git pull --ff-only origin main`) i aktualizuje `.venv` tylko wtedy, gdy zmienił się `requirements.txt`.
-  3. Restartuje `elektryk-sep.service` i sprawdza endpoint `/api/health`.
+#### Jak działa aktualizacja ręczna (Zero Downtime + Backup SQLite):
+- Ze względów bezpieczeństwa automatyczny timer [`elektryk-sep-update.timer`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/deploy/proxmox-lxc/elektryk-sep-update.timer) **nie jest instalowany ani włączany domyślnie** (unikamy cyklicznego wykonywania niezweryfikowanego `git pull` + `pip install` jako `root`).
+- Ręczne uruchomienie [`deploy/proxmox-lxc/update.sh`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/deploy/proxmox-lxc/update.sh) (poleceniem `update` lub `elektryk-update` jako `root`):
+  1. Weryfikuje, że `/opt/elektryk-sep`, `.git/`, `deploy/`, `update.sh` oraz katalogi nadrzędne należą wyłącznie do `root` i nie są zapisywalne przez grupę/innych ani nie są symlinkami (w przeciwnym razie przerywa działanie).
+  2. Wykonuje `git fetch origin main` i porównuje lokalny commit `HEAD` ze zdalnym `origin/main` — **jeśli nie ma nowej wersji, kończy pracę bez restartu aplikacji (zero downtime)**.
+  3. Gdy pojawi się nowa wersja: tworzy bezpieczny backup bazy postępów `sqlite3 ... ".backup ..."` do `data/backups/progress-YYYYMMDD-HHMMSS.db` (`0600 root:root`, retencja maks. **5** kopii), pobiera zmiany (`git pull --ff-only origin main`), aktualizuje `.venv` przy zmianie `requirements.txt` (wraz z `pip check`), przywraca ścisłe uprawnienia (`root:root` na kodzie, `elektryk` wyłącznie w `data/`), restartuje `elektryk-sep.service` i sprawdza `/api/health`.
+
+> [!WARNING]
+> **Opcjonalna auto-aktualizacja (`elektryk-sep-update.timer`):** Jednostki `elektryk-sep-update.service` oraz `elektryk-sep-update.timer` w repozytorium są **opcjonalne i domyślnie wyłączone**. Włączenie ich wymaga jawnej ręcznej instalacji w `/etc/systemd/system/` przez administratora `root` i jest zalecane wyłącznie wtedy, gdy w pełni ufasz repozytorium źródłowemu oraz weryfikujesz podpisy commitów/tagów.
 
 #### Przydatne polecenia administracyjne w LXC:
-Po instalacji w konsoli kontenera wystarczy wpisać samo polecenie **`update`** (lub **`elektryk-update`**), aby natychmiast zaktualizować aplikację z GitHuba (niezależnie od automatycznego timera co 15 minut).
+Po instalacji w konsoli kontenera wystarczy wpisać jako `root` polecenie **`update`** (lub **`elektryk-update`**), aby ręcznie i bezpiecznie zaktualizować aplikację z GitHuba.
 
 ```bash
-# Ręczne sprawdzenie i instalacja aktualizacji w dowolnej chwili (wystarczy samo 'update'):
+# Ręczne sprawdzenie i instalacja aktualizacji jako root (wystarczy samo 'update'):
 update
 # (alternatywnie: elektryk-update lub /opt/elektryk-sep/deploy/proxmox-lxc/update.sh)
 
-# Podgląd statusu aplikacji i logów aktualizacji:
+# Podgląd statusu aplikacji:
 systemctl status elektryk-sep.service
-journalctl -u elektryk-sep-update.service -n 50
-
-# Wyłączenie lub zmiana interwału automatycznych aktualizacji:
-systemctl disable --now elektryk-sep-update.timer
-# (zmiana interwału: edytuj OnUnitActiveSec=15min w /etc/systemd/system/elektryk-sep-update.timer, a następnie systemctl daemon-reload)
+journalctl -u elektryk-sep.service -n 50
 ```
 
 ---
 
 ## 🔐 Logowanie przez Google (Gmail) i Publikacja na mikr.us (Docker)
 
-Aplikacja wspiera bezpieczne logowanie kontem **Google / Gmail (OAuth 2.0 Authorization Code + PKCE S256)** z pełną izolacją postępów w bazie SQLite (`data/progress.db`) dla każdego użytkownika osobno. Bez skonfigurowanych kluczy Google (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`) aplikacja automatycznie działa w lokalnym trybie gościa (`"default"`).
+Aplikacja wspiera bezpieczne logowanie kontem **Google / Gmail (OAuth 2.0 Authorization Code + PKCE S256)** z pełną izolacją postępów w bazie SQLite (`data/progress.db`) dla każdego użytkownika osobno. Domyślnie serwer wymusza uwierzytelnianie (`AUTH_REQUIRED=true`, fail-closed): bez zalogowania użytkownik może korzystać z **Trybu Demo** na stronie startowej, natomiast endpointy `/api/session*` zwracają `401` (lokalny tryb gościa `"default"` wymaga jawnego `AUTH_REQUIRED=false`). Przy pustym `ALLOWED_EMAILS` domyślnie obowiązuje `ALLOW_ALL_GOOGLE_ACCOUNTS=true` (każde zweryfikowane konto Google może się zalogować, dopóki nie ograniczysz dostępu przez `ALLOWED_EMAILS` lub nie ustawisz `ALLOW_ALL_GOOGLE_ACCOUNTS=false`).
 
 ### Krok 1: Konfiguracja w Google Cloud Console
 
@@ -215,22 +214,26 @@ nano .env
 GOOGLE_CLIENT_ID=twoj-client-id.apps.googleusercontent.com
 GOOGLE_CLIENT_SECRET=twoj-client-secret
 
-# Opcjonalnie: pozostaw puste, jeśli używasz reverse proxy z HTTPS (Caddy/Nginx/Cloudflare)
-# lub wpisz pełny URL callbacka:
+# Zalecany jawny URL aplikacji za reverse proxy (wylicza callback <APP_BASE_URL>/api/auth/google/callback
+# oraz wymusza flagę Secure na ciasteczkach bez ufania surowym nagłówkom X-Forwarded-*):
+APP_BASE_URL=https://twoja-domena.pl
+# Alternatywnie pełny callback URL:
 GOOGLE_REDIRECT_URI=https://twoja-domena.pl/api/auth/google/callback
 
 # Wygeneruj losowy sekret (lub zostaw puste — serwer sam zapisze go w data/.session_secret):
 SESSION_SECRET=wklej-dlugi-losowy-ciag-znakow
 
-# Ograniczenie dostępu TYLKO do wybranych adresów Gmail (oddzielonych przecinkami):
+# Ograniczenie dostępu TYLKO do wybranych adresów Gmail (gdy puste, domyślnie ALLOW_ALL_GOOGLE_ACCOUNTS=true wpuszcza zweryfikowane konta Google):
 ALLOWED_EMAILS=twoj.email@gmail.com,kolega@gmail.com
+# Ustaw false, aby zablokować logowanie gdy ALLOWED_EMAILS jest puste:
+ALLOW_ALL_GOOGLE_ACCOUNTS=true
 
 # Adres(y) email administratorów z dostępem do Panelu Administratora (statystyki + zarządzanie kontami):
 ADMIN_EMAILS=twoj.email@gmail.com
 ```
 
 > [!TIP]
-> Jeśli chcesz wpuścić **tylko siebie lub wąskie grono znajomych**, ustaw `ALLOWED_EMAILS=jan.kowalski@gmail.com,anna.nowak@gmail.com`. Każde inne konto Google zostanie zablokowane na etapie callbacku komunikatem błędu (`email_not_allowed`). Konta wpisane w `ADMIN_EMAILS` mają zawsze dostęp i widzą przycisk **Panel Admina** (ikona tarczy).
+> Domyślnie przy pustym `ALLOWED_EMAILS` ustawienie `ALLOW_ALL_GOOGLE_ACCOUNTS=true` pozwala logować się każdemu zweryfikowanemu kontu Google (z pełną izolacją danych per użytkownik). Jeśli chcesz wpuścić **tylko siebie lub wybrane konta**, ustaw `ALLOWED_EMAILS=jan.kowalski@gmail.com,anna.nowak@gmail.com` (wtedy każde inne konto jest blokowane błędem `email_not_allowed`, nawet przy `ALLOW_ALL_GOOGLE_ACCOUNTS=true`) albo ustaw `ALLOW_ALL_GOOGLE_ACCOUNTS=false`. Konta wpisane w `ADMIN_EMAILS` mają zawsze dostęp i widzą przycisk **Panel Admina** (ikona tarczy). W kontenerach Proxmox LXC konfigurację umieść w `/opt/elektryk-sep/.env` (`chmod 600`, właściciel `root:root`) — unit `elektryk-sep.service` wczytuje ją przez `EnvironmentFile=-/opt/elektryk-sep/.env`.
 
 3. Uruchom kontener z mapowaniem portu `8080` i wolumenem `./data:/app/data`:
 
@@ -244,7 +247,7 @@ docker compose ps
 ```
 
 4. **Konfiguracja HTTPS (Reverse Proxy na mikr.us)**:
-   Google OAuth wymaga połączenia **HTTPS** dla domen publicznych (poza `localhost`). Kontener uruchamia Uvicorn z flagami `--proxy-headers --forwarded-allow-ips="*"`, dzięki czemu automatycznie wykrywa `X-Forwarded-Proto: https` i ustawia bezpieczne ciasteczka (`Secure`, `HttpOnly`, `SameSite=Lax`).
+   Google OAuth wymaga połączenia **HTTPS** dla domen publicznych (poza `localhost`). Domyślnie `docker-compose.yml` mapuje port na `127.0.0.1:8080` (`BIND_HOST=127.0.0.1`), kontener ogranicza `--forwarded-allow-ips` do `127.0.0.1` (`FORWARDED_ALLOW_IPS`), a backend ignoruje nagłówki `X-Forwarded-*` (`TRUST_PROXY_HEADERS=false`). Ustaw `APP_BASE_URL=https://twoja-domena.pl` (lub `GOOGLE_REDIRECT_URI`) w `.env`, aby bezpiecznie wymusić `https://` i `Secure` cookies bez polegania na nagłówkach `X-Forwarded-*` (lub jawnie włącz `TRUST_PROXY_HEADERS=true`, `TRUSTED_PROXY_IPS` i `TRUSTED_HOSTS`).
 
    - **Wariant A — Caddy** *(najprostszy, automatyczny certyfikat SSL Let's Encrypt)* w `/etc/caddy/Caddyfile`:
      ```caddy
@@ -315,7 +318,7 @@ Aplikacja została zaprojektowana w architekturze modułowej, łączącej asynch
 
 ### Stała Sesja Serwerowa i Konta Google (SQLite `data/progress.db`)
 
-Aplikacja wspiera zarówno **logowanie przez Google / Gmail (OAuth 2.0 + PKCE S256)** z izolowanymi sesjami per użytkownik (`session_id = "google:{sub}"`), jak i lokalny tryb gościa (`"default"`), gdy zmienne Google OAuth nie są ustawione:
+Aplikacja domyślnie wymusza **logowanie przez Google / Gmail (OAuth 2.0 + PKCE S256)** z izolowanymi sesjami per użytkownik (`session_id = "google:{sub}"`), a dla celów lokalnych po jawnym ustawieniu `AUTH_REQUIRED=false` wspiera tryb gościa (`"default"`):
 - **Synchronizacja między urządzeniami i przeglądarkami**: Postęp w Trybie Nauki (wybrany zakres, kategoria, numer pytania i rozwiązane pytania), trwające egzaminy, historia ukończonych testów (ostatnie 50), rejestr błędów, zakładki oraz motyw zapisywane są w bazie SQLite [`data/progress.db`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/data/progress.db) w trybie WAL (`PROGRESS_DB_PATH`).
 - **Pełna izolacja kont**: Zalogowanie na różne konta Gmail gwarantuje odseparowane statystyki, błędy, zakładki i egzaminy w tabeli `users` / `session_state`.
 - **Wznawianie egzaminu**: Przerwany lub niedokończony egzamin można wznowić z innego urządzenia po zalogowaniu tym samym kontem Google dokładnie na tym samym pytaniu, z zachowanymi odpowiedziami, flagami i pozostałym czasem.
@@ -330,7 +333,7 @@ Aplikacja wspiera zarówno **logowanie przez Google / Gmail (OAuth 2.0 + PKCE S2
   - [`ct-elektryk-sep.sh`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/deploy/proxmox-lxc/ct-elektryk-sep.sh) – Skrypt dla głównego terminala hosta Proxmox VE (tworzenie nieuprzywilejowanego LXC Debian 12 + automatyczna instalacja aplikacji, tryb `whiptail` oraz `--default`).
   - [`install.sh`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/deploy/proxmox-lxc/install.sh) – Instalator LXC (Debian 12 / Ubuntu) z konfiguracją `elektryk`, `.venv`, globalnej komendy `update` i usług `systemd`.
   - [`update.sh`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/deploy/proxmox-lxc/update.sh) – Skrypt aktualizacji z GitHuba z bezpiecznym backupem `data/progress.db` do `data/backups/` i kontrolą zdrowia.
-  - [`elektryk-sep.service`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/deploy/proxmox-lxc/elektryk-sep.service), [`elektryk-sep-update.service`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/deploy/proxmox-lxc/elektryk-sep-update.service), [`elektryk-sep-update.timer`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/deploy/proxmox-lxc/elektryk-sep-update.timer) – Unity i timer `systemd` (co 15 min).
+  - [`elektryk-sep.service`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/deploy/proxmox-lxc/elektryk-sep.service), [`elektryk-sep-update.service`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/deploy/proxmox-lxc/elektryk-sep-update.service), [`elektryk-sep-update.timer`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/deploy/proxmox-lxc/elektryk-sep-update.timer) – Unit usługi aplikacji oraz opcjonalne (domyślnie wyłączone) unity ręcznej/okresowej aktualizacji `systemd`.
 - [`Dockerfile`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/Dockerfile) – Wieloetapowy (`multi-stage`) bezpieczny obraz bazowy `python:3.12-slim`, uruchamiany na koncie `appuser` (UID 10001).
 - [`docker-compose.yml`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/docker-compose.yml) – Konfiguracja orkiestracji kontenera, mapowanie portu `8080:8080`, przekazywanie zmiennych `.env`, wolumen `./data:/app/data` oraz `healthcheck` pingujący `/api/health`.
 - [`.env.example`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/.env.example) – Szablon zmiennych środowiskowych (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `SESSION_SECRET`, `ALLOWED_EMAILS`, `AUTH_REQUIRED`, `ALLOWED_ORIGINS`).
@@ -343,7 +346,7 @@ Aplikacja wspiera zarówno **logowanie przez Google / Gmail (OAuth 2.0 + PKCE S2
 - [`backend/models.py`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/backend/models.py) – Schematy Pydantic walidujące strukturę pytań, odpowiedzi, filtrów, egzaminów i stanu sesji.
 - [`static/index.html`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/static/index.html) – Główny szablon SPA (wolny od skryptów inline oraz atrybutów `onclick=` / `oninput=`).
 - [`static/app.js`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/static/app.js) oraz `static/js/` – Modułowa logika kliencka ES Modules (`utils.js`, `storage.js`, `components.js`, widoki) z delegacją zdarzeń i synchronizacją `/api/session`.
-- `static/vendor/lucide.min.js` & `static/tailwind-config.js` – Lokalnie hostowane ikony Lucide (działające w pełni offline) oraz zewnętrzna konfiguracja Tailwind CSS zgodna ze ścisłym CSP.
+- `static/vendor/lucide.min.js` & `static/css/tailwind.css` – Lokalnie hostowane ikony Lucide (działające w pełni offline) oraz skompilowany statyczny arkusz stylów Tailwind CSS (zbudowany z `tailwind.config.js` i `tailwind.input.css` bez zewnętrznego CDN JS).
 - [`static/style.css`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/static/style.css) – Dedykowane style, animacje i motywy (Light/Dark).
 - [`requirements.txt`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/requirements.txt) & [`requirements-dev.txt`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/requirements-dev.txt) – Rozdzielone zależności produkcyjne (`fastapi`, `uvicorn`, `pydantic`, `httpx`) i testowe (`pytest`).
 - `tests/` – Zestaw **89 testów automatycznych** `pytest`:
@@ -577,9 +580,9 @@ Zakres weryfikowany przez testy:
 ## 🔒 Bezpieczeństwo i Dobra Praktyka Konteneryzacji
 
 1. **Użytkownik nieuprzywilejowany (`non-root`)**: Kontener tworzy dedykowaną grupę i użytkownika `appuser` (UID 10001, GID 10001) bez uprawnień roota w systemie hosta (`USER appuser`).
-2. **Minimalizacja powierzchni ataku i gotowe pakiety**: Zastosowano `python:3.12-slim` oraz wieloetapowe budowanie (`multi-stage build`) z samymi zależnościami produkcyjnymi (`requirements.txt`), bez narzędzi kompilacyjnych w obrazie końcowym. Flagi `--proxy-headers --forwarded-allow-ips="*"` zapewniają poprawne rozpoznawanie `https` za reverse proxy na mikr.us.
-3. **Ścisła polityka CSP i brak inline JS**: Aplikacja wymusza nagłówki `Content-Security-Policy` (bez `'unsafe-inline'` w `script-src`, z `img-src` rozszerzonym o `https://lh3.googleusercontent.com` dla awatarów Google), `Permissions-Policy`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` oraz `Referrer-Policy`. Wszystkie zdarzenia UI obsługiwane są poprzez delegację zdarzeń (`data-action`), bez atrybutów `onclick=` ani skryptów inline.
-4. **Lokalne zasoby i praca offline**: Biblioteka ikon Lucide (`static/vendor/lucide.min.js`) jest hostowana lokalnie w kontenerze, co eliminuje zewnętrzne zależności `@latest` i umożliwia korzystanie z ikon bez dostępu do sieci zewnętrznej.
+2. **Minimalizacja powierzchni ataku i gotowe pakiety**: Zastosowano `python:3.12-slim` oraz wieloetapowe budowanie (`multi-stage build`) z samymi zależnościami produkcyjnymi (`requirements.txt`), bez narzędzi kompilacyjnych w obrazie końcowym. `docker-compose.yml` wiąże domyślnie `127.0.0.1:8080`, Uvicorn ogranicza `--forwarded-allow-ips` do `127.0.0.1` (`FORWARDED_ALLOW_IPS`), a aplikacja ignoruje niezaufane nagłówki `X-Forwarded-*` bez jawnej konfiguracji (`APP_BASE_URL` / `TRUST_PROXY_HEADERS` + `TRUSTED_HOSTS`).
+3. **Ścisła polityka CSP i brak inline JS/CSS**: Aplikacja wymusza nagłówki `Content-Security-Policy` (`script-src 'self'` bez zewnętrznych skryptów CDN ani `'unsafe-inline'`, `style-src` bez `'unsafe-inline'`, z `img-src` rozszerzonym o `https://lh3.googleusercontent.com` dla awatarów Google), `Permissions-Policy`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` oraz `Referrer-Policy`. Wszystkie zdarzenia UI obsługiwane są poprzez delegację zdarzeń (`data-action`), bez atrybutów `onclick=`, `style=` ani skryptów inline.
+4. **Lokalne zasoby i praca offline**: Biblioteka ikon Lucide (`static/vendor/lucide.min.js`) oraz skompilowany plik stylów Tailwind CSS (`static/css/tailwind.css`) są hostowane lokalnie w kontenerze, co eliminuje zewnętrzne zależności JS CDN i umożliwia pełne działanie stylów oraz ikon bez dostępu do sieci zewnętrznej.
 5. **Walidacja po stronie serwera i bezpieczny CORS**: Serwer weryfikuje poprawność odpowiedzi w Trybie Nauki i na egzaminie na podstawie bazy `data/questions.json` (ignorując próby sfałszowania wyniku po stronie klienta), ogranicza rozmiar payloadów (np. limit 256 KB dla `/api/session/active-exam`) oraz domyślnie blokuje obcy CORS (opcjonalna konfiguracja przez zmienną środowiskową `ALLOWED_ORIGINS`).
 6. **Wbudowany Healthcheck**: Instrukcja `HEALTHCHECK` w `Dockerfile` i `docker-compose.yml` regularnie odpytuje endpoint `/api/health`, zapewniając automatyczne wykrywanie awarii przez orkiestratory (Docker Compose, Kubernetes).
 7. **Trwałość danych między urządzeniami**: Stała sesja serwerowa zapisuje postęp w lokalnej bazie SQLite (`data/progress.db`, domyślnie montowanej przez wolumen `./data:/app/data`), bez przesyłania danych do usług zewnętrznych. `localStorage` pełni rolę lokalnego cache awaryjnego.

@@ -43,11 +43,15 @@ export function renderStatsViewPanel({ stats, mistakes, history, categories, uni
               <span class="text-slate-500 font-mono">${catAcc}% (${catStat.correct}/${catStat.answered})</span>
             </div>
             <div class="w-full bg-slate-200 dark:bg-slate-800 h-2 rounded-full overflow-hidden">
-              <div class="progress-fill bg-blue-600 h-full rounded-full" style="width: ${catAcc}%"></div>
+              <div class="progress-fill bg-blue-600 h-full rounded-full w-0" data-progress-width="${catAcc}"></div>
             </div>
           </div>
         `;
       }).join('');
+      categoryBarsEl.querySelectorAll('[data-progress-width]').forEach((bar) => {
+        const pct = Math.max(0, Math.min(100, Number(bar.dataset.progressWidth) || 0));
+        bar.style.width = `${pct}%`;
+      });
     }
   }
 

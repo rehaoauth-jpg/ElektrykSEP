@@ -7,8 +7,104 @@ export const KEYS = {
   MISTAKES: 'sep_2026_mistakes',
   BOOKMARKS: 'sep_2026_bookmarks',
   STATS: 'sep_2026_stats',
-  THEME: 'sep_2026_theme'
+  THEME: 'sep_2026_theme',
+  OWNER: 'sep_2026_owner'
 };
+
+export const CSRF_COOKIE_NAME = 'elektryk_csrf';
+export const CSRF_HEADER_NAME = 'X-CSRF-Token';
+
+export function getCsrfToken() {
+  try {
+    if (typeof document === 'undefined' || !document.cookie) return '';
+    const pairs = document.cookie.split(';');
+    for (const rawPair of pairs) {
+      const idx = rawPair.indexOf('=');
+      if (idx <= 0) continue;
+      if (rawPair.slice(0, idx).trim() === CSRF_COOKIE_NAME) {
+        return decodeURIComponent(rawPair.slice(idx + 1).trim());
+      }
+    }
+    return '';
+  } catch (e) {
+    return '';
+  }
+}
+
+export function buildMutationHeaders(extraHeaders = {}, includeJsonContentType = true) {
+  const headers = { ...extraHeaders };
+  if (includeJsonContentType && !('Content-Type' in headers) && !('content-type' in headers)) {
+    headers['Content-Type'] = 'application/json';
+  }
+  const csrfToken = getCsrfToken();
+  if (csrfToken && !('X-CSRF-Token' in headers) && !('x-csrf-token' in headers)) {
+    headers[CSRF_HEADER_NAME] = csrfToken;
+  }
+  return headers;
+}
+
+const SCOPED_PROGRESS_BASES = [KEYS.MISTAKES, KEYS.BOOKMARKS, KEYS.STATS, KEYS.OWNER];
+
+export function getScopedStorageKey(baseKey, userId = null) {
+  const cleanId = userId ? String(userId).trim() : '';
+  if (!cleanId || cleanId === 'default' || baseKey === KEYS.THEME) {
+    return baseKey;
+  }
+  return `${baseKey}::${cleanId}`;
+}
+
+function listLocalStorageKeys() {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return [];
+    const keys = [];
+    for (let i = 0; i < window.localStorage.length; i += 1) {
+      const k = window.localStorage.key(i);
+      if (k) keys.push(k);
+    }
+    return keys;
+  } catch (e) {
+    return [];
+  }
+}
+
+export function clearSessionStorage(preserveTheme = true) {
+  for (const baseKey of SCOPED_PROGRESS_BASES) {
+    safeStorageRemove(baseKey);
+  }
+  for (const k of listLocalStorageKeys()) {
+    if (SCOPED_PROGRESS_BASES.some(base => k === base || k.startsWith(`${base}::`))) {
+      safeStorageRemove(k);
+    }
+  }
+  if (!preserveTheme) {
+    safeStorageRemove(KEYS.THEME);
+  }
+}
+
+export function clearForeignSessionStorage(activeUserId = null) {
+  const cleanId = activeUserId ? String(activeUserId).trim() : '';
+  if (!cleanId || cleanId === 'default') {
+    for (const k of listLocalStorageKeys()) {
+      if (SCOPED_PROGRESS_BASES.some(base => k.startsWith(`${base}::`))) {
+        safeStorageRemove(k);
+      }
+    }
+    return;
+  }
+
+  for (const baseKey of SCOPED_PROGRESS_BASES) {
+    safeStorageRemove(baseKey);
+  }
+  const allowedSuffix = `::${cleanId}`;
+  for (const k of listLocalStorageKeys()) {
+    if (
+      SCOPED_PROGRESS_BASES.some(base => k.startsWith(`${base}::`)) &&
+      !k.endsWith(allowedSuffix)
+    ) {
+      safeStorageRemove(k);
+    }
+  }
+}
 
 export function safeStorageSet(key, value) {
   try {
@@ -26,9 +122,9 @@ export function safeStorageRemove(key) {
   }
 }
 
-export function readLocalMistakes() {
+export function readLocalMistakes(userId = null) {
   try {
-    const raw = window.localStorage.getItem(KEYS.MISTAKES);
+    const raw = window.localStorage.getItem(getScopedStorageKey(KEYS.MISTAKES, userId));
     if (!raw) return {};
     const parsed = JSON.parse(raw);
     if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
@@ -41,9 +137,9 @@ export function readLocalMistakes() {
   }
 }
 
-export function readLocalBookmarks() {
+export function readLocalBookmarks(userId = null) {
   try {
-    const raw = window.localStorage.getItem(KEYS.BOOKMARKS);
+    const raw = window.localStorage.getItem(getScopedStorageKey(KEYS.BOOKMARKS, userId));
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (Array.isArray(parsed)) {
@@ -56,7 +152,7 @@ export function readLocalBookmarks() {
   }
 }
 
-export function readLocalStats() {
+export function readLocalStats(userId = null) {
   const defaults = {
     totalAnswered: 0,
     totalCorrect: 0,
@@ -65,7 +161,7 @@ export function readLocalStats() {
     categories: {}
   };
   try {
-    const raw = window.localStorage.getItem(KEYS.STATS);
+    const raw = window.localStorage.getItem(getScopedStorageKey(KEYS.STATS, userId));
     if (!raw) return defaults;
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return defaults;
@@ -106,10 +202,14 @@ export function createSessionApi({ onSyncStatusChange, onUnauthorized } = {}) {
   async function requestJson(url, options = {}) {
     setStatus('saving');
     try {
+      const method = String(options.method || 'GET').toUpperCase();
+      const headers = (method === 'GET' || method === 'HEAD')
+        ? { ...(options.headers || {}) }
+        : buildMutationHeaders(options.headers || {}, true);
       const res = await fetch(url, {
         credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
-        ...options
+        ...options,
+        headers
       });
       if (res.status === 401) {
         setStatus('offline');
@@ -160,12 +260,12 @@ export function createSessionApi({ onSyncStatusChange, onUnauthorized } = {}) {
           cache: 'no-store'
         });
         if (!res.ok) {
-          return { authenticated: false, auth_required: false, google_enabled: false, user: null };
+          return { authenticated: false, auth_required: true, google_enabled: false, user: null };
         }
         return await res.json();
       } catch (e) {
         console.warn('Auth check /api/auth/me unavailable:', e);
-        return { authenticated: false, auth_required: false, google_enabled: false, user: null };
+        return { authenticated: false, auth_required: true, google_enabled: false, user: null };
       }
     },
 
@@ -173,7 +273,8 @@ export function createSessionApi({ onSyncStatusChange, onUnauthorized } = {}) {
       try {
         const res = await fetch('/api/auth/logout', {
           method: 'POST',
-          credentials: 'same-origin'
+          credentials: 'same-origin',
+          headers: buildMutationHeaders({}, false)
         });
         return res.ok;
       } catch (e) {
@@ -201,7 +302,8 @@ export function createSessionApi({ onSyncStatusChange, onUnauthorized } = {}) {
     async resetAdminUser(userId) {
       const res = await fetch(`/api/admin/users/${encodeURIComponent(String(userId))}/reset`, {
         method: 'POST',
-        credentials: 'same-origin'
+        credentials: 'same-origin',
+        headers: buildMutationHeaders({}, true)
       });
       if (!res.ok) {
         if (res.status === 401 && typeof onUnauthorized === 'function') {
@@ -216,7 +318,8 @@ export function createSessionApi({ onSyncStatusChange, onUnauthorized } = {}) {
     async deleteAdminUser(userId) {
       const res = await fetch(`/api/admin/users/${encodeURIComponent(String(userId))}`, {
         method: 'DELETE',
-        credentials: 'same-origin'
+        credentials: 'same-origin',
+        headers: buildMutationHeaders({}, false)
       });
       if (!res.ok) {
         if (res.status === 401 && typeof onUnauthorized === 'function') {

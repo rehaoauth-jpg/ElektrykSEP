@@ -7,9 +7,8 @@
   <meta name="description" content="Nowoczesna aplikacja przygotowująca do państwowego egzaminu kwalifikacyjnego SEP Grupa 1 (Eksploatacja i Dozór) na rok 2026. Tryb nauki, symulacja egzaminu 20 min, trening błędów i baza wiedzy.">
   <meta name="theme-color" content="#2563eb">
 
-  <!-- Tailwind CSS CDN + External Config (CSP-compliant, zero inline scripts) -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script src="/static/tailwind-config.js"></script>
+  <!-- Local Compiled Tailwind CSS (zero external CDN scripts, strict CSP compliant) -->
+  <link rel="stylesheet" href="/static/css/tailwind.css">
 
   <!-- Local Lucide Icons (offline-ready, no external CDN dependency) -->
   <script src="/static/vendor/lucide.min.js"></script>
@@ -159,7 +158,7 @@
                 <span>Logowanie Google nie jest jeszcze skonfigurowane</span>
               </p>
               <p class="leading-relaxed">
-                Aby włączyć logowanie kontem Gmail, uzupełnij zmienne <code class="font-mono font-semibold">GOOGLE_CLIENT_ID</code> i <code class="font-mono font-semibold">GOOGLE_CLIENT_SECRET</code> w pliku <code class="font-mono font-semibold">.env</code> na serwerze i zrestartuj kontener.
+                Logowanie przez konto Google nie zostało jeszcze aktywowane przez administratora serwera.
               </p>
             </div>
 
@@ -209,7 +208,7 @@
             <div class="text-right">
               <div id="demo-progress-counter" class="text-xs font-bold text-slate-700 dark:text-slate-300">Pytanie demo 0 z 5</div>
               <div class="w-28 sm:w-32 bg-slate-200 dark:bg-slate-700 h-2 rounded-full overflow-hidden mt-1">
-                <div id="demo-progress-bar" class="progress-fill bg-blue-600 h-full rounded-full" style="width: 0%"></div>
+                <div id="demo-progress-bar" class="progress-fill bg-blue-600 h-full rounded-full w-0"></div>
               </div>
             </div>
             <button type="button" id="btn-reload-demo" data-action="reload-demo" class="px-3.5 py-2 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold shadow-sm transition inline-flex items-center gap-1.5" title="Wylosuj nowy zestaw pytań demo">
@@ -409,7 +408,7 @@
           <div class="text-right">
             <div id="learn-progress-counter" class="text-xs font-bold text-slate-700 dark:text-slate-300">Pytanie 0 z 0</div>
             <div class="w-28 sm:w-36 bg-slate-200 dark:bg-slate-700 h-2 rounded-full overflow-hidden mt-1">
-              <div id="learn-progress-bar" class="progress-fill bg-blue-600 h-full rounded-full" style="width: 0%"></div>
+              <div id="learn-progress-bar" class="progress-fill bg-blue-600 h-full rounded-full w-0"></div>
             </div>
           </div>
           <button type="button" data-action="random-learn-question" title="Wylosuj inne pytanie" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 transition">
@@ -901,8 +900,8 @@
 
         <!-- Admin Configuration Hint -->
         <div class="rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/60 p-4 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-          <p class="font-bold text-slate-800 dark:text-slate-100 mb-1">Zarządzanie rolą administratora na serwerze</p>
-          <p>Uprawnienia administratora nadaje zmienna <code class="font-mono font-semibold">ADMIN_EMAILS</code> w pliku <code class="font-mono font-semibold">.env</code> (oddzielone przecinkami adresy Gmail). Usunięcie konta w tym panelu kasuje profil oraz wszystkie postępy z bazy <code class="font-mono font-semibold">data/progress.db</code> i natychmiast unieważnia sesję tego użytkownika.</p>
+          <p class="font-bold text-slate-800 dark:text-slate-100 mb-1">Zarządzanie rolą administratora</p>
+          <p>Uprawnienia administratora są konfigurowane po stronie serwera. Usunięcie konta w tym panelu trwale kasuje profil oraz zapisane postępy użytkownika i natychmiast unieważnia jego sesję.</p>
         </div>
       </div>
     </section>

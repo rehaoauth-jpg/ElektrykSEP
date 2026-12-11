@@ -4,6 +4,7 @@ stored via backend/database.py and exposed through /api/session endpoints.
 All tests run against an isolated temporary SQLite database (PROGRESS_DB_PATH).
 """
 
+from contextlib import contextmanager
 import sqlite3
 from pathlib import Path
 from typing import Any, Dict, List
@@ -11,15 +12,26 @@ from typing import Any, Dict, List
 import pytest
 from fastapi.testclient import TestClient
 
-from backend import database
+from backend import auth, database
 from backend.main import app, load_questions_data
+
+
+@contextmanager
+def _csrf_client():
+    with TestClient(app) as c:
+        c.get("/api/auth/me")
+        csrf_tok = c.cookies.get(auth.CSRF_COOKIE_NAME)
+        assert csrf_tok
+        c.headers[auth.CSRF_HEADER_NAME] = csrf_tok
+        yield c
 
 
 @pytest.fixture
 def isolated_db(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """Point PROGRESS_DB_PATH to an isolated temporary SQLite file for each test."""
+    """Point PROGRESS_DB_PATH to an isolated temporary SQLite file with explicit local guest mode."""
     db_path = tmp_path / "test_progress.db"
     monkeypatch.setenv("PROGRESS_DB_PATH", str(db_path))
+    monkeypatch.setenv("AUTH_REQUIRED", "false")
     database.init_db()
     return db_path
 
@@ -45,7 +57,7 @@ def test_sqlite_isolated_db_and_initial_session(isolated_db: Path):
     finally:
         conn.close()
 
-    with TestClient(app) as client:
+    with _csrf_client() as client:
         resp = client.get("/api/session")
         assert resp.status_code == 200
         data = resp.json()
@@ -81,7 +93,7 @@ def test_sqlite_isolated_db_and_initial_session(isolated_db: Path):
 
 def test_learn_position_and_validation(isolated_db: Path):
     """Verify PUT /api/session/learn-position persists filters and validates input."""
-    with TestClient(app) as client_device_a:
+    with _csrf_client() as client_device_a:
         resp = client_device_a.put(
             "/api/session/learn-position",
             json={
@@ -113,7 +125,7 @@ def test_learn_position_and_validation(isolated_db: Path):
         assert bad_idx.status_code == 400
 
     # Read from separate TestClient (simulating another browser/device)
-    with TestClient(app) as client_device_b:
+    with _csrf_client() as client_device_b:
         resumed = client_device_b.get("/api/session").json()
         assert resumed["learn_state"]["scope"] == "E"
         assert resumed["learn_state"]["category"] == "Wyłączniki RCD"
@@ -133,7 +145,7 @@ def test_learn_answer_updates_answered_map_stats_and_mistakes(isolated_db: Path)
         if str(opt["id"]) != str(q_err["correct_option_id"])
     )
 
-    with TestClient(app) as client:
+    with _csrf_client() as client:
         # 1) Correct answer (let backend verify correctness from questions.json)
         r1 = client.post(
             "/api/session/learn-answer",
@@ -170,7 +182,7 @@ def test_learn_answer_updates_answered_map_stats_and_mistakes(isolated_db: Path)
 
 def test_mistakes_and_bookmarks_persist_across_clients(isolated_db: Path):
     """Simulate Device A mutating mistakes/bookmarks and Device B reading & modifying them."""
-    with TestClient(app) as device_a:
+    with _csrf_client() as device_a:
         # Single mistake add (twice to check count increment)
         r = device_a.post("/api/session/mistakes/10")
         assert r.status_code == 200
@@ -203,7 +215,7 @@ def test_mistakes_and_bookmarks_persist_across_clients(isolated_db: Path):
         assert b2.json()["bookmarks"] == ["5", "12"]
 
     # New TestClient instance simulating Device B
-    with TestClient(app) as device_b:
+    with _csrf_client() as device_b:
         state_b = device_b.get("/api/session").json()
         assert state_b["is_empty"] is False
         assert set(state_b["mistakes"].keys()) == {"10", "11", "12"}
@@ -259,7 +271,7 @@ def test_active_exam_resume_and_complete_across_devices(isolated_db: Path):
     }
 
     # Device A starts and saves an in-progress exam
-    with TestClient(app) as device_a:
+    with _csrf_client() as device_a:
         put_resp = device_a.put("/api/session/active-exam", json={"active_exam": active_payload})
         assert put_resp.status_code == 200
         state_a = put_resp.json()
@@ -269,7 +281,7 @@ def test_active_exam_resume_and_complete_across_devices(isolated_db: Path):
         assert state_a["is_empty"] is False
 
     # Device B loads session and sees unfinished exam, updates progress via POST (sendBeacon compat)
-    with TestClient(app) as device_b:
+    with _csrf_client() as device_b:
         session_b = device_b.get("/api/session").json()
         assert session_b["active_exam"] is not None
         assert session_b["active_exam"]["currentIndex"] == 2
@@ -330,7 +342,7 @@ def test_active_exam_resume_and_complete_across_devices(isolated_db: Path):
 
 def test_active_exam_clear_and_invalid_complete_scope(isolated_db: Path):
     """Verify active_exam can be explicitly cleared and invalid scope returns 400."""
-    with TestClient(app) as client:
+    with _csrf_client() as client:
         r_set = client.put("/api/session/active-exam", json={"examId": "temp", "scope": "ALL"})
         assert r_set.status_code == 200
         assert r_set.json()["active_exam"]["examId"] == "temp"
@@ -367,7 +379,7 @@ def test_session_import_only_when_empty(isolated_db: Path):
         "theme": "dark",
     }
 
-    with TestClient(app) as client:
+    with _csrf_client() as client:
         # First import on empty DB succeeds
         resp1 = client.post("/api/session/import", json=migration_payload)
         assert resp1.status_code == 200
@@ -404,7 +416,7 @@ def test_theme_stats_reset_and_history_clear(isolated_db: Path):
     questions = _sample_questions(2)
     answers = {str(q["id"]): str(q["correct_option_id"]) for q in questions}
 
-    with TestClient(app) as client:
+    with _csrf_client() as client:
         # Theme update and validation
         t1 = client.put("/api/session/theme", json={"theme": "dark"})
         assert t1.status_code == 200

@@ -1,5 +1,9 @@
+# OPCJONALNY TIMER SYSTEMD (DOMYŚLNIE WYŁĄCZONY):
+# Ze względów bezpieczeństwa (niezweryfikowany git pull + pip install jako root)
+# timer NIE jest instalowany ani uruchamiany automatycznie przez install.sh.
+# Wymaga jawnego ręcznego włączenia przez administratora po zaufaniu upstreamowi i podpisom.
 [Unit]
-Description=Elektryk SEP G1 - Cykliczne sprawdzanie aktualizacji na GitHubie (co 15 min)
+Description=Elektryk SEP G1 - Opcjonalne cykliczne sprawdzanie aktualizacji (domyślnie wyłączone)
 
 [Timer]
 OnBootSec=2min

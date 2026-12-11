@@ -1,5 +1,9 @@
+# OPCJONALNA JEDNOSTKA (DOMYŚLNIE WYŁĄCZONA):
+# Nie jest instalowana ani włączana przez install.sh / ct-elektryk-sep.sh.
+# Uruchamia update.sh jako root (git pull + pip install) — włączaj wyłącznie
+# ręcznie, jeśli w pełni ufasz repozytorium źródłowemu i weryfikujesz podpisy commitów/tagów.
 [Unit]
-Description=Elektryk SEP G1 - Automatyczna aktualizacja z GitHuba
+Description=Elektryk SEP G1 - Opcjonalna aktualizacja z GitHuba (domyślnie wyłączona)
 After=network-online.target
 Wants=network-online.target
 

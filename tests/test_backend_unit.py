@@ -1,6 +1,7 @@
 import json
 import pytest
 from fastapi.testclient import TestClient
+from backend import auth
 from backend.main import app, load_questions_data
 import backend.main as main_module
 
@@ -87,6 +88,14 @@ def setup_mock_data(monkeypatch, tmp_path):
     monkeypatch.setattr(main_module, "_questions_cache", MOCK_QUESTIONS)
     monkeypatch.setattr(main_module, "load_questions_data", lambda: MOCK_QUESTIONS)
     monkeypatch.setenv("PROGRESS_DB_PATH", str(tmp_path / "test_progress.db"))
+    monkeypatch.setenv("AUTH_REQUIRED", "false")
+    client.get("/api/auth/me")
+    csrf_tok = client.cookies.get(auth.CSRF_COOKIE_NAME)
+    assert csrf_tok
+    client.headers[auth.CSRF_HEADER_NAME] = csrf_tok
+    yield
+    client.cookies.clear()
+    client.headers.pop(auth.CSRF_HEADER_NAME, None)
 
 
 def test_health():
@@ -230,7 +239,8 @@ def test_search_with_polish_characters():
     assert data[0]["id"] == "q1"
 
 
-def test_session_initial_and_learn_flow():
+def test_session_initial_and_learn_flow(monkeypatch):
+    monkeypatch.setenv("AUTH_REQUIRED", "false")
     # Initial state should be empty
     resp = client.get("/api/session")
     assert resp.status_code == 200
@@ -271,7 +281,8 @@ def test_session_initial_and_learn_flow():
     assert data["mistakes"]["q2"]["count"] == 1
 
 
-def test_session_mistakes_bookmarks_theme():
+def test_session_mistakes_bookmarks_theme(monkeypatch):
+    monkeypatch.setenv("AUTH_REQUIRED", "false")
     # Mistakes add / batch / delete single / delete all
     client.post("/api/session/mistakes/q1")
     resp = client.post("/api/session/mistakes/batch", json={"question_ids": ["q1", "q3"]})
@@ -305,7 +316,8 @@ def test_session_mistakes_bookmarks_theme():
     assert r_dark.json()["theme"] == "dark"
 
 
-def test_session_active_exam_and_complete_and_reset():
+def test_session_active_exam_and_complete_and_reset(monkeypatch):
+    monkeypatch.setenv("AUTH_REQUIRED", "false")
     # Save active exam
     active = {
         "examId": "exam-123",
@@ -359,7 +371,8 @@ def test_session_active_exam_and_complete_and_reset():
     assert r_clear_hist.json()["exam_history"] == []
 
 
-def test_session_import_once():
+def test_session_import_once(monkeypatch):
+    monkeypatch.setenv("AUTH_REQUIRED", "false")
     payload = {
         "stats": {"totalAnswered": 5, "totalCorrect": 4, "examsAttempted": 1, "examsPassed": 1, "categories": {}},
         "mistakes": {"q2": {"count": 1, "date": "2026-12-01T00:00:00Z", "mastered": False}},

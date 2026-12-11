@@ -6,23 +6,41 @@ services:
     image: sep-exam-app:latest
     container_name: sep_exam_app
     ports:
-      - "8080:8080"
+      - "${BIND_HOST:-127.0.0.1}:8080:8080"
     environment:
       - PYTHONUNBUFFERED=1
+      - PYTHONDONTWRITEBYTECODE=1
       - PORT=8080
       - PROGRESS_DB_PATH=/app/data/progress.db
       - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}
       - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET:-}
       - GOOGLE_REDIRECT_URI=${GOOGLE_REDIRECT_URI:-}
+      - APP_BASE_URL=${APP_BASE_URL:-}
+      - TRUST_PROXY_HEADERS=${TRUST_PROXY_HEADERS:-false}
+      - TRUSTED_PROXY_IPS=${TRUSTED_PROXY_IPS:-127.0.0.1,::1}
+      - TRUSTED_HOSTS=${TRUSTED_HOSTS:-}
+      - FORCE_HTTPS_COOKIES=${FORCE_HTTPS_COOKIES:-false}
+      - FORWARDED_ALLOW_IPS=${FORWARDED_ALLOW_IPS:-127.0.0.1}
       - SESSION_SECRET=${SESSION_SECRET:-}
       - ALLOWED_EMAILS=${ALLOWED_EMAILS:-}
       - ADMIN_EMAILS=${ADMIN_EMAILS:-}
+      - ALLOW_ALL_GOOGLE_ACCOUNTS=${ALLOW_ALL_GOOGLE_ACCOUNTS:-true}
       - AUTH_REQUIRED=${AUTH_REQUIRED:-true}
+      - ENABLE_DOCS=${ENABLE_DOCS:-false}
       - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-}
     volumes:
       # On Linux hosts, ensure ./data is writable by container UID 10001 (appuser), e.g.:
       # sudo chown -R 10001:10001 ./data
       - ./data:/app/data
+    read_only: true
+    tmpfs:
+      - "/tmp:noexec,nosuid,nodev,size=64m"
+    cap_drop:
+      - "ALL"
+    security_opt:
+      - "no-new-privileges:true"
+    mem_limit: 512m
+    pids_limit: 64
     restart: unless-stopped
     healthcheck:
       test: ["CMD-SHELL", "curl -f http://localhost:8080/api/health || exit 1"]
