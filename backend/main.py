@@ -1394,11 +1394,6 @@ async def update_learn_position(
     category_val = None
     if payload.category is not None:
         cat_clean = payload.category.strip()
-        if not cat_clean:
-            raise HTTPException(
-                status_code=400,
-                detail="Kategoria nie może być pusta.",
-            )
         if cat_clean.upper() == "ALL":
             category_val = "ALL"
         else:
@@ -1414,12 +1409,6 @@ async def update_learn_position(
                     detail=f"Nieprawidłowa kategoria '{payload.category}'.",
                 )
             category_val = matched_cat
-
-    if payload.currentIndex is not None and payload.currentIndex < 0:
-        raise HTTPException(
-            status_code=400,
-            detail="Indeks pytania (currentIndex) nie może być ujemny.",
-        )
 
     update_qid = "currentQuestionId" in payload.model_fields_set
     qid_str = str(payload.currentQuestionId).strip() if payload.currentQuestionId is not None else None

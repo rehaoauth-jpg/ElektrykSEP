@@ -293,7 +293,7 @@ def test_complete_exam_ignores_spoofed_correct_option_id(isolated_db: Path):
 
 
 def test_active_exam_rejects_oversized_payload_and_invalid_fields(isolated_db: Path):
-    """PUT /api/session/active-exam must reject >256KB with 413 and invalid fields with 400."""
+    """PUT /api/session/active-exam must reject >256KB with 413 and invalid fields with 422."""
     with TestClient(app) as c:
         _with_csrf(c)
         # 1) > 256 KB payload -> 413
@@ -312,26 +312,26 @@ def test_active_exam_rejects_oversized_payload_and_invalid_fields(isolated_db: P
         r_413 = c.put("/api/session/active-exam", json=oversized_payload)
         assert r_413.status_code == 413
 
-        # 2) Invalid scope -> 400
+        # 2) Invalid scope -> 422
         r_bad_scope = c.put(
             "/api/session/active-exam",
-            json={"examId": "bad-scope", "scope": "SUPER_ADMIN", "questions": []},
+            json={"examId": "bad-scope", "scope": "SUPER_ADMIN", "questions": [{"id": "1"}]},
         )
-        assert r_bad_scope.status_code == 400
+        assert r_bad_scope.status_code == 422
 
-        # 3) Negative currentIndex -> 400
+        # 3) Negative currentIndex -> 422
         r_bad_idx = c.put(
             "/api/session/active-exam",
-            json={"examId": "bad-idx", "scope": "E", "currentIndex": -3},
+            json={"examId": "bad-idx", "scope": "E", "questions": [{"id": "1"}], "currentIndex": -3},
         )
-        assert r_bad_idx.status_code == 400
+        assert r_bad_idx.status_code == 422
 
-        # 4) Non-positive durationSeconds -> 400
+        # 4) Non-positive durationSeconds -> 422
         r_bad_dur = c.put(
             "/api/session/active-exam",
-            json={"examId": "bad-dur", "scope": "E", "durationSeconds": 0},
+            json={"examId": "bad-dur", "scope": "E", "questions": [{"id": "1"}], "durationSeconds": 0},
         )
-        assert r_bad_dur.status_code == 400
+        assert r_bad_dur.status_code == 422
 
 
 # ============================================================================
@@ -839,7 +839,7 @@ def test_trusted_proxy_headers_enforce_proxy_ip_and_trusted_hosts(
         )
         assert r_no_allowlist.status_code == 302
         qs_fallback = parse_qs(urlparse(r_no_allowlist.headers["location"]).query)
-        assert qs_fallback["redirect_uri"] == ["http://testserver/api/auth/google/callback"]
+        assert qs_fallback["redirect_uri"] == ["https://testserver/api/auth/google/callback"]
 
 
 def test_docker_and_compose_proxy_and_bind_hardening():
@@ -1045,8 +1045,8 @@ def test_session_input_models_forbid_extra_fields(isolated_db: Path):
         ).status_code == 422
         assert c.put(
             "/api/session/active-exam",
-            json={"active_exam": {"scope": "ALL", "evilExtra": 1}},
-        ).status_code == 400
+            json={"active_exam": {"scope": "ALL", "questions": [{"id": "1"}], "evilExtra": 1}},
+        ).status_code == 422
         assert c.post(
             "/api/session/exams/complete",
             json={"scope": "ALL", "questions": [], "userAnswers": {}, "evilExtra": 1},

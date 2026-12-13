@@ -117,12 +117,12 @@ def test_learn_position_and_validation(isolated_db: Path):
         )
         assert bad_scope.status_code == 400
 
-        # Validation: negative index -> 400
+        # Validation: negative index -> 422
         bad_idx = client_device_a.put(
             "/api/session/learn-position",
             json={"currentIndex": -1},
         )
-        assert bad_idx.status_code == 400
+        assert bad_idx.status_code == 422
 
     # Read from separate TestClient (simulating another browser/device)
     with _csrf_client() as client_device_b:
@@ -341,9 +341,12 @@ def test_active_exam_resume_and_complete_across_devices(isolated_db: Path):
 
 
 def test_active_exam_clear_and_invalid_complete_scope(isolated_db: Path):
-    """Verify active_exam can be explicitly cleared and invalid scope returns 400."""
+    """Verify active_exam can be explicitly cleared and invalid complete payloads return 422/400."""
     with _csrf_client() as client:
-        r_set = client.put("/api/session/active-exam", json={"examId": "temp", "scope": "ALL"})
+        r_set = client.put(
+            "/api/session/active-exam",
+            json={"examId": "temp", "scope": "ALL", "questions": [{"id": "1"}]},
+        )
         assert r_set.status_code == 200
         assert r_set.json()["active_exam"]["examId"] == "temp"
 
@@ -355,7 +358,13 @@ def test_active_exam_clear_and_invalid_complete_scope(isolated_db: Path):
             "/api/session/exams/complete",
             json={"scope": "INVALID", "questions": [], "userAnswers": {}},
         )
-        assert r_bad.status_code == 400
+        assert r_bad.status_code == 422
+
+        r_bad_scope = client.post(
+            "/api/session/exams/complete",
+            json={"scope": "INVALID", "questions": [{"id": "1"}], "userAnswers": {}},
+        )
+        assert r_bad_scope.status_code == 400
 
 
 # ============================================================================

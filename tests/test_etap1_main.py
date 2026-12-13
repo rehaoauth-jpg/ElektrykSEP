@@ -170,9 +170,9 @@ def test_learn_position_bounds_and_category_validation(isolated_db: Path):
         oversized = {"scope": "ALL", "category": "A" * (17 * 1024)}
         assert c.put("/api/session/learn-position", json=oversized).status_code == 413
 
-        # Unknown or empty category -> 400
+        # Unknown category -> 400; empty/whitespace category -> 422 (LearnPositionUpdate min_length=1 after strip)
         assert c.put("/api/session/learn-position", json={"category": "Nieznana Kategoria"}).status_code == 400
-        assert c.put("/api/session/learn-position", json={"category": "   "}).status_code == 400
+        assert c.put("/api/session/learn-position", json={"category": "   "}).status_code == 422
 
         # Case-insensitive "all" normalizes to "ALL"
         r_all = c.put("/api/session/learn-position", json={"scope": "e", "category": "all", "currentIndex": 1})
