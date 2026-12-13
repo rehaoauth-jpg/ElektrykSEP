@@ -1,5 +1,5 @@
 from typing import Any, Dict, List, Optional, Union
-from pydantic import AliasChoices, BaseModel, ConfigDict, Field, StrictBool, StrictInt, field_validator
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, StrictBool, StrictInt, field_validator, model_validator
 
 
 class Option(BaseModel):
@@ -76,15 +76,24 @@ class LearnPositionUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     scope: Optional[str] = Field(default=None, max_length=16)
-    category: Optional[str] = Field(default=None, max_length=200)
-    currentIndex: Optional[int] = Field(
+    category: Optional[str] = Field(default=None, min_length=1, max_length=64)
+    currentIndex: Optional[StrictInt] = Field(
         default=None,
+        ge=0,
+        le=10_000,
         validation_alias=AliasChoices("currentIndex", "current_index"),
     )
     currentQuestionId: Optional[Union[str, int]] = Field(
         default=None,
         validation_alias=AliasChoices("currentQuestionId", "current_question_id"),
     )
+
+    @field_validator("category", mode="before")
+    @classmethod
+    def strip_category(cls, v: Any) -> Any:
+        if isinstance(v, str):
+            return v.strip()
+        return v
 
 
 class LearnAnswerRequest(BaseModel):
@@ -93,7 +102,7 @@ class LearnAnswerRequest(BaseModel):
     questionId: Union[str, int] = Field(
         validation_alias=AliasChoices("questionId", "question_id")
     )
-    selectedOption: Union[str, int] = Field(
+    selectedOption: Union[str, StrictInt] = Field(
         validation_alias=AliasChoices("selectedOption", "selected_option")
     )
     isCorrect: Optional[bool] = Field(
@@ -101,6 +110,19 @@ class LearnAnswerRequest(BaseModel):
         validation_alias=AliasChoices("isCorrect", "is_correct"),
     )
     category: Optional[str] = Field(default=None, max_length=200)
+
+    @field_validator("selectedOption")
+    @classmethod
+    def validate_selected_option(cls, v: Union[str, int]) -> Union[str, int]:
+        if isinstance(v, int):
+            s = str(v)
+            if not (1 <= len(s) <= 32):
+                raise ValueError("selectedOption musi mieć od 1 do 32 znaków.")
+            return v
+        s = v.strip()
+        if not (1 <= len(s) <= 32):
+            raise ValueError("selectedOption musi mieć od 1 do 32 znaków.")
+        return s
 
 
 class MistakesBatchRequest(BaseModel):
@@ -122,7 +144,7 @@ class ActiveExamPayload(BaseModel):
         validation_alias=AliasChoices("examId", "exam_id", "id"),
     )
     scope: str = Field(default="ALL", max_length=16)
-    questions: List[Dict[str, Any]] = Field(default_factory=list, max_length=100)
+    questions: List[Dict[str, Any]] = Field(..., min_length=1, max_length=100)
     currentIndex: int = Field(
         default=0,
         ge=0,
@@ -183,7 +205,7 @@ class ExamCompleteRequest(BaseModel):
         validation_alias=AliasChoices("examId", "exam_id", "id"),
     )
     scope: str = Field(default="ALL", max_length=16)
-    questions: List[Dict[str, Any]] = Field(default_factory=list, max_length=100)
+    questions: List[Dict[str, Any]] = Field(..., min_length=1, max_length=100)
     userAnswers: Dict[str, Optional[Union[str, int]]] = Field(
         default_factory=dict,
         max_length=100,
@@ -231,6 +253,12 @@ class ImportCategoryStat(BaseModel):
     answered: StrictInt = Field(default=0, ge=0, le=1_000_000)
     correct: StrictInt = Field(default=0, ge=0, le=1_000_000)
 
+    @model_validator(mode="after")
+    def validate_correct_le_answered(self) -> "ImportCategoryStat":
+        if self.correct > self.answered:
+            raise ValueError("Liczba poprawnych odpowiedzi w kategorii nie może przekraczać answered.")
+        return self
+
 
 class ImportStatsPayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -240,6 +268,19 @@ class ImportStatsPayload(BaseModel):
     examsAttempted: StrictInt = Field(default=0, ge=0, le=100_000)
     examsPassed: StrictInt = Field(default=0, ge=0, le=100_000)
     categories: Dict[str, ImportCategoryStat] = Field(default_factory=dict, max_length=50)
+
+    @model_validator(mode="after")
+    def validate_consistency(self) -> "ImportStatsPayload":
+        if self.totalCorrect > self.totalAnswered:
+            raise ValueError("totalCorrect nie może przekraczać totalAnswered.")
+        if self.examsPassed > self.examsAttempted:
+            raise ValueError("examsPassed nie może przekraczać examsAttempted.")
+        for cat_name, cat_stat in self.categories.items():
+            if cat_stat.correct > cat_stat.answered:
+                raise ValueError(
+                    f"Liczba poprawnych odpowiedzi dla kategorii '{cat_name}' nie może przekraczać answered."
+                )
+        return self
 
 
 class ImportMistakeEntry(BaseModel):
@@ -268,22 +309,49 @@ class ImportLearnStatePayload(BaseModel):
     answeredMap: Dict[str, ImportAnsweredEntry] = Field(default_factory=dict, max_length=500)
 
 
+class ImportHistoryBreakdownEntry(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    total: StrictInt = Field(default=0, ge=0, le=500)
+    correct: StrictInt = Field(default=0, ge=0, le=500)
+
+    @model_validator(mode="after")
+    def validate_correct_le_total(self) -> "ImportHistoryBreakdownEntry":
+        if self.correct > self.total:
+            raise ValueError("Liczba poprawnych odpowiedzi w breakdown nie może przekraczać total.")
+        return self
+
+
 class ImportExamHistoryEntry(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     id: Optional[str] = Field(default=None, max_length=128)
     scope: str = Field(default="ALL", max_length=16)
     score: StrictInt = Field(default=0, ge=0, le=500)
-    total: StrictInt = Field(default=0, ge=0, le=500)
+    total: StrictInt = Field(default=1, ge=1, le=500)
     percent: StrictInt = Field(default=0, ge=0, le=100)
     passed: StrictBool = False
     timeSpentSeconds: StrictInt = Field(default=0, ge=0, le=86400)
     startedAt: Optional[str] = Field(default=None, max_length=64)
     finishedAt: Optional[str] = Field(default=None, max_length=64)
-    breakdown: Optional[Dict[str, Dict[str, StrictInt]]] = Field(default=None, max_length=50)
+    breakdown: Optional[Dict[str, ImportHistoryBreakdownEntry]] = Field(default=None, max_length=50)
     questions: Optional[List[Dict[str, Any]]] = Field(default=None, max_length=100)
     questionIds: Optional[List[Union[str, StrictInt]]] = Field(default=None, max_length=100)
     userAnswers: Dict[str, Optional[Union[str, int]]] = Field(default_factory=dict, max_length=100)
+
+    @field_validator("scope")
+    @classmethod
+    def validate_scope(cls, v: str) -> str:
+        s = str(v).strip().upper()
+        if s not in {"E", "D", "ALL"}:
+            raise ValueError(f"Nieprawidłowy zakres '{v}'. Dopuszczalne wartości: E, D, ALL.")
+        return s
+
+    @model_validator(mode="after")
+    def validate_score_bounds(self) -> "ImportExamHistoryEntry":
+        if self.score > self.total:
+            raise ValueError("score nie może przekraczać total.")
+        return self
 
 
 class SessionImportRequest(BaseModel):
