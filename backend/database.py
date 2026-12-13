@@ -329,6 +329,43 @@ def _normalize_learn_state(raw: Any) -> Dict[str, Any]:
     return base
 
 
+def _filter_user_answers(
+    raw_answers: Any,
+    known_question_ids: Optional[Set[str]] = None,
+) -> Dict[str, Any]:
+    """Filters exam userAnswers map to valid non-empty (and known, if provided) question IDs."""
+    if not isinstance(raw_answers, dict):
+        return {}
+    cleaned: Dict[str, Any] = {}
+    for k, v in raw_answers.items():
+        qid = str(k).strip()
+        if not qid:
+            continue
+        if known_question_ids is not None and qid not in known_question_ids:
+            continue
+        cleaned[qid] = v
+    return cleaned
+
+
+def _normalize_breakdown(raw: Any) -> Optional[Dict[str, Dict[str, int]]]:
+    """Normalizes category breakdown counts as non-negative integers with correct <= total."""
+    if raw is None:
+        return None
+    if not isinstance(raw, dict):
+        return {}
+    normalized: Dict[str, Dict[str, int]] = {}
+    for cat_key, cat_val in raw.items():
+        cat_name = str(cat_key).strip()
+        if not cat_name or not isinstance(cat_val, dict):
+            continue
+        total = _safe_nonneg_int(cat_val.get("total"), default=0)
+        correct = _safe_nonneg_int(cat_val.get("correct"), default=0)
+        if correct > total:
+            correct = total
+        normalized[cat_name] = {"total": total, "correct": correct}
+    return normalized
+
+
 def _compact_history_entry(
     entry: Dict[str, Any],
     known_question_ids: Optional[Set[str]] = None,
@@ -354,6 +391,13 @@ def _compact_history_entry(
             for qid in compact["questionIds"]
             if str(qid).strip() and (known_question_ids is None or str(qid).strip() in known_question_ids)
         ]
+    if "userAnswers" in compact:
+        compact["userAnswers"] = _filter_user_answers(
+            compact.get("userAnswers"),
+            known_question_ids=known_question_ids,
+        )
+    if "breakdown" in compact:
+        compact["breakdown"] = _normalize_breakdown(compact.get("breakdown"))
     compact.pop("customQuestions", None)
     return compact
 
@@ -412,7 +456,11 @@ def _row_to_session_dict(
                 (session_id,),
             ).fetchone()
             if user_row is not None:
-                session_name = user_row["name"] or user_row["email"] or session_id
+                session_name = (
+                    (user_row["name"] or "").strip()
+                    or (user_row["email"] or "").strip()
+                    or session_id
+                )
 
     state = {
         "session_id": session_id,
@@ -493,7 +541,7 @@ def upsert_google_user(
     user_id = f"google:{str(sub).strip()}"
     now = utc_now_iso()
     clean_email = str(email).strip()
-    clean_name = str(name).strip() if name else clean_email
+    clean_name = (name or "").strip() or clean_email
     clean_picture = _clean_picture(picture)
 
     with _write_tx() as conn:
@@ -536,11 +584,12 @@ def upsert_google_user(
 
 def get_user_by_id(user_id: str) -> Optional[Dict[str, Any]]:
     """Fetches a user profile by user_id (e.g. 'google:12345')."""
-    if not user_id:
+    clean_id = (user_id or "").strip()
+    if not clean_id:
         return None
     with _read_conn() as conn:
         row = conn.execute(
-            "SELECT * FROM users WHERE user_id = ?", (str(user_id),)
+            "SELECT * FROM users WHERE user_id = ?", (clean_id,)
         ).fetchone()
         if row is None:
             return None
@@ -774,6 +823,13 @@ def delete_user_and_session(user_id: str) -> bool:
 
 def get_session(session_id: str = DEFAULT_SESSION_ID) -> Dict[str, Any]:
     """Reads full session state from SQLite."""
+    with _read_conn() as conn:
+        row = conn.execute(
+            "SELECT * FROM session_state WHERE session_id = ?", (session_id,)
+        ).fetchone()
+        if row is not None:
+            return _row_to_session_dict(row, conn=conn)
+
     with _write_tx() as conn:
         row = _ensure_default_row(conn, session_id)
         return _row_to_session_dict(row, conn=conn)
@@ -975,18 +1031,58 @@ def reset_stats(
         return _save_state(conn, state, session_id)
 
 
+def _reset_session_in_tx(conn: sqlite3.Connection, session_id: str) -> Dict[str, Any]:
+    """Atomically resets learning/exam progress for session_id inside _write_tx(), preserving theme."""
+    now = utc_now_iso()
+    conn.execute(
+        """
+        INSERT INTO session_state (
+            session_id, stats, mistakes, bookmarks, learn_state,
+            active_exam, exam_history, theme, updated_at
+        ) VALUES (?, ?, ?, ?, ?, NULL, ?, NULL, ?)
+        ON CONFLICT(session_id) DO UPDATE SET
+            stats = excluded.stats,
+            mistakes = excluded.mistakes,
+            bookmarks = excluded.bookmarks,
+            learn_state = excluded.learn_state,
+            active_exam = NULL,
+            exam_history = excluded.exam_history,
+            updated_at = excluded.updated_at
+        """,
+        (
+            session_id,
+            json.dumps(default_stats(), ensure_ascii=False),
+            json.dumps({}, ensure_ascii=False),
+            json.dumps([], ensure_ascii=False),
+            json.dumps(default_learn_state(), ensure_ascii=False),
+            json.dumps([], ensure_ascii=False),
+            now,
+        ),
+    )
+    row = conn.execute(
+        "SELECT * FROM session_state WHERE session_id = ?", (session_id,)
+    ).fetchone()
+    return _row_to_session_dict(row, conn=conn)
+
+
+def reset_existing_user_session(user_id: str) -> Optional[Dict[str, Any]]:
+    """Atomically verifies user existence and resets their session_state without creating orphan rows."""
+    clean_id = (user_id or "").strip()
+    if not clean_id or clean_id == DEFAULT_SESSION_ID:
+        return None
+    with _write_tx() as conn:
+        existing = conn.execute(
+            "SELECT 1 FROM users WHERE user_id = ?", (clean_id,)
+        ).fetchone()
+        if existing is None:
+            return None
+        return _reset_session_in_tx(conn, clean_id)
+
+
 def reset_session(session_id: str = DEFAULT_SESSION_ID) -> Dict[str, Any]:
     """Resets all learning/exam progress for the given session while preserving theme & user account."""
     with _write_tx() as conn:
-        row = _ensure_default_row(conn, session_id)
-        state = _row_to_session_dict(row)
-        state["stats"] = default_stats()
-        state["mistakes"] = {}
-        state["bookmarks"] = []
-        state["learn_state"] = default_learn_state()
-        state["active_exam"] = None
-        state["exam_history"] = []
-        return _save_state(conn, state, session_id)
+        return _reset_session_in_tx(conn, session_id)
 
 
 def clear_exam_history(session_id: str = DEFAULT_SESSION_ID) -> Dict[str, Any]:
@@ -1015,7 +1111,7 @@ def import_session_data(
     """One-time migration from localStorage when the server session is empty."""
     with _write_tx() as conn:
         row = _ensure_default_row(conn, session_id)
-        state = _row_to_session_dict(row)
+        state = _row_to_session_dict(row, conn=conn)
         if not state["is_empty"]:
             return state, False
 
@@ -1041,7 +1137,13 @@ def import_session_data(
                     norm_learn["currentQuestionId"] = None
             state["learn_state"] = norm_learn
         if "active_exam" in payload and isinstance(payload["active_exam"], dict):
-            state["active_exam"] = payload["active_exam"]
+            active_exam = copy.deepcopy(payload["active_exam"])
+            if "userAnswers" in active_exam:
+                active_exam["userAnswers"] = _filter_user_answers(
+                    active_exam.get("userAnswers"),
+                    known_question_ids=known_question_ids,
+                )
+            state["active_exam"] = active_exam
         if "exam_history" in payload and payload["exam_history"] is not None:
             raw_hist = _normalize_exam_history(payload["exam_history"])
             state["exam_history"] = [
