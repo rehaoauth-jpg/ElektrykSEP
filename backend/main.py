@@ -12,6 +12,7 @@ import random
 from pathlib import Path
 import threading
 import time
+import unicodedata
 from typing import Any, Dict, List, Optional, Set, Tuple
 from urllib.parse import quote
 
@@ -56,6 +57,7 @@ APP_VERSION = "1.4.0"
 VALID_SCOPES = {"E", "D", "ALL"}
 MAX_ACTIVE_EXAM_BYTES = 256 * 1024  # 256 KB
 MAX_BATCH_MISTAKES_BYTES = 64 * 1024  # 64 KB
+MAX_LEARN_PAYLOAD_BYTES = 16 * 1024  # 16 KB
 
 CSP_POLICY = (
     "default-src 'self'; "
@@ -136,9 +138,18 @@ def _hydrate_session_response(state: Dict[str, Any]) -> SessionStateResponse:
     return SessionStateResponse(**hydrated)
 
 
+def _is_require_session_secret_enabled() -> bool:
+    if hasattr(auth, "is_require_session_secret"):
+        return bool(auth.is_require_session_secret())
+    raw = os.environ.get("REQUIRE_SESSION_SECRET", "").strip().lower()
+    return raw in {"true", "1", "yes", "on"}
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Lifespan handler for FastAPI application initialization."""
+    if _is_require_session_secret_enabled():
+        auth.get_session_secret()
     if not STATIC_DIR.exists():
         STATIC_DIR.mkdir(parents=True, exist_ok=True)
     if not DATA_DIR.exists():
@@ -628,6 +639,54 @@ def get_categories(
     return result
 
 
+def _normalize_search_text(value: Any) -> str:
+    """Lowercases text and folds Unicode NFD combining marks and Polish 'ł'/'Ł'."""
+    if value is None:
+        return ""
+    decomposed = unicodedata.normalize("NFD", str(value))
+    stripped = "".join(ch for ch in decomposed if unicodedata.category(ch) != "Mn")
+    return stripped.replace("ł", "l").replace("Ł", "l").lower()
+
+
+def _extract_question_search_texts(q: Dict[str, Any]) -> List[str]:
+    """Extracts only human-facing text fields from a question dict (never JSON keys or metadata IDs)."""
+    texts: List[str] = []
+    for key in ("question", "category", "category_name", "legal_norm"):
+        val = q.get(key)
+        if isinstance(val, str) and val.strip():
+            texts.append(val)
+
+    for opt in q.get("options") or []:
+        if isinstance(opt, dict):
+            opt_text = opt.get("text")
+            if isinstance(opt_text, str) and opt_text.strip():
+                texts.append(opt_text)
+        elif isinstance(opt, str) and opt.strip():
+            texts.append(opt)
+
+    exp = q.get("explanation")
+    if isinstance(exp, str) and exp.strip():
+        texts.append(exp)
+    elif isinstance(exp, dict):
+        for exp_key in ("simple_explanation", "text", "legal_norm"):
+            exp_val = exp.get(exp_key)
+            if isinstance(exp_val, str) and exp_val.strip():
+                texts.append(exp_val)
+        wow = exp.get("why_others_wrong")
+        if isinstance(wow, str) and wow.strip():
+            texts.append(wow)
+        elif isinstance(wow, dict):
+            for wow_val in wow.values():
+                if isinstance(wow_val, str) and wow_val.strip():
+                    texts.append(wow_val)
+        elif isinstance(wow, list):
+            for wow_item in wow:
+                if isinstance(wow_item, str) and wow_item.strip():
+                    texts.append(wow_item)
+
+    return texts
+
+
 @app.get("/api/questions", response_model=List[Dict[str, Any]])
 def get_questions(
     scope: Optional[str] = Query(None, description="Scope filter: E, D, ALL"),
@@ -667,13 +726,12 @@ def get_questions(
         target_cat = category.strip().lower()
         filtered = [q for q in filtered if q.get("category", "").strip().lower() == target_cat]
 
-    # Filter by search term
+    # Filter by search term (human-facing fields only, diacritic-insensitive)
     if search:
-        term = search.strip().lower()
+        term = _normalize_search_text(search.strip())
         if term:
             def matches_search(q: Dict[str, Any]) -> bool:
-                dumped = json.dumps(q, ensure_ascii=False).lower()
-                return term in dumped
+                return any(term in _normalize_search_text(txt) for txt in _extract_question_search_texts(q))
 
             filtered = [q for q in filtered if matches_search(q)]
 
@@ -1122,18 +1180,44 @@ def post_admin_reset_user(
     ctx: SessionContext = Depends(resolve_admin_mutation_context),
 ):
     """Resets learning/exam progress for the given user while keeping their Google account."""
-    target = database.get_user_by_id(user_id)
-    if target is None:
+    if not user_id or user_id != user_id.strip():
         _audit_log(
             "admin_user_reset",
             level=logging.WARNING,
             request=request,
-            outcome="not_found",
+            outcome="invalid",
             actor_id=ctx.session_id,
             target_user_id=user_id,
+            reason="invalid_user_id",
         )
-        raise HTTPException(status_code=404, detail="Nie znaleziono użytkownika.")
-    database.reset_session(session_id=user_id)
+        raise HTTPException(status_code=400, detail="Nieprawidłowy identyfikator użytkownika.")
+
+    if hasattr(database, "reset_existing_user_session"):
+        reset_state = database.reset_existing_user_session(user_id)
+        if reset_state is None:
+            _audit_log(
+                "admin_user_reset",
+                level=logging.WARNING,
+                request=request,
+                outcome="not_found",
+                actor_id=ctx.session_id,
+                target_user_id=user_id,
+            )
+            raise HTTPException(status_code=404, detail="Nie znaleziono użytkownika.")
+    else:
+        target = database.get_user_by_id(user_id)
+        if target is None:
+            _audit_log(
+                "admin_user_reset",
+                level=logging.WARNING,
+                request=request,
+                outcome="not_found",
+                actor_id=ctx.session_id,
+                target_user_id=user_id,
+            )
+            raise HTTPException(status_code=404, detail="Nie znaleziono użytkownika.")
+        database.reset_session(session_id=user_id)
+
     _audit_log(
         "admin_user_reset",
         level=logging.INFO,
@@ -1152,6 +1236,18 @@ def delete_admin_user(
     ctx: SessionContext = Depends(resolve_admin_mutation_context),
 ):
     """Deletes the given user account and all associated session data from SQLite."""
+    if not user_id or user_id != user_id.strip():
+        _audit_log(
+            "admin_user_delete",
+            level=logging.WARNING,
+            request=request,
+            outcome="invalid",
+            actor_id=ctx.session_id,
+            target_user_id=user_id,
+            reason="invalid_user_id",
+        )
+        raise HTTPException(status_code=400, detail="Nieprawidłowy identyfikator użytkownika.")
+
     if user_id == ctx.session_id:
         _audit_log(
             "admin_user_delete",
@@ -1215,11 +1311,23 @@ def _validate_and_project_exam_questions(
     raw_questions: List[Any],
     q_lookup: Dict[str, Dict[str, Any]],
 ) -> List[Dict[str, Any]]:
+    if not raw_questions:
+        raise HTTPException(
+            status_code=422,
+            detail="Egzamin musi zawierać co najmniej jedno pytanie.",
+        )
     projected: List[Dict[str, Any]] = []
+    seen_ids: Set[str] = set()
     for raw_q in raw_questions:
         if not isinstance(raw_q, dict) or raw_q.get("id") is None:
             raise HTTPException(status_code=400, detail="Nieprawidłowa struktura pytania w egzaminie.")
-        _, ref_q = _require_known_question(raw_q.get("id"), q_lookup)
+        qid_str, ref_q = _require_known_question(raw_q.get("id"), q_lookup)
+        if qid_str in seen_ids:
+            raise HTTPException(
+                status_code=422,
+                detail="Egzamin nie może zawierać zduplikowanych pytań.",
+            )
+        seen_ids.add(qid_str)
         projected.append(dict(ref_q))
     return projected
 
@@ -1259,15 +1367,21 @@ async def _parse_bounded_model(
     try:
         return model_cls.model_validate(parsed)
     except ValidationError:
-        raise HTTPException(status_code=422, detail="Nieprawidłowe dane wejściowe.")
+        raise HTTPException(status_code=422, detail="Nieprawidłowe dane żądania.")
 
 
 @app.put("/api/session/learn-position", response_model=SessionStateResponse)
-def update_learn_position(
-    payload: LearnPositionUpdate,
+async def update_learn_position(
+    request: Request,
     ctx: SessionContext = Depends(resolve_session_mutation_context),
 ) -> SessionStateResponse:
     """Updates learn mode filters (scope, category) and current question position."""
+    payload: LearnPositionUpdate = await _parse_bounded_model(
+        request,
+        LearnPositionUpdate,
+        max_bytes=MAX_LEARN_PAYLOAD_BYTES,
+        size_error_detail="Przekroczono maksymalny dozwolony rozmiar danych nauki (16 KB).",
+    )
     scope_val = None
     if payload.scope is not None:
         scope_val = payload.scope.strip().upper()
@@ -1276,6 +1390,30 @@ def update_learn_position(
                 status_code=400,
                 detail=f"Nieprawidłowy zakres '{payload.scope}'. Dopuszczalne wartości: E, D, ALL.",
             )
+
+    category_val = None
+    if payload.category is not None:
+        cat_clean = payload.category.strip()
+        if not cat_clean:
+            raise HTTPException(
+                status_code=400,
+                detail="Kategoria nie może być pusta.",
+            )
+        if cat_clean.upper() == "ALL":
+            category_val = "ALL"
+        else:
+            valid_categories = {
+                str(q.get("category")).strip().lower(): str(q.get("category")).strip()
+                for q in load_questions_data()
+                if q.get("category") and str(q.get("category")).strip()
+            }
+            matched_cat = valid_categories.get(cat_clean.lower())
+            if matched_cat is None:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Nieprawidłowa kategoria '{payload.category}'.",
+                )
+            category_val = matched_cat
 
     if payload.currentIndex is not None and payload.currentIndex < 0:
         raise HTTPException(
@@ -1293,7 +1431,7 @@ def update_learn_position(
 
     state = database.update_learn_position(
         scope=scope_val,
-        category=payload.category,
+        category=category_val,
         current_index=payload.currentIndex,
         current_question_id=qid_str,
         update_question_id=update_qid,
@@ -1303,21 +1441,41 @@ def update_learn_position(
 
 
 @app.post("/api/session/learn-answer", response_model=SessionStateResponse)
-def post_learn_answer(
-    payload: LearnAnswerRequest,
+async def post_learn_answer(
+    request: Request,
     ctx: SessionContext = Depends(resolve_session_mutation_context),
 ) -> SessionStateResponse:
     """Saves an answer from Learn Mode, strictly validating question ID and correctness server-side."""
+    payload: LearnAnswerRequest = await _parse_bounded_model(
+        request,
+        LearnAnswerRequest,
+        max_bytes=MAX_LEARN_PAYLOAD_BYTES,
+        size_error_detail="Przekroczono maksymalny dozwolony rozmiar danych odpowiedzi (16 KB).",
+    )
     q_lookup = _get_questions_lookup()
     qid_str, matched_q = _require_known_question(payload.questionId, q_lookup)
 
+    selected_option = str(payload.selectedOption).strip()
+    valid_option_ids: Set[str] = set()
+    for idx, opt in enumerate(matched_q.get("options") or []):
+        if isinstance(opt, dict) and opt.get("id") is not None:
+            valid_option_ids.add(str(opt["id"]).strip())
+        elif not isinstance(opt, dict):
+            valid_option_ids.add(str(idx))
+
+    if not selected_option or selected_option not in valid_option_ids:
+        raise HTTPException(
+            status_code=422,
+            detail="Nieprawidłowy identyfikator wybranej odpowiedzi.",
+        )
+
     # Always compute correctness and category authoritatively on the server
-    is_correct = str(payload.selectedOption).strip() == str(matched_q.get("correct_option_id")).strip()
+    is_correct = selected_option == str(matched_q.get("correct_option_id")).strip()
     category = matched_q.get("category")
 
     state = database.record_learn_answer(
         question_id=qid_str,
-        selected_option=str(payload.selectedOption),
+        selected_option=selected_option,
         is_correct=bool(is_correct),
         category=category,
         session_id=ctx.session_id,
@@ -1418,22 +1576,27 @@ async def put_active_exam(
         if parsed is None:
             active_exam = None
         elif isinstance(parsed, dict):
-            if "active_exam" in parsed and (len(parsed) == 1 or parsed["active_exam"] is None):
+            if "active_exam" in parsed:
+                if set(parsed.keys()) != {"active_exam"}:
+                    raise HTTPException(
+                        status_code=422,
+                        detail="Nieprawidłowe dane żądania.",
+                    )
                 active_exam = parsed["active_exam"]
             else:
                 active_exam = parsed
         else:
-            raise HTTPException(status_code=400, detail="Dane aktywnego egzaminu muszą być obiektem JSON lub null.")
+            raise HTTPException(status_code=422, detail="Dane aktywnego egzaminu muszą być obiektem JSON lub null.")
 
         if active_exam is not None:
             if not isinstance(active_exam, dict):
-                raise HTTPException(status_code=400, detail="Pole active_exam musi być obiektem lub null.")
+                raise HTTPException(status_code=422, detail="Pole active_exam musi być obiektem lub null.")
             try:
                 validated = ActiveExamPayload.model_validate(active_exam)
                 active_exam = validated.model_dump()
             except ValidationError:
                 raise HTTPException(
-                    status_code=400,
+                    status_code=422,
                     detail="Nieprawidłowe dane aktywnego egzaminu.",
                 )
             q_lookup = _get_questions_lookup()
