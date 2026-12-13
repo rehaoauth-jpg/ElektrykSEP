@@ -132,14 +132,10 @@ def is_https_request(request: Request) -> bool:
     if request.url.scheme.lower() == "https":
         return True
 
-    if is_trust_proxy_headers_enabled() and is_trusted_proxy_client(request):
-        forwarded_proto = request.headers.get("x-forwarded-proto", "")
-        if forwarded_proto:
-            first_proto = forwarded_proto.split(",")[0].strip().lower()
-            if first_proto == "https":
-                return True
-
-    return False
+    try:
+        return _get_trusted_forwarded_proto(request) == "https"
+    except InvalidHostError:
+        return False
 
 
 class InvalidHostError(ValueError):
@@ -315,6 +311,19 @@ def _validate_configured_url(raw_url: str, *, allow_path: bool) -> str:
     return f"{scheme}://{validated_host}{clean_path}"
 
 
+def _get_trusted_forwarded_proto(request: Request) -> Optional[str]:
+    """Reads and validates X-Forwarded-Proto ('http' or 'https') only from trusted proxies."""
+    if not (is_trust_proxy_headers_enabled() and is_trusted_proxy_client(request)):
+        return None
+    raw_fwd_proto = request.headers.get("x-forwarded-proto", "").strip()
+    if not raw_fwd_proto:
+        return None
+    proto = raw_fwd_proto.split(",")[0].strip().lower()
+    if proto not in {"http", "https"}:
+        raise InvalidHostError("Invalid X-Forwarded-Proto header")
+    return proto
+
+
 def get_redirect_uri(request: Request) -> str:
     explicit = os.environ.get("GOOGLE_REDIRECT_URI", "").strip()
     if explicit:
@@ -326,6 +335,10 @@ def get_redirect_uri(request: Request) -> str:
         return f"{base}/api/auth/google/callback"
 
     trusted_hosts = get_trusted_hosts()
+    forwarded_proto = _get_trusted_forwarded_proto(request)
+    scheme = forwarded_proto or (request.url.scheme or "http").lower()
+    if scheme not in {"http", "https"}:
+        raise InvalidHostError("Invalid request scheme")
 
     if is_trust_proxy_headers_enabled() and is_trusted_proxy_client(request):
         raw_fwd_host = request.headers.get("x-forwarded-host", "").strip()
@@ -337,19 +350,7 @@ def get_redirect_uri(request: Request) -> str:
             if any(h not in trusted_hosts for h in validated_parts):
                 raise InvalidHostError("Untrusted X-Forwarded-Host")
             fwd_host = validated_parts[0]
-
-            raw_fwd_proto = request.headers.get("x-forwarded-proto", "").strip()
-            if raw_fwd_proto:
-                proto = raw_fwd_proto.split(",")[0].strip().lower()
-                if proto not in {"http", "https"}:
-                    raise InvalidHostError("Invalid X-Forwarded-Proto header")
-            else:
-                proto = (request.url.scheme or "http").lower()
-            return f"{proto}://{fwd_host}/api/auth/google/callback"
-
-    scheme = (request.url.scheme or "http").lower()
-    if scheme not in {"http", "https"}:
-        raise InvalidHostError("Invalid request scheme")
+            return f"{scheme}://{fwd_host}/api/auth/google/callback"
 
     raw_host = (request.headers.get("host") or request.url.netloc or "").strip()
     host = _validate_host(raw_host)
@@ -394,7 +395,8 @@ def get_expected_origin(request: Request) -> str:
 
     redirect_uri = get_redirect_uri(request)
     parsed = urlsplit(redirect_uri)
-    scheme = "https" if is_https_request(request) else parsed.scheme.lower()
+    forwarded_proto = _get_trusted_forwarded_proto(request)
+    scheme = forwarded_proto or ("https" if is_https_request(request) else parsed.scheme.lower())
     return _normalize_origin_from_parts(scheme, parsed.netloc)
 
 
