@@ -5,13 +5,16 @@
 # Environment & secrets
 .env
 .env.*
+**/.env
+**/.env.*
 .session_secret
+**/.session_secret
 data/.session_secret
 
 # Python cache & compiled files
-__pycache__/
-*.py[cod]
-*$py.class
+**/__pycache__/
+**/*.py[cod]
+**/*$py.class
 *.so
 .Python
 
@@ -50,8 +53,9 @@ docker-compose*
 scratch/
 
 # Local SQLite database runtime files (persisted via volume in docker-compose)
-*.db
-*.db-wal
-*.db-shm
-*.sqlite*
+**/*.db
+**/*.db-wal
+**/*.db-shm
+**/*.db-journal
+**/*.sqlite*
 data/backups/

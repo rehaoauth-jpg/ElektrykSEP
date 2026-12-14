@@ -16,12 +16,20 @@ services:
       - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET:-}
       - GOOGLE_REDIRECT_URI=${GOOGLE_REDIRECT_URI:-}
       - APP_BASE_URL=${APP_BASE_URL:-}
+      # Behind a host reverse proxy on Docker bridge networking, set both
+      # TRUSTED_PROXY_IPS and FORWARDED_ALLOW_IPS to your reverse proxy / bridge
+      # gateway IP or subnet (e.g., 172.17.0.1, 172.17.0.0/16, or Docker bridge
+      # range 172.16.0.0/12 — never '*'). Keep localhost defaults when terminating locally.
       - TRUST_PROXY_HEADERS=${TRUST_PROXY_HEADERS:-false}
       - TRUSTED_PROXY_IPS=${TRUSTED_PROXY_IPS:-127.0.0.1,::1}
       - TRUSTED_HOSTS=${TRUSTED_HOSTS:-}
       - FORCE_HTTPS_COOKIES=${FORCE_HTTPS_COOKIES:-false}
       - FORWARDED_ALLOW_IPS=${FORWARDED_ALLOW_IPS:-127.0.0.1}
       - SESSION_SECRET=${SESSION_SECRET:-}
+      - REQUIRE_SESSION_SECRET=${REQUIRE_SESSION_SECRET:-false}
+      - SESSION_SECRET_FILE=${SESSION_SECRET_FILE:-}
+      - SESSION_TTL_SECONDS=${SESSION_TTL_SECONDS:-604800}
+      - RATE_LIMIT_ENABLED=${RATE_LIMIT_ENABLED:-true}
       - ALLOWED_EMAILS=${ALLOWED_EMAILS:-}
       - ADMIN_EMAILS=${ADMIN_EMAILS:-}
       - ALLOW_ALL_GOOGLE_ACCOUNTS=${ALLOW_ALL_GOOGLE_ACCOUNTS:-true}
