@@ -192,25 +192,71 @@ export function createSessionApi({ onSyncStatusChange, onUnauthorized } = {}) {
   let examSyncGeneration = 0;
   let activeExamAbortController = null;
   let getSessionAbortController = null;
+  let lastNonSavingStatus = 'synced';
+  let inFlightRequests = 0;
 
   function setStatus(status) {
+    if (status !== 'saving') {
+      lastNonSavingStatus = status;
+    }
     if (typeof onSyncStatusChange === 'function') {
       onSyncStatusChange(status);
     }
   }
 
+  function buildRequestHeaders(options, method) {
+    return (method === 'GET' || method === 'HEAD')
+      ? { ...(options.headers || {}) }
+      : buildMutationHeaders(options.headers || {}, true);
+  }
+
+  async function getAuthMe() {
+    try {
+      const res = await fetch('/api/auth/me', {
+        method: 'GET',
+        credentials: 'same-origin',
+        cache: 'no-store'
+      });
+      if (!res.ok) {
+        return { authenticated: false, auth_required: true, google_enabled: false, user: null };
+      }
+      return await res.json();
+    } catch (e) {
+      console.warn('Auth check /api/auth/me unavailable:', e);
+      return { authenticated: false, auth_required: true, google_enabled: false, user: null };
+    }
+  }
+
   async function requestJson(url, options = {}) {
+    inFlightRequests += 1;
+    let wasAborted = false;
     setStatus('saving');
     try {
       const method = String(options.method || 'GET').toUpperCase();
-      const headers = (method === 'GET' || method === 'HEAD')
-        ? { ...(options.headers || {}) }
-        : buildMutationHeaders(options.headers || {}, true);
-      const res = await fetch(url, {
+      const isMutation = method !== 'GET' && method !== 'HEAD';
+      let res = await fetch(url, {
         credentials: 'same-origin',
         ...options,
-        headers
+        headers: buildRequestHeaders(options, method)
       });
+
+      if (res.status === 403 && isMutation) {
+        if (options.signal && options.signal.aborted) {
+          wasAborted = true;
+          return null;
+        }
+        await api.getAuthMe();
+        if (options.signal && options.signal.aborted) {
+          wasAborted = true;
+          return null;
+        }
+        res = await fetch(url, {
+          credentials: 'same-origin',
+          ...options,
+          headers: buildRequestHeaders(options, method)
+        });
+      }
+
       if (res.status === 401) {
         setStatus('offline');
         if (typeof onUnauthorized === 'function') {
@@ -218,19 +264,46 @@ export function createSessionApi({ onSyncStatusChange, onUnauthorized } = {}) {
         }
         return null;
       }
-      if (!res.ok) {
-        throw new Error(`HTTP ${res.status}`);
+
+      if (res.status === 429) {
+        console.warn(`Session API rate-limited (${url}): HTTP 429`);
+        setStatus('error');
+        return null;
       }
-      const data = await res.json();
+
+      if (!res.ok) {
+        console.warn(`Session API HTTP error (${url}): HTTP ${res.status}`);
+        setStatus('error');
+        return null;
+      }
+
+      let data;
+      try {
+        data = await res.json();
+      } catch (parseErr) {
+        if (parseErr && parseErr.name === 'AbortError') {
+          wasAborted = true;
+          return null;
+        }
+        console.warn(`Session API invalid JSON (${url}):`, parseErr);
+        setStatus('error');
+        return null;
+      }
       setStatus('synced');
       return data;
     } catch (e) {
       if (e && e.name === 'AbortError') {
+        wasAborted = true;
         return null;
       }
       console.warn(`Session API request failed (${url}):`, e);
       setStatus('offline');
       return null;
+    } finally {
+      inFlightRequests = Math.max(0, inFlightRequests - 1);
+      if (wasAborted && inFlightRequests === 0) {
+        setStatus(lastNonSavingStatus);
+      }
     }
   }
 
@@ -249,34 +322,26 @@ export function createSessionApi({ onSyncStatusChange, onUnauthorized } = {}) {
     return examSyncGeneration;
   }
 
-  return {
+  const api = {
     bumpExamGeneration,
-
-    async getAuthMe() {
-      try {
-        const res = await fetch('/api/auth/me', {
-          method: 'GET',
-          credentials: 'same-origin',
-          cache: 'no-store'
-        });
-        if (!res.ok) {
-          return { authenticated: false, auth_required: true, google_enabled: false, user: null };
-        }
-        return await res.json();
-      } catch (e) {
-        console.warn('Auth check /api/auth/me unavailable:', e);
-        return { authenticated: false, auth_required: true, google_enabled: false, user: null };
-      }
-    },
+    getAuthMe,
 
     async logout() {
       try {
-        const res = await fetch('/api/auth/logout', {
+        let res = await fetch('/api/auth/logout', {
           method: 'POST',
           credentials: 'same-origin',
           headers: buildMutationHeaders({}, false)
         });
-        return res.ok;
+        if (res.status === 403) {
+          await api.getAuthMe();
+          res = await fetch('/api/auth/logout', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: buildMutationHeaders({}, false)
+          });
+        }
+        return Boolean(res && res.ok);
       } catch (e) {
         console.warn('Logout request failed:', e);
         return false;
@@ -475,4 +540,6 @@ export function createSessionApi({ onSyncStatusChange, onUnauthorized } = {}) {
       );
     }
   };
+
+  return api;
 }

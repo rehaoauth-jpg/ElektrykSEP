@@ -17,6 +17,24 @@ export function renderDemoView(demoState, googleEnabled) {
 
   if (!container) return;
 
+  if (summaryEl) {
+    summaryEl.classList.add('hidden');
+  }
+  if (summaryScoreEl) {
+    summaryScoreEl.textContent = '0 / 0';
+  }
+  if (scoreEl) {
+    scoreEl.textContent = 'Wynik demo: 0/0';
+  }
+  if (barEl) {
+    barEl.style.width = '0%';
+  }
+  if (counterEl) {
+    counterEl.textContent = 'Pytanie demo 0 z 0';
+  }
+  if (prevBtn) prevBtn.disabled = true;
+  if (nextBtn) nextBtn.disabled = true;
+
   if (demoState.loading) {
     container.innerHTML = `
       <div class="bg-white dark:bg-slate-900 rounded-3xl p-8 border border-slate-200 dark:border-slate-800 text-center space-y-3 animate-pulse">
