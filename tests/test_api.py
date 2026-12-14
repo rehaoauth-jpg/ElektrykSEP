@@ -464,9 +464,10 @@ def test_dockerfile_configuration():
     assert "USER appuser" in df_content
 
     # Port and healthcheck
-    assert "EXPOSE 8080" in df_content
+    assert "EXPOSE ${PORT:-8080}" in df_content
     assert "HEALTHCHECK" in df_content
-    assert "/api/health" in df_content
+    assert "http://localhost:${PORT:-8080}/api/health" in df_content
+    assert '--port \\"${PORT:-8080}\\"' in df_content
     assert "--proxy-headers" in df_content
     assert "--forwarded-allow-ips" in df_content
 

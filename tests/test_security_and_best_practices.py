@@ -2206,8 +2206,8 @@ def test_lxc_service_sandboxing_and_localhost_bind_default():
     ):
         assert directive in svc_txt, f"Missing hardened systemd directive: {directive}"
 
-    assert "--host ${BIND_HOST}" in svc_txt
-    assert "--forwarded-allow-ips ${FORWARDED_ALLOW_IPS}" in svc_txt
+    assert '--host "${BIND_HOST}"' in svc_txt
+    assert '--forwarded-allow-ips "${FORWARDED_ALLOW_IPS}"' in svc_txt
     assert "--host 0.0.0.0" not in svc_txt
     assert svc_txt.index("Environment=BIND_HOST=127.0.0.1") < svc_txt.index("EnvironmentFile=-/opt/elektryk-sep/.env")
 
