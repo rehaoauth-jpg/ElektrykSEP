@@ -68,6 +68,17 @@ function sanitizeAvatarUrl(rawUrl) {
   }
 }
 
+function sanitizeUserAnswers(raw) {
+  const clean = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return clean;
+  for (const [key, val] of Object.entries(raw)) {
+    if (val !== null && val !== undefined && val !== '') {
+      clean[String(key)] = val;
+    }
+  }
+  return clean;
+}
+
 const app = {
   // State
   currentView: 'learn',
@@ -134,12 +145,15 @@ const app = {
     flagged: {},
     durationSeconds: 20 * 60,
     remainingSeconds: 20 * 60,
+    endTimestamp: null,
     timerInterval: null,
     startedAt: null,
     finishedAt: null,
     score: 0,
     passed: false,
-    mistakes: []
+    mistakes: [],
+    completePromise: null,
+    completeSyncOk: null
   },
 
   // Review / Mistakes State
@@ -177,6 +191,8 @@ const app = {
   },
 
   sessionApi: null,
+  isStartingExam: false,
+  isMasteringReviewQuestion: false,
 
   // --- INITIALIZATION ---
   async init() {
@@ -242,6 +258,7 @@ const app = {
   },
 
   showLoginScreen(errorMessage = null) {
+    this.closeAllModals();
     const appShell = document.getElementById('app-shell');
     const loginScreen = document.getElementById('auth-login-screen');
     const errBanner = document.getElementById('auth-error-banner');
@@ -389,6 +406,7 @@ const app = {
       clearInterval(this.examState.timerInterval);
       this.examState.timerInterval = null;
     }
+    this.examState.endTimestamp = null;
     this.examState.status = 'idle';
     if (this.sessionApi) {
       this.sessionApi.bumpExamGeneration();
@@ -398,10 +416,11 @@ const app = {
   },
 
   async logout() {
-    if (this.sessionApi) {
-      this.sessionApi.bumpExamGeneration();
+    const ok = this.sessionApi ? await this.sessionApi.logout() : false;
+    if (!ok) {
+      showToast('Nie udało się wylogować z serwera. Spróbuj ponownie.', 'error');
+      return;
     }
-    await this.sessionApi.logout();
 
     // Clear user-specific local cache and memory so subsequent users do not inherit prior session data
     this.clearUserClientState();
@@ -435,7 +454,10 @@ const app = {
     this.examState.questions = [];
     this.examState.userAnswers = {};
     this.examState.flagged = {};
+    this.examState.endTimestamp = null;
     this.examState.mistakes = [];
+    this.examState.completePromise = null;
+    this.examState.completeSyncOk = null;
     this.adminState = {
       loading: false,
       searchTerm: '',
@@ -446,6 +468,7 @@ const app = {
   },
 
   handleUnauthorized() {
+    this.closeAllModals();
     this.authState.authenticated = false;
     this.authState.auth_required = true;
     this.authState.user = null;
@@ -588,7 +611,9 @@ const app = {
       : { scope: 'ALL', category: 'ALL', currentIndex: 0, currentQuestionId: null, answeredMap: {} };
 
     if (!skipActiveExam) {
-      this.sessionState.active_exam = (data.active_exam && typeof data.active_exam === 'object') ? data.active_exam : null;
+      this.sessionState.active_exam = (data.active_exam && typeof data.active_exam === 'object')
+        ? { ...data.active_exam, userAnswers: sanitizeUserAnswers(data.active_exam.userAnswers) }
+        : null;
     }
     this.sessionState.exam_history = Array.isArray(data.exam_history) ? data.exam_history : [];
     this.sessionState.theme = (data.theme === 'light' || data.theme === 'dark') ? data.theme : this.sessionState.theme;
@@ -633,22 +658,37 @@ const app = {
   initLifecycleListeners() {
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') {
+        if (this.examState.status === 'running' && Number.isFinite(this.examState.endTimestamp)) {
+          this.updateExamTimerDisplay();
+        }
         this.refreshSessionOnResume();
       }
     });
 
+    let lastFlushedExamFingerprint = null;
     const flushActiveExam = () => {
-      if (this.examState.status === 'running' && (this.authState.authenticated || !this.authState.auth_required)) {
-        const payload = JSON.stringify({ active_exam: this.buildActiveExamPayload() });
-        try {
-          fetch('/api/session/active-exam', {
-            method: 'PUT',
-            credentials: 'same-origin',
-            headers: buildMutationHeaders(),
-            body: payload,
-            keepalive: true
-          });
-        } catch (e) {}
+      if (this.examState.status !== 'running' || (!this.authState.authenticated && this.authState.auth_required)) {
+        lastFlushedExamFingerprint = null;
+        return;
+      }
+      const activeExamPayload = this.buildActiveExamPayload();
+      const { updatedAt: _ignoredUpdatedAt, ...comparableState } = activeExamPayload;
+      const fingerprint = JSON.stringify(comparableState);
+      if (fingerprint === lastFlushedExamFingerprint) {
+        return;
+      }
+      lastFlushedExamFingerprint = fingerprint;
+      const payload = JSON.stringify({ active_exam: activeExamPayload });
+      try {
+        fetch('/api/session/active-exam', {
+          method: 'PUT',
+          credentials: 'same-origin',
+          headers: buildMutationHeaders(),
+          body: payload,
+          keepalive: true
+        });
+      } catch (e) {
+        lastFlushedExamFingerprint = null;
       }
     };
 
@@ -659,7 +699,7 @@ const app = {
   async refreshSessionOnResume() {
     const appShell = document.getElementById('app-shell');
     if (appShell && appShell.classList.contains('hidden')) return;
-    if (!this.authState.authenticated) return;
+    if (!this.authState.authenticated && this.authState.auth_required) return;
 
     const data = await this.sessionApi.getSession();
     if (!data) return;
@@ -714,7 +754,10 @@ const app = {
     safeStorageSet(KEYS.THEME, themeVal);
     renderLucide();
 
-    if (!this.authState.authenticated) {
+    if (!this.authState.authenticated && this.authState.auth_required) {
+      return;
+    }
+    if (!this.sessionApi) {
       return;
     }
 
@@ -845,12 +888,20 @@ const app = {
           examsPassed: 0,
           categories: {}
         };
+        this.learnState.answeredMap = {};
+        if (this.sessionState.learn_state && typeof this.sessionState.learn_state === 'object') {
+          this.sessionState.learn_state.answeredMap = {};
+        }
         safeStorageRemove(getScopedStorageKey(KEYS.STATS, this.getActiveStorageScopeId()));
         this.renderStatsView();
 
         const updated = await this.sessionApi.resetStats();
         if (updated) {
           this.applyServerSession(updated);
+          this.learnState.answeredMap = {};
+          if (this.sessionState.learn_state && typeof this.sessionState.learn_state === 'object') {
+            this.sessionState.learn_state.answeredMap = {};
+          }
           this.renderStatsView();
         }
         showToast('Statystyki zostały zresetowane', 'info');
@@ -1222,6 +1273,9 @@ const app = {
   },
 
   buildActiveExamPayload() {
+    const remainingSeconds = (this.examState.status === 'running' && Number.isFinite(this.examState.endTimestamp))
+      ? Math.max(0, Math.ceil((this.examState.endTimestamp - Date.now()) / 1000))
+      : this.examState.remainingSeconds;
     return {
       examId: this.examState.examId,
       scope: this.examState.scope,
@@ -1230,7 +1284,7 @@ const app = {
       userAnswers: this.examState.userAnswers,
       flagged: this.examState.flagged,
       durationSeconds: this.examState.durationSeconds,
-      remainingSeconds: this.examState.remainingSeconds,
+      remainingSeconds,
       startedAt: this.examState.startedAt,
       updatedAt: new Date().toISOString()
     };
@@ -1260,21 +1314,29 @@ const app = {
     this.examState.scope = active.scope || 'ALL';
     this.examState.questions = active.questions;
     this.examState.currentIndex = Math.max(0, Math.min(Number(active.currentIndex) || 0, active.questions.length - 1));
-    this.examState.userAnswers = (active.userAnswers && typeof active.userAnswers === 'object') ? { ...active.userAnswers } : {};
+    this.examState.userAnswers = sanitizeUserAnswers(active.userAnswers);
     this.examState.flagged = (active.flagged && typeof active.flagged === 'object') ? { ...active.flagged } : {};
     this.examState.durationSeconds = Number(active.durationSeconds) || 20 * 60;
-    this.examState.remainingSeconds = Math.max(1, Number(active.remainingSeconds) || 20 * 60);
+    const rawRemaining = active.remainingSeconds;
+    const parsedRemaining = (rawRemaining !== null && rawRemaining !== undefined && rawRemaining !== '')
+      ? Number(rawRemaining)
+      : NaN;
+    this.examState.remainingSeconds = Number.isFinite(parsedRemaining) ? Math.max(0, parsedRemaining) : 20 * 60;
     this.examState.startedAt = active.startedAt || new Date().toISOString();
+    this.examState.completePromise = null;
+    this.examState.completeSyncOk = null;
 
     document.getElementById('exam-screen-start').classList.add('hidden');
     document.getElementById('exam-screen-results').classList.add('hidden');
     document.getElementById('exam-screen-running').classList.remove('hidden');
 
-    this.startExamTimer();
     renderExamQuestionView(this.examState);
     renderExamGridView(this.examState);
+    this.startExamTimer();
     window.scrollTo({ top: 0, behavior: 'smooth' });
-    showToast('Wznowiono zapisany egzamin', 'info');
+    if (this.examState.status === 'running') {
+      showToast('Wznowiono zapisany egzamin', 'info');
+    }
   },
 
   abandonActiveExam() {
@@ -1295,55 +1357,63 @@ const app = {
   },
 
   async startExam() {
-    const selectedScopeEl = document.querySelector('input[name="exam-scope-choice"]:checked');
-    const scope = selectedScopeEl ? selectedScopeEl.value : 'ALL';
-
-    let examQuestions = [];
+    if (this.isStartingExam) return;
+    this.isStartingExam = true;
     try {
-      const res = await fetch(`/api/exam?scope=${encodeURIComponent(scope)}`, {
-        credentials: 'same-origin'
-      });
-      if (res.status === 401) {
-        this.handleUnauthorized();
+      const selectedScopeEl = document.querySelector('input[name="exam-scope-choice"]:checked');
+      const scope = selectedScopeEl ? selectedScopeEl.value : 'ALL';
+
+      let examQuestions = [];
+      try {
+        const res = await fetch(`/api/exam?scope=${encodeURIComponent(scope)}`, {
+          credentials: 'same-origin'
+        });
+        if (res.status === 401) {
+          this.handleUnauthorized();
+          return;
+        }
+        if (res.ok) {
+          const data = await res.json();
+          examQuestions = data.questions || [];
+        } else {
+          throw new Error(`HTTP ${res.status}`);
+        }
+      } catch (e) {
+        console.warn('Fallback to local balanced generation for exam', e);
+        examQuestions = this.generateLocalExam(scope, 15);
+      }
+
+      if (examQuestions.length === 0) {
+        showToast('Brak pytań do wygenerowania egzaminu!', 'error');
         return;
       }
-      if (res.ok) {
-        const data = await res.json();
-        examQuestions = data.questions || [];
-      } else {
-        throw new Error(`HTTP ${res.status}`);
-      }
-    } catch (e) {
-      console.warn('Fallback to local balanced generation for exam', e);
-      examQuestions = this.generateLocalExam(scope, 15);
+
+      this.sessionApi.bumpExamGeneration();
+      this.examState.examId = 'exam-' + Date.now();
+      this.examState.scope = scope;
+      this.examState.status = 'running';
+      this.examState.questions = examQuestions;
+      this.examState.userAnswers = {};
+      this.examState.flagged = {};
+      this.examState.currentIndex = 0;
+      this.examState.durationSeconds = 20 * 60;
+      this.examState.remainingSeconds = 20 * 60;
+      this.examState.startedAt = new Date().toISOString();
+      this.examState.completePromise = null;
+      this.examState.completeSyncOk = null;
+
+      document.getElementById('exam-screen-start').classList.add('hidden');
+      document.getElementById('exam-screen-results').classList.add('hidden');
+      document.getElementById('exam-screen-running').classList.remove('hidden');
+
+      this.startExamTimer();
+      renderExamQuestionView(this.examState);
+      renderExamGridView(this.examState);
+      this.syncActiveExamToServer();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } finally {
+      this.isStartingExam = false;
     }
-
-    if (examQuestions.length === 0) {
-      showToast('Brak pytań do wygenerowania egzaminu!', 'error');
-      return;
-    }
-
-    this.sessionApi.bumpExamGeneration();
-    this.examState.examId = 'exam-' + Date.now();
-    this.examState.scope = scope;
-    this.examState.status = 'running';
-    this.examState.questions = examQuestions;
-    this.examState.userAnswers = {};
-    this.examState.flagged = {};
-    this.examState.currentIndex = 0;
-    this.examState.durationSeconds = 20 * 60;
-    this.examState.remainingSeconds = 20 * 60;
-    this.examState.startedAt = new Date().toISOString();
-
-    document.getElementById('exam-screen-start').classList.add('hidden');
-    document.getElementById('exam-screen-results').classList.add('hidden');
-    document.getElementById('exam-screen-running').classList.remove('hidden');
-
-    this.startExamTimer();
-    renderExamQuestionView(this.examState);
-    renderExamGridView(this.examState);
-    this.syncActiveExamToServer();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
   },
 
   generateLocalExam(scope, count = 15) {
@@ -1378,40 +1448,63 @@ const app = {
     return selected;
   },
 
-  startExamTimer() {
-    if (this.examState.timerInterval) clearInterval(this.examState.timerInterval);
+  updateExamTimerDisplay() {
+    if (this.examState.status !== 'running') return false;
+    const remaining = Number.isFinite(this.examState.endTimestamp)
+      ? Math.max(0, Math.ceil((this.examState.endTimestamp - Date.now()) / 1000))
+      : Math.max(0, Number(this.examState.remainingSeconds) || 0);
+    this.examState.remainingSeconds = remaining;
 
-    const updateDisplay = () => {
-      const remaining = this.examState.remainingSeconds;
-      const minutes = Math.floor(remaining / 60);
-      const seconds = remaining % 60;
-      const textEl = document.getElementById('exam-timer-text');
-      const badgeEl = document.getElementById('exam-timer-badge');
+    const minutes = Math.floor(remaining / 60);
+    const seconds = remaining % 60;
+    const textEl = document.getElementById('exam-timer-text');
+    const badgeEl = document.getElementById('exam-timer-badge');
 
-      if (textEl) {
-        textEl.textContent = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+    if (textEl) {
+      textEl.textContent = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+    }
+
+    if (badgeEl) {
+      if (remaining <= 3 * 60) {
+        badgeEl.className = 'px-3.5 py-1.5 rounded-xl bg-rose-100 dark:bg-rose-950/80 border border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-300 pulse-danger flex items-center gap-2';
+      } else {
+        badgeEl.className = 'px-3.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center gap-2 text-slate-800 dark:text-slate-200';
       }
+    }
 
-      if (badgeEl) {
-        if (remaining <= 3 * 60) {
-          badgeEl.className = 'px-3.5 py-1.5 rounded-xl bg-rose-100 dark:bg-rose-950/80 border border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-300 pulse-danger flex items-center gap-2';
-        } else {
-          badgeEl.className = 'px-3.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center gap-2 text-slate-800 dark:text-slate-200';
-        }
-      }
-
-      if (remaining <= 0) {
+    if (remaining <= 0) {
+      if (this.examState.timerInterval) {
         clearInterval(this.examState.timerInterval);
-        showToast('Czas minął! Egzamin został automatycznie zakończony.', 'warning');
-        this.finishExamNow();
+        this.examState.timerInterval = null;
       }
-    };
+      showToast('Czas minął! Egzamin został automatycznie zakończony.', 'warning');
+      this.finishExamNow();
+      return false;
+    }
+    return true;
+  },
 
-    updateDisplay();
+  startExamTimer() {
+    if (this.examState.timerInterval) {
+      clearInterval(this.examState.timerInterval);
+      this.examState.timerInterval = null;
+    }
+
+    const initialRemaining = Math.max(0, Number(this.examState.remainingSeconds) || 0);
+    this.examState.endTimestamp = Date.now() + initialRemaining * 1000;
+
+    if (!this.updateExamTimerDisplay()) {
+      return;
+    }
+
+    let lastSyncedAt = Date.now();
     this.examState.timerInterval = setInterval(() => {
-      this.examState.remainingSeconds -= 1;
-      updateDisplay();
-      if (this.examState.remainingSeconds > 0 && this.examState.remainingSeconds % 10 === 0) {
+      if (!this.updateExamTimerDisplay()) {
+        return;
+      }
+      const now = Date.now();
+      if (now - lastSyncedAt >= 10000) {
+        lastSyncedAt = now;
         this.syncActiveExamToServer();
       }
     }, 1000);
@@ -1473,8 +1566,11 @@ const app = {
 
   confirmEndExam() {
     const { questions, userAnswers } = this.examState;
-    const answeredCount = Object.keys(userAnswers).length;
-    const unanswered = questions.length - answeredCount;
+    const answeredCount = questions.filter((q) => {
+      const ans = userAnswers ? userAnswers[String(q.id)] : undefined;
+      return ans !== null && ans !== undefined && ans !== '';
+    }).length;
+    const unanswered = Math.max(0, questions.length - answeredCount);
 
     const modal = document.getElementById('modal-confirm-exam-end');
     const warningText = document.getElementById('modal-unanswered-warning');
@@ -1505,20 +1601,28 @@ const app = {
   async finishExamNow() {
     if (this.examState.status !== 'running') return;
     this.closeConfirmExamEndModal();
-    if (this.examState.timerInterval) clearInterval(this.examState.timerInterval);
+    if (this.examState.timerInterval) {
+      clearInterval(this.examState.timerInterval);
+      this.examState.timerInterval = null;
+    }
+    if (Number.isFinite(this.examState.endTimestamp)) {
+      this.examState.remainingSeconds = Math.max(0, Math.ceil((this.examState.endTimestamp - Date.now()) / 1000));
+    }
+    this.examState.endTimestamp = null;
 
     this.examState.status = 'completed';
     this.examState.finishedAt = new Date().toISOString();
 
     const { examId, scope, questions, userAnswers, durationSeconds, remainingSeconds, startedAt, finishedAt } = this.examState;
+    const cleanAnswers = sanitizeUserAnswers(userAnswers);
     const timeSpentSeconds = Math.max(0, (Number(durationSeconds) || 1200) - Math.max(0, Number(remainingSeconds) || 0));
 
     let score = 0;
     const mistakesThisExam = [];
 
     questions.forEach(q => {
-      const userChoice = userAnswers[String(q.id)];
-      const isCorrect = userChoice !== undefined && String(userChoice) === String(q.correct_option_id);
+      const userChoice = cleanAnswers[String(q.id)];
+      const isCorrect = userChoice !== undefined && userChoice !== null && String(userChoice) === String(q.correct_option_id);
       if (isCorrect) {
         score += 1;
       } else {
@@ -1556,19 +1660,28 @@ const app = {
     renderExamResultsView(this.examState, { score, total, percent, passed, timeSpentSeconds });
     window.scrollTo({ top: 0, behavior: 'smooth' });
 
-    const updated = await this.sessionApi.completeExam({
+    this.examState.completeSyncOk = null;
+    const completePromise = this.sessionApi.completeExam({
       examId,
       scope,
       questions,
-      userAnswers,
+      userAnswers: cleanAnswers,
       durationSeconds,
       remainingSeconds: Math.max(0, Number(remainingSeconds) || 0),
       timeSpentSeconds,
       startedAt,
       finishedAt
     });
+    this.examState.completePromise = completePromise;
+    const updated = await completePromise;
+    if (this.examState.completePromise === completePromise) {
+      this.examState.completePromise = null;
+    }
     if (updated) {
+      this.examState.completeSyncOk = true;
       this.applyServerSession(updated);
+    } else {
+      this.examState.completeSyncOk = false;
     }
   },
 
@@ -1579,12 +1692,22 @@ const app = {
       return;
     }
 
-    const qids = mistakes.map(q => String(q.id));
-    const updated = await this.sessionApi.addMistakesBatch(qids);
-    if (updated) {
-      this.applyServerSession(updated);
+    if (this.examState.completePromise) {
+      await this.examState.completePromise;
     }
-    showToast(`Zapisano ${mistakes.length} błędnych pytań w Centrum Powtórek!`, 'success');
+
+    if (!this.authState.authenticated && this.authState.auth_required) {
+      return;
+    }
+
+    if (this.examState.completeSyncOk === false) {
+      showToast('Nie udało się zsynchronizować wyników egzaminu z serwerem. Spróbuj ponownie.', 'error');
+      return;
+    }
+
+    this.reviewState.activeDrill = false;
+    this.navigate('review');
+    showToast(`Błędne pytania (${mistakes.length}) znajdują się już w Centrum Powtórek`, 'info');
   },
 
   resetExamToStart() {
@@ -1630,8 +1753,19 @@ const app = {
   },
 
   async masterAndAdvanceReviewDrill(qId) {
-    await this.removeMistake(qId);
-    this.nextReviewDrillQuestion();
+    if (this.isMasteringReviewQuestion) return;
+    this.isMasteringReviewQuestion = true;
+    try {
+      await this.removeMistake(qId);
+      if (this.isBookmarked(qId)) {
+        await this.toggleBookmark(qId);
+      }
+      if (this.reviewState.activeDrill) {
+        this.nextReviewDrillQuestion();
+      }
+    } finally {
+      this.isMasteringReviewQuestion = false;
+    }
   },
 
   selectReviewDrillOption(optId) {
@@ -1735,12 +1869,55 @@ const app = {
 
     const textToCopy = `Pytanie SEP G1: ${q.question}\n\nOpcje:\n${opts}\n\nPrawidłowa odpowiedź: ${q.correct_option_id}\nNorma: ${q.explanation?.legal_norm || '-'}`;
 
-    if (navigator.clipboard) {
+    const fallbackCopy = (text) => {
+      let textarea = null;
+      try {
+        if (typeof document === 'undefined' || typeof document.createElement !== 'function' || !document.body) {
+          return false;
+        }
+        textarea = document.createElement('textarea');
+        textarea.value = text;
+        if (typeof textarea.setAttribute === 'function') {
+          textarea.setAttribute('readonly', '');
+        }
+        if (textarea.style) {
+          textarea.style.position = 'fixed';
+          textarea.style.top = '-9999px';
+          textarea.style.left = '-9999px';
+          textarea.style.opacity = '0';
+        }
+        document.body.appendChild(textarea);
+        if (typeof textarea.focus === 'function') textarea.focus();
+        if (typeof textarea.select === 'function') textarea.select();
+        if (typeof textarea.setSelectionRange === 'function') {
+          textarea.setSelectionRange(0, text.length);
+        }
+        return typeof document.execCommand === 'function' ? Boolean(document.execCommand('copy')) : false;
+      } catch (_err) {
+        return false;
+      } finally {
+        if (textarea && textarea.parentNode) {
+          textarea.parentNode.removeChild(textarea);
+        } else if (textarea && typeof textarea.remove === 'function') {
+          textarea.remove();
+        }
+      }
+    };
+
+    if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
       navigator.clipboard.writeText(textToCopy).then(() => {
         showToast('Skopiowano treść pytania do schowka', 'success');
       }).catch(() => {
-        showToast('Nie udało się skopiować do schowka', 'error');
+        if (fallbackCopy(textToCopy)) {
+          showToast('Skopiowano treść pytania do schowka', 'success');
+        } else {
+          showToast('Nie udało się skopiować do schowka', 'error');
+        }
       });
+    } else if (fallbackCopy(textToCopy)) {
+      showToast('Skopiowano treść pytania do schowka', 'success');
+    } else {
+      showToast('Nie udało się skopiować do schowka', 'error');
     }
   },
 
@@ -2058,6 +2235,45 @@ const app = {
     }
   },
 
+  isAnyModalOpen() {
+    if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') {
+      return false;
+    }
+    const nodes = Array.from(document.querySelectorAll('[id^="modal-"]') || []);
+    return nodes.some((el) => {
+      if (!el) return false;
+      const isNestedModalChild = typeof el.closest === 'function' && el.parentElement && typeof el.parentElement.closest === 'function'
+        ? Boolean(el.parentElement.closest('[id^="modal-"]'))
+        : false;
+      if (isNestedModalChild) return false;
+      if (el.classList && el.classList.contains('hidden')) return false;
+      if (typeof el.closest === 'function' && el.closest('.hidden')) return false;
+      if (el.hidden) return false;
+      if (el.style && el.style.display === 'none') return false;
+      return true;
+    });
+  },
+
+  closeAllModals() {
+    this.closeInfoModal();
+    this.closeConfirmExamEndModal();
+    this.closeExamHistoryDetail();
+    this.closeConfirmModal();
+
+    if (typeof document !== 'undefined' && typeof document.querySelectorAll === 'function') {
+      const nodes = Array.from(document.querySelectorAll('[id^="modal-"]') || []);
+      nodes.forEach((el) => {
+        if (!el || !el.classList) return;
+        const isNestedModalChild = el.parentElement && typeof el.parentElement.closest === 'function'
+          ? Boolean(el.parentElement.closest('[id^="modal-"]'))
+          : false;
+        if (isNestedModalChild) return;
+        el.classList.add('hidden');
+        el.classList.remove('flex');
+      });
+    }
+  },
+
   showInfoModal() {
     const modal = document.getElementById('modal-info');
     if (modal) {
@@ -2327,11 +2543,17 @@ const app = {
     };
 
     window.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') {
-        this.closeInfoModal();
-        this.closeConfirmExamEndModal();
-        this.closeExamHistoryDetail();
-        this.closeConfirmModal();
+      if (!e || e.ctrlKey || e.metaKey || e.altKey) {
+        return;
+      }
+
+      const rawKey = typeof e.key === 'string' ? e.key : '';
+      if (rawKey === 'Escape') {
+        this.closeAllModals();
+        return;
+      }
+
+      if (this.isAnyModalOpen()) {
         return;
       }
 
@@ -2340,16 +2562,34 @@ const app = {
         return;
       }
 
-      if (e.target && (
-        e.target.tagName === 'INPUT' ||
-        e.target.tagName === 'TEXTAREA' ||
-        e.target.tagName === 'SELECT' ||
-        e.target.isContentEditable
-      )) {
+      const target = e.target;
+      const tag = target && target.tagName ? String(target.tagName).toUpperCase() : '';
+      if (
+        tag === 'INPUT' ||
+        tag === 'TEXTAREA' ||
+        tag === 'SELECT' ||
+        (target && target.isContentEditable)
+      ) {
         return;
       }
 
-      const key = e.key.toUpperCase();
+      const key = rawKey.toUpperCase();
+      const isSpaceOrEnter = key === ' ' || e.code === 'Space' || key === 'ENTER';
+      if (isSpaceOrEnter && target) {
+        const targetRole = typeof target.getAttribute === 'function' ? target.getAttribute('role') : target.role;
+        const isInteractiveDirect =
+          tag === 'BUTTON' ||
+          tag === 'A' ||
+          tag === 'INPUT' ||
+          tag === 'TEXTAREA' ||
+          tag === 'SELECT' ||
+          String(targetRole || '').toLowerCase() === 'button';
+        const isInsideInteractive = typeof target.closest === 'function'
+          && Boolean(target.closest('button, a, input, textarea, select, [role="button"]'));
+        if (isInteractiveDirect || isInsideInteractive) {
+          return;
+        }
+      }
 
       if (this.currentView === 'learn') {
         if (key in keyToIndex) {
@@ -2357,7 +2597,7 @@ const app = {
           if (q) this.selectLearnOption(resolveOptionId(q, keyToIndex[key]));
         } else if (key === 'ARROWLEFT') {
           this.prevLearnQuestion();
-        } else if (key === 'ARROWRIGHT' || key === ' ' || (key === 'ENTER' && this.learnState.answered)) {
+        } else if (key === 'ARROWRIGHT' || key === ' ' || e.code === 'Space' || (key === 'ENTER' && this.learnState.answered)) {
           e.preventDefault();
           this.nextLearnQuestion();
         }
