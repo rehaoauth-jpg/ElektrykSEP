@@ -1,4 +1,4 @@
-"""Regression and unit tests for Etap 2 fixes in static/app.js (#11, #12, #13, #14, #17, #18)."""
+"""Regression and unit tests for Etap 2 fixes in static/app.js (#11, #12, #13, #14, #15, #17, #18)."""
 
 import shutil
 import subprocess
@@ -867,3 +867,44 @@ assert.ok(elements.get('stats-unique-learn').textContent.startsWith('0 / '), `Ex
 console.log('ETAP2_EDGE_CASES_OK');
 """
     _run_node_module(script, "ETAP2_EDGE_CASES_OK")
+
+
+def test_etap2_sync_status_error_15():
+    """#15 contract: app.setSyncStatus('error') renders rose error badge and Polish label, never green saved badge."""
+    script = r"""
+const badge = elements.get('session-sync-badge');
+const dot = elements.get('session-sync-dot');
+const text = elements.get('session-sync-text');
+const shortText = elements.get('session-sync-text-short');
+
+// Authenticated Google account mode
+app.authState = { authenticated: true, auth_required: true, google_enabled: true, user: { id: 'u1' } };
+app.setSyncStatus('error');
+
+assert.equal(app.syncStatus, 'error');
+assert.ok(badge.className.includes('bg-rose-100'), `Expected rose error badge, got: ${badge.className}`);
+assert.ok(badge.className.includes('text-rose-700'), `Expected rose text class, got: ${badge.className}`);
+assert.ok(!badge.className.includes('emerald'), `Error badge must not use emerald classes: ${badge.className}`);
+assert.ok(dot.className.includes('bg-rose-600'), `Expected rose dot class, got: ${dot.className}`);
+assert.equal(text.textContent, 'Błąd synchronizacji z kontem');
+assert.equal(shortText.textContent, 'Błąd zapisu');
+assert.ok(!text.textContent.includes('Zapisano'), 'Must not display saved label on error');
+
+// Unauthenticated / server-session mode
+app.authState = { authenticated: false, auth_required: false, google_enabled: false, user: null };
+app.setSyncStatus('error');
+
+assert.equal(app.syncStatus, 'error');
+assert.ok(badge.className.includes('bg-rose-100'));
+assert.ok(!badge.className.includes('emerald'));
+assert.equal(text.textContent, 'Błąd zapisu na serwerze');
+assert.equal(shortText.textContent, 'Błąd zapisu');
+
+// Verify 'synced' still restores green badge cleanly afterwards
+app.setSyncStatus('synced');
+assert.ok(badge.className.includes('bg-emerald-50'));
+assert.equal(text.textContent, 'Sesja aktywna (Zapis na serwerze)');
+
+console.log('ETAP2_SYNC_STATUS_ERROR_OK');
+"""
+    _run_node_module(script, "ETAP2_SYNC_STATUS_ERROR_OK")
