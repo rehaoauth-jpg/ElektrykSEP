@@ -34,7 +34,7 @@ chmod +x run_app.sh
 ```
 
 Po uruchomieniu aplikacja otwiera się pod adresem: **[http://localhost:8080](http://localhost:8080)**  
-Dokumentacja interaktywna Swagger UI: **[http://localhost:8080/docs](http://localhost:8080/docs)**
+*(Dokumentacja OpenAPI/Swagger `/docs` jest domyślnie wyłączona — `ENABLE_DOCS=false`; do lokalnego podglądu deweloperskiego ustaw `ENABLE_DOCS=true`.)*
 
 ---
 
@@ -71,8 +71,11 @@ docker compose down
 # Budowa obrazu wieloetapowego
 docker build -t sep-exam-app:latest .
 
-# Uruchomienie kontenera z mapowaniem portu 8080
-docker run -d --name sep_exam_app -p 8080:8080 sep-exam-app:latest
+# Przygotowanie katalogu danych dla UID 10001 (appuser) na hoście Linux
+mkdir -p data && sudo chown -R 10001:10001 data
+
+# Uruchomienie kontenera z wiązaniem wyłącznie do localhost i trwałym wolumenem danych
+docker run -d --name sep_exam_app -p 127.0.0.1:8080:8080 -v ./data:/app/data sep-exam-app:latest
 
 # Podgląd logów
 docker logs -f sep_exam_app
@@ -105,7 +108,7 @@ uvicorn backend.main:app --host 127.0.0.1 --port 8080 --reload
 ```
 
 Aplikacja będzie dostępna pod adresem: **http://localhost:8080**  
-Dokumentacja Swagger UI: **http://localhost:8080/docs**
+*(Dokumentacja OpenAPI/Swagger pod `/docs` jest domyślnie wyłączona ze względów bezpieczeństwa; w trybie deweloperskim możesz ją włączyć ustawiając `ENABLE_DOCS=true`.)*
 
 ---
 
@@ -131,7 +134,7 @@ curl -fsSL https://raw.githubusercontent.com/rehaoauth-jpg/ElektrykSEP/main/depl
 
 ##### Zalecane parametry kontenera LXC:
 - **System operacyjny**: Debian 12 (Bookworm) lub Ubuntu 22.04 / 24.04 LTS
-- **Typ kontenera**: Unprivileged LXC (nieuprzywilejowany)
+- **Typ kontenera**: Unprivileged LXC (nieuprzywilejowany) z włączoną funkcją **`--features nesting=1`** (*Options → Features → Nesting* w GUI Proxmox lub `pct set <CTID> -features nesting=1` na hoście Proxmox — **wymagane**, ponieważ izolacja `systemd` w `elektryk-sep.service` korzysta z `ProtectSystem=strict`, `PrivateTmp=true` i `PrivateDevices=true`)
 - **Zasoby**: `1 vCPU`, `512 MB RAM` (lub `1 GB` z zapasem), `4 GB` przestrzeni dyskowej, sieć z DHCP / statycznym IP
 
 ##### Instalacja jednym poleceniem (wewnątrz istniejącego kontenera LXC jako `root`):
@@ -235,6 +238,31 @@ ADMIN_EMAILS=twoj.email@gmail.com
 > [!TIP]
 > Domyślnie przy pustym `ALLOWED_EMAILS` ustawienie `ALLOW_ALL_GOOGLE_ACCOUNTS=true` pozwala logować się każdemu zweryfikowanemu kontu Google (z pełną izolacją danych per użytkownik). Jeśli chcesz wpuścić **tylko siebie lub wybrane konta**, ustaw `ALLOWED_EMAILS=jan.kowalski@gmail.com,anna.nowak@gmail.com` (wtedy każde inne konto jest blokowane błędem `email_not_allowed`, nawet przy `ALLOW_ALL_GOOGLE_ACCOUNTS=true`) albo ustaw `ALLOW_ALL_GOOGLE_ACCOUNTS=false`. Konta wpisane w `ADMIN_EMAILS` mają zawsze dostęp i widzą przycisk **Panel Admina** (ikona tarczy). W kontenerach Proxmox LXC konfigurację umieść w `/opt/elektryk-sep/.env` (`chmod 600`, właściciel `root:root`) — unit `elektryk-sep.service` wczytuje ją przez `EnvironmentFile=-/opt/elektryk-sep/.env`.
 
+##### Tabela zmiennych środowiskowych (`.env`)
+
+| Zmienna | Domyślna wartość | Opis |
+| :--- | :--- | :--- |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | *(puste)* | Dane klienta OAuth 2.0 z Google Cloud Console (wymagane do logowania Google). |
+| `APP_BASE_URL` | *(puste)* | Jawny bazowy URL aplikacji za reverse proxy (np. `https://twoja-domena.pl`); automatycznie wylicza callback i wymusza `Secure` cookies bez ufania `X-Forwarded-*`. |
+| `GOOGLE_REDIRECT_URI` | *(puste)* | Opcjonalny pełny adres callback OAuth2 (ma priorytet przed `APP_BASE_URL`). |
+| `AUTH_REQUIRED` | `true` | Wymusza uwierzytelnianie (fail-closed — bez sesji endpointy `/api/questions*`, `/api/categories`, `/api/exam`, `/api/session*` zwracają `401`). Ustaw `false` wyłącznie dla lokalnego trybu jednego użytkownika. |
+| `ALLOWED_EMAILS` | *(puste)* | Lista dozwolonych adresów email (po przecinku). Gdy niepusta, wpuszcza wyłącznie wskazane konta (oraz `ADMIN_EMAILS`). |
+| `ALLOW_ALL_GOOGLE_ACCOUNTS` | `true` | Gdy `ALLOWED_EMAILS` jest puste: `true` wpuszcza każde zweryfikowane konto Google; `false` blokuje logowanie kont spoza `ADMIN_EMAILS`. |
+| `ADMIN_EMAILS` | *(puste)* | Lista adresów email administratorów z dostępem do `/api/admin/*` i Panelu Admina. |
+| `SESSION_SECRET` | *(puste)* | Sekret HMAC-SHA256 do podpisywania ciasteczek sesyjnych (min. 32 znaki w produkcji). |
+| `SESSION_SECRET_FILE` | *(obok `PROGRESS_DB_PATH`)* | Opcjonalna ścieżka do automatycznie generowanego pliku `.session_secret` (`0600`). |
+| `REQUIRE_SESSION_SECRET` | `false` | Gdy `true`, serwer wymaga jawnego `SESSION_SECRET` ($\ge 32$ znaki) przy starcie i nie tworzy pliku `.session_secret` (zalecane przy wielu instancjach). |
+| `SESSION_TTL_SECONDS` | `604800` | Czas ważności sesji użytkownika w sekundach (domyślnie `604800` = 7 dni). |
+| `RATE_LIMIT_ENABLED` | `true` | Włącza sliding-window rate limiting na wrażliwych endpointach (`/api/auth/*`, `/api/session*`, `/api/admin/*`). |
+| `ENABLE_DOCS` | `false` | Domyślnie wyłącza endpointy OpenAPI (`/docs`, `/redoc`, `/openapi.json` zwracają `404`). Ustaw `true` wyłącznie do lokalnego dev/debugu. |
+| `TRUST_PROXY_HEADERS` | `false` | Gdy `true`, backend ufa `X-Forwarded-Proto` / `X-Forwarded-Host` / `X-Forwarded-For` wyłącznie od adresów z `TRUSTED_PROXY_IPS` (wymaga też `TRUSTED_HOSTS`). |
+| `TRUSTED_PROXY_IPS` | `127.0.0.1,::1` | Lista IP/CIDR zaufanych reverse proxy (np. `127.0.0.1,::1,172.17.0.1` dla proxy na hoście za mostkiem Dockera). |
+| `TRUSTED_HOSTS` | *(puste)* | Lista dozwolonych nagłówków `Host` (wymagana przy `TRUST_PROXY_HEADERS=true`). |
+| `FORCE_HTTPS_COOKIES` | `false` | Wymusza flagę `Secure` na ciasteczkach sesyjnych niezależnie od wykrytego schematu. |
+| `FORWARDED_ALLOW_IPS` | `127.0.0.1` | Zaufane IP/CIDR przekazywane do Uvicorn `--forwarded-allow-ips` (nigdy `*`; przy Docker bridge dodaj IP/podsiec mostka). |
+| `BIND_HOST` | `127.0.0.1` | Adres nasłuchu mapowanego portu w `docker-compose.yml`, LXC (`elektryk-sep.service`) oraz skryptach `run_app.*`. |
+| `ALLOWED_ORIGINS` | *(puste)* | Opcjonalna lista dozwolonych originów CORS (domyślnie aplikacja działa same-origin). |
+
 3. Uruchom kontener z mapowaniem portu `8080` i wolumenem `./data:/app/data`:
 
 ```bash
@@ -247,7 +275,17 @@ docker compose ps
 ```
 
 4. **Konfiguracja HTTPS (Reverse Proxy na mikr.us)**:
-   Google OAuth wymaga połączenia **HTTPS** dla domen publicznych (poza `localhost`). Domyślnie `docker-compose.yml` mapuje port na `127.0.0.1:8080` (`BIND_HOST=127.0.0.1`), kontener ogranicza `--forwarded-allow-ips` do `127.0.0.1` (`FORWARDED_ALLOW_IPS`), a backend ignoruje nagłówki `X-Forwarded-*` (`TRUST_PROXY_HEADERS=false`). Ustaw `APP_BASE_URL=https://twoja-domena.pl` (lub `GOOGLE_REDIRECT_URI`) w `.env`, aby bezpiecznie wymusić `https://` i `Secure` cookies bez polegania na nagłówkach `X-Forwarded-*` (lub jawnie włącz `TRUST_PROXY_HEADERS=true`, `TRUSTED_PROXY_IPS` i `TRUSTED_HOSTS`).
+   Google OAuth wymaga połączenia **HTTPS** dla domen publicznych (poza `localhost`). Domyślnie `docker-compose.yml` mapuje port na `127.0.0.1:8080` (`BIND_HOST=127.0.0.1`), kontener ogranicza `--forwarded-allow-ips` do `127.0.0.1` (`FORWARDED_ALLOW_IPS`), a backend ignoruje nagłówki `X-Forwarded-*` (`TRUST_PROXY_HEADERS=false`). Ustaw `APP_BASE_URL=https://twoja-domena.pl` (lub `GOOGLE_REDIRECT_URI`) w `.env`, aby bezpiecznie wymusić `https://` i `Secure` cookies bez polegania na nagłówkach `X-Forwarded-*`.
+
+   > [!IMPORTANT]
+   > **Docker bridge a `TRUSTED_PROXY_IPS` / `FORWARDED_ALLOW_IPS`:** Gdy reverse proxy (Caddy/Nginx) działa bezpośrednio na hoście Linux i łączy się z portem `127.0.0.1:8080` kontenera Docker przez sieć bridge (domyślnie np. `172.17.0.1` lub podsieć `docker_gwbridge` / `172.18.0.0/16`), wewnątrz kontenera adres źródłowy połączenia to brama mostka Dockera, **a nie `127.0.0.1`**. Jeśli włączasz `TRUST_PROXY_HEADERS=true` (lub chcesz, aby Uvicorn `--proxy-headers` i rate limiter odczytywały prawdziwe IP klienta z `X-Forwarded-For`), dopisz adres lub podsieć CIDR mostka Dockera do **obu** zmiennych w `.env` (sprawdź bramę przez `docker network inspect <nazwa_sieci>`), np.:
+   > ```dotenv
+   > TRUST_PROXY_HEADERS=true
+   > TRUSTED_PROXY_IPS=127.0.0.1,::1,172.17.0.1,172.16.0.0/12
+   > FORWARDED_ALLOW_IPS=127.0.0.1,172.17.0.1,172.16.0.0/12
+   > TRUSTED_HOSTS=twoja-domena.pl
+   > ```
+   > Nigdy nie używaj `*` w `FORWARDED_ALLOW_IPS` ani `TRUSTED_PROXY_IPS`.
 
    - **Wariant A — Caddy** *(najprostszy, automatyczny certyfikat SSL Let's Encrypt)* w `/etc/caddy/Caddyfile`:
      ```caddy
@@ -301,7 +339,8 @@ Aplikacja została zaprojektowana w architekturze modułowej, łączącej asynch
 |   |  - StaticFiles (/) -> static/index.html, static/app.js, static/style.css  |   |
 |   |  - Auth API (/api/auth/*) -> Google OAuth2 + PKCE S256 + HMAC cookies     |   |
 |   |  - REST API (/api/*)                                                      |   |
-|   |    * GET /api/health, /api/categories, /api/questions, /api/exam          |   |
+|   |    * Publiczne: GET /api/health, /api/demo, /api/auth/*                         |   |
+|   |    * Wymagające sesji (AUTH_REQUIRED=true): /api/categories, /api/questions, /api/exam |   |
 |   |    * /api/session/* (trwała sesja serwerowa izolowana per użytkownik)     |   |
 |   +-------------------------------------+-------------------------------------+   |
 |                                         |                                         |
@@ -336,7 +375,7 @@ Aplikacja domyślnie wymusza **logowanie przez Google / Gmail (OAuth 2.0 + PKCE 
   - [`elektryk-sep.service`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/deploy/proxmox-lxc/elektryk-sep.service), [`elektryk-sep-update.service`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/deploy/proxmox-lxc/elektryk-sep-update.service), [`elektryk-sep-update.timer`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/deploy/proxmox-lxc/elektryk-sep-update.timer) – Unit usługi aplikacji oraz opcjonalne (domyślnie wyłączone) unity ręcznej/okresowej aktualizacji `systemd`.
 - [`Dockerfile`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/Dockerfile) – Wieloetapowy (`multi-stage`) bezpieczny obraz bazowy `python:3.12-slim`, uruchamiany na koncie `appuser` (UID 10001).
 - [`docker-compose.yml`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/docker-compose.yml) – Konfiguracja orkiestracji kontenera, mapowanie portu `8080:8080`, przekazywanie zmiennych `.env`, wolumen `./data:/app/data` oraz `healthcheck` pingujący `/api/health`.
-- [`.env.example`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/.env.example) – Szablon zmiennych środowiskowych (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `SESSION_SECRET`, `ALLOWED_EMAILS`, `AUTH_REQUIRED`, `ALLOWED_ORIGINS`).
+- [`.env.example`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/.env.example) – Szablon zmiennych środowiskowych (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `APP_BASE_URL`, `SESSION_SECRET`, `REQUIRE_SESSION_SECRET`, `SESSION_SECRET_FILE`, `SESSION_TTL_SECONDS`, `RATE_LIMIT_ENABLED`, `ENABLE_DOCS`, `ALLOW_ALL_GOOGLE_ACCOUNTS`, `ALLOWED_EMAILS`, `AUTH_REQUIRED`, `TRUSTED_PROXY_IPS`, `FORWARDED_ALLOW_IPS`, `ALLOWED_ORIGINS`).
 - [`.gitignore`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/.gitignore) & [`.dockerignore`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/.dockerignore) – Wykluczanie środowisk wirtualnych, `.env`, `data/.session_secret`, cache, lokalnych plików SQLite (`*.db*`) oraz `data/backups/`.
 - [`data/questions.json`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/data/questions.json) – Baza **84 zbalansowanych pytań** egzaminacyjnych (`A=21, B=21, C=21, D=21`) w formacie JSON wraz z normami 2026 i objaśnieniami.
 - `data/progress.db` – Plik bazy SQLite przechowujący konta Google oraz stan sesji użytkowników (tworzony automatycznie przy pierwszym uruchomieniu; backupy w `data/backups/`).
@@ -349,12 +388,14 @@ Aplikacja domyślnie wymusza **logowanie przez Google / Gmail (OAuth 2.0 + PKCE 
 - `static/vendor/lucide.min.js` & `static/css/tailwind.css` – Lokalnie hostowane ikony Lucide (działające w pełni offline) oraz skompilowany statyczny arkusz stylów Tailwind CSS (zbudowany z `tailwind.config.js` i `tailwind.input.css` bez zewnętrznego CDN JS).
 - [`static/style.css`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/static/style.css) – Dedykowane style, animacje i motywy (Light/Dark).
 - [`requirements.txt`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/requirements.txt) & [`requirements-dev.txt`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/requirements-dev.txt) – Rozdzielone zależności produkcyjne (`fastapi`, `uvicorn`, `pydantic`, `httpx`) i testowe (`pytest`).
-- `tests/` – Zestaw **89 testów automatycznych** `pytest`:
+- `tests/` – Zestaw **190+ testów automatycznych** `pytest`:
   - [`tests/test_api.py`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/tests/test_api.py) (API, spójność i jakość bazy pytań, zasoby frontu i DevOps),
   - [`tests/test_backend_unit.py`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/tests/test_backend_unit.py) (testy jednostkowe backendu i nagłówków),
   - [`tests/test_full_suite.py`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/tests/test_full_suite.py) (pełna integracja wyszukiwania z polskimi znakami i generowania egzaminów),
+  - [`tests/test_google_auth.py`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/tests/test_google_auth.py) (Google OAuth 2.0 + PKCE S256, `ALLOWED_EMAILS`, panel admina),
   - [`tests/test_session_persistence.py`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/tests/test_session_persistence.py) (trwała sesja SQLite między urządzeniami i migracja),
-  - [`tests/test_security_and_best_practices.py`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/tests/test_security_and_best_practices.py) (CSP, CORS, walidacja serwerowa, izolacja zakresu D).
+  - [`tests/test_security_and_best_practices.py`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/tests/test_security_and_best_practices.py) (CSP, CORS, CSRF, rate limiting, walidacja serwerowa, izolacja zakresu D i LXC),
+  - `tests/test_etap1_*.py`, `tests/test_etap2_*.py`, `tests/test_etap3_*.py` (testy regresyjne bezpieczeństwa, UI, skryptów startowych i wdrożenia LXC).
 
 ---
 
@@ -532,12 +573,12 @@ Aplikacja udostępnia przejrzysty interfejs programistyczny REST:
 
 | Metoda | Ścieżka | Parametry Query | Opis |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/api/health` | — | Sprawdzenie stanu backendu (`healthcheck`). Zwraca `{ "status": "ok", "question_count": N }`. |
-| `GET` | `/api/categories` | — | Lista wszystkich kategorii pytań wraz z liczbą pytań w każdej z nich. |
-| `GET` | `/api/questions` | `scope` (opcjonalny: `E`, `D`, `ALL`), `category` (opcjonalny), `search` (opcjonalny) | Lista pytań przefiltrowana wg zadanych kryteriów. |
-| `GET` | `/api/demo` | `count` (opcjonalny: `3`–`8`, domyślnie `5`) | Zestaw przykładowych pytań do trybu demo na stronie startowej (bez zapisywania progresu). |
-| `GET` | `/api/questions/{id}` | — | Pobranie pojedynczego pytania po unikalnym identyfikatorze `id`. |
-| `GET` | `/api/exam` | `scope` (opcjonalny: `E`, `D`, `ALL`, domyślnie `ALL`) | Losowy, zbalansowany arkusz 15 pytań z podziałem na kategorie. |
+| `GET` | `/api/health` | — | Sprawdzenie stanu backendu (`healthcheck`). Zwraca `{ "status": "ok", "question_count": N }` (publiczny). |
+| `GET` | `/api/categories` | — | Lista wszystkich kategorii pytań wraz z liczbą pytań (wymaga sesji gdy `AUTH_REQUIRED=true`, HTTP `401` bez zalogowania). |
+| `GET` | `/api/questions` | `scope` (opcjonalny: `E`, `D`, `ALL`), `category` (opcjonalny), `search` (opcjonalny) | Lista pytań przefiltrowana wg zadanych kryteriów (wymaga sesji gdy `AUTH_REQUIRED=true`, HTTP `401` bez zalogowania). |
+| `GET` | `/api/demo` | `count` (opcjonalny: `3`–`8`, domyślnie `5`) | Zestaw przykładowych pytań do trybu demo na stronie startowej (publiczny, bez zapisywania progresu). |
+| `GET` | `/api/questions/{id}` | — | Pobranie pojedynczego pytania po unikalnym identyfikatorze `id` (wymaga sesji gdy `AUTH_REQUIRED=true`, HTTP `401` bez zalogowania). |
+| `GET` | `/api/exam` | `scope` (opcjonalny: `E`, `D`, `ALL`, domyślnie `ALL`) | Losowy, zbalansowany arkusz 15 pytań z podziałem na kategorie (wymaga sesji gdy `AUTH_REQUIRED=true`, HTTP `401` bez zalogowania). |
 | `GET` | `/api/session` | — | Pobranie pełnego stanu sesji zalogowanego użytkownika (lub domyślnej w trybie lokalnym; HTTP `401` gdy `AUTH_REQUIRED=true` bez sesji). |
 | `PUT` / `POST` / `DELETE` | `/api/session/*` | — | Zapisywanie postępu nauki, aktywnego egzaminu, historii testów, błędów, zakładek, motywu oraz migracja danych z `localStorage`. |
 | `GET` | `/api/auth/me` | — | Status uwierzytelnienia (`authenticated`, `auth_required`, `google_enabled`, dane `user` lub `null`). |
@@ -548,8 +589,7 @@ Aplikacja udostępnia przejrzysty interfejs programistyczny REST:
 | `POST` | `/api/admin/users/{user_id}/reset` | — | Wyzerowanie postępów nauki/egzaminów wybranego użytkownika przez administratora. |
 | `DELETE` | `/api/admin/users/{user_id}` | — | Trwałe usunięcie użytkownika Google wraz z jego sesją SQLite (`progress.db`). |
 
-Interaktywna dokumentacja OpenAPI/Swagger jest dostępna pod adresem:  
-👉 **http://localhost:8080/docs**
+Dokumentacja OpenAPI/Swagger (`/docs`, `/redoc`, `/openapi.json`) jest **domyślnie wyłączona** ze względów bezpieczeństwa (`ENABLE_DOCS=false`, zwraca `404`). W środowisku deweloperskim można ją włączyć przez ustawienie `ENABLE_DOCS=true`.
 
 ---
 

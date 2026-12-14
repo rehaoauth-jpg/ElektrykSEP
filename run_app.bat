@@ -1,6 +1,8 @@
 @echo off
 setlocal enabledelayedexpansion
 
+cd /d "%~dp0"
+
 title SEP G1 Elektryka 2026 - Uruchamianie Aplikacji
 echo ========================================================
 echo   SEP G1 (Elektryka 2026) - Platforma Egzaminacyjna E/D
@@ -70,7 +72,6 @@ echo.
 echo ========================================================
 echo   Aplikacja gotowa!
 echo   Otworz w przegladarce: http://localhost:8080
-echo   Dokumentacja API:      http://localhost:8080/docs
 echo ========================================================
 echo.
 echo Uruchamianie serwera Uvicorn (nacisnij Ctrl+C, aby zakonczyc)...

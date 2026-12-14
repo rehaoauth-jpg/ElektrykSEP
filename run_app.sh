@@ -6,6 +6,8 @@
 
 set -e
 
+cd "$(dirname -- "$0")"
+
 echo "========================================================"
 echo "  ⚡ SEP G1 (Elektryka 2026) - Uruchamianie Aplikacji"
 echo "========================================================"
@@ -50,11 +52,10 @@ echo ""
 echo "========================================================"
 echo "  ✅ Aplikacja gotowa!"
 echo "  🌐 Otwórz w przeglądarce: http://localhost:8080"
-echo "  📖 Dokumentacja API:      http://localhost:8080/docs"
 echo "========================================================"
 echo ""
 echo "Uruchamianie serwera Uvicorn (naciśnij Ctrl+C, aby zatrzymać)..."
 echo ""
 
-BIND_HOST="${HOST:-${BIND_HOST:-127.0.0.1}}"
+BIND_HOST="${BIND_HOST:-${HOST:-127.0.0.1}}"
 exec python -m uvicorn backend.main:app --host "$BIND_HOST" --port "${PORT:-8080}"
