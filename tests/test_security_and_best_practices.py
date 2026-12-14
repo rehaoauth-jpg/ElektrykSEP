@@ -1484,7 +1484,7 @@ def test_question_bank_and_exam_endpoints_require_auth_by_default(
         assert c.get("/api/exam?scope=E&count=5").status_code == 200
 
 
-def test_openapi_docs_disabled_by_default_and_enabled_via_env():
+def test_openapi_docs_disabled_by_default_and_enabled_via_env(isolated_db: Path):
     """/docs, /redoc, and /openapi.json must return 404 by default unless ENABLE_DOCS=true."""
     with TestClient(app) as c:
         for path in ("/docs", "/redoc", "/openapi.json"):

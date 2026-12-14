@@ -336,26 +336,41 @@ def test_root_and_static_serving():
 
 def test_live_server_endpoints():
     """If the live server is running on localhost:8080, verify via direct HTTP requests."""
-    try:
-        with httpx.Client(base_url="http://localhost:8080", timeout=3.0) as live_client:
+    with httpx.Client(base_url="http://localhost:8080", timeout=3.0) as live_client:
+        try:
             resp_health = live_client.get("/api/health")
-            if resp_health.status_code == 200:
-                data = resp_health.json()
-                assert data["status"] == "ok"
-                assert data["question_count"] == 84
+        except (httpx.ConnectError, httpx.TimeoutException, OSError):
+            pytest.skip("Live server at http://localhost:8080 is not currently reachable")
 
-                resp_cats = live_client.get("/api/categories")
-                assert resp_cats.status_code in {200, 401}
-                if resp_cats.status_code == 200:
-                    assert len(resp_cats.json()) == 7
+        assert resp_health.status_code == 200
+        data = resp_health.json()
+        assert data["status"] == "ok"
+        assert data["question_count"] == 84
 
-                resp_exam = live_client.get("/api/exam?scope=E")
-                assert resp_exam.status_code in {200, 401}
-                if resp_exam.status_code == 200:
-                    assert resp_exam.json()["total"] == 15
+        resp_demo = live_client.get("/api/demo?count=5")
+        assert resp_demo.status_code == 200
+        assert resp_demo.json()["total"] == 5
 
-                resp_root = live_client.get("/")
-                assert resp_root.status_code == 200
-                assert "SEP" in resp_root.text
-    except httpx.ConnectError:
-        pytest.skip("Live server at http://localhost:8080 is not currently reachable")
+        resp_me = live_client.get("/api/auth/me")
+        assert resp_me.status_code == 200
+        auth_required = bool(resp_me.json()["auth_required"])
+        expected_protected_status = 401 if auth_required else 200
+
+        resp_cats = live_client.get("/api/categories")
+        assert resp_cats.status_code == expected_protected_status
+        if expected_protected_status == 200:
+            assert len(resp_cats.json()) == 7
+
+        resp_questions = live_client.get("/api/questions")
+        assert resp_questions.status_code == expected_protected_status
+        if expected_protected_status == 200:
+            assert len(resp_questions.json()) == 84
+
+        resp_exam = live_client.get("/api/exam?scope=E")
+        assert resp_exam.status_code == expected_protected_status
+        if expected_protected_status == 200:
+            assert resp_exam.json()["total"] == 15
+
+        resp_root = live_client.get("/")
+        assert resp_root.status_code == 200
+        assert "SEP" in resp_root.text
