@@ -13,7 +13,7 @@ export function updateExamScopeCardsUI(val) {
       card.className = 'cursor-pointer border-2 border-blue-600 bg-blue-50/50 dark:bg-blue-950/20 rounded-2xl p-4 flex flex-col justify-between transition hover:border-blue-500 exam-scope-card';
       if (radio) radio.checked = true;
     } else {
-      card.className = 'cursor-pointer border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-850 rounded-2xl p-4 flex flex-col justify-between transition hover:border-blue-500 exam-scope-card';
+      card.className = 'cursor-pointer border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 rounded-2xl p-4 flex flex-col justify-between transition hover:border-blue-500 exam-scope-card';
       if (radio) radio.checked = false;
     }
   });
@@ -30,7 +30,7 @@ export function renderExamStartScreenView(activeExam) {
   }
 
   const total = activeExam.questions.length;
-  const answeredCount = Object.keys(activeExam.userAnswers || {}).length;
+  const answeredCount = Object.values(activeExam.userAnswers || {}).filter(v => v !== undefined && v !== null).length;
   const remSec = Math.max(0, Number(activeExam.remainingSeconds) || 0);
   const mins = Math.floor(remSec / 60);
   const secs = remSec % 60;
@@ -78,8 +78,9 @@ export function renderExamGridView(examState) {
 
   grid.innerHTML = questions.map((q, idx) => {
     const isCurrent = idx === currentIndex;
-    const isAnswered = userAnswers[String(q.id)] !== undefined;
-    const isFlagged = flagged[String(q.id)];
+    const userAnswer = (userAnswers || {})[String(q.id)];
+    const isAnswered = userAnswer !== undefined && userAnswer !== null;
+    const isFlagged = (flagged || {})[String(q.id)];
 
     let btnClass = 'h-9 rounded-xl font-mono text-xs font-bold transition flex items-center justify-center relative ';
     if (isCurrent) {
@@ -219,6 +220,7 @@ export function renderExamResultsView(examState, { score, total, percent, passed
     } else {
       soundfx.playError();
       banner.className = 'rounded-3xl p-6 sm:p-8 border shadow-lg text-center space-y-4 bg-gradient-to-b from-rose-500/15 via-rose-500/5 to-transparent border-rose-500/30 text-rose-950 dark:text-rose-100';
+      const requiredCorrect = Math.ceil(total * 0.8);
       banner.innerHTML = `
         <div class="w-20 h-20 mx-auto rounded-3xl bg-rose-600 text-white flex items-center justify-center shadow-lg shadow-rose-500/30">
           <i data-lucide="alert-octagon" class="w-12 h-12"></i>
@@ -228,7 +230,7 @@ export function renderExamResultsView(examState, { score, total, percent, passed
             EGZAMIN NIEZALICZONY (WYNIK NEGATYWNY)
           </span>
           <h2 class="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white">Wymagana dalsza powtórka</h2>
-          <p class="text-sm text-slate-600 dark:text-slate-300 mt-1">Do zaliczenia wymagane jest min. 80% (12/15 poprawnych odpowiedzi). Przeanalizuj popełnione błędy poniżej.</p>
+          <p class="text-sm text-slate-600 dark:text-slate-300 mt-1">Do zaliczenia wymagane jest min. 80% (${requiredCorrect}/${total} poprawnych odpowiedzi). Przeanalizuj popełnione błędy poniżej.</p>
         </div>
 
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 max-w-xl mx-auto pt-2">
@@ -242,7 +244,7 @@ export function renderExamResultsView(examState, { score, total, percent, passed
           </div>
           <div class="p-3 rounded-2xl bg-white/80 dark:bg-slate-800/80 border border-rose-500/20 text-center">
             <span class="text-xs text-slate-500 block">Brakujące punkty</span>
-            <span class="text-xl font-extrabold text-slate-700 dark:text-slate-300">${Math.max(0, 12 - score)}</span>
+            <span class="text-xl font-extrabold text-slate-700 dark:text-slate-300">${Math.max(0, requiredCorrect - score)}</span>
           </div>
           <div class="p-3 rounded-2xl bg-white/80 dark:bg-slate-800/80 border border-rose-500/20 text-center">
             <span class="text-xs text-slate-500 block">Czas trwania</span>

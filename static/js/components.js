@@ -43,7 +43,7 @@ export function renderQuestionOptionsHtml(question, config = {}) {
       } else {
         const hoverCls = hoverAccent === 'emerald'
           ? 'hover:border-emerald-500 hover:bg-emerald-50/20'
-          : 'hover:border-blue-500 hover:bg-blue-50/40 dark:hover:bg-slate-750';
+          : 'hover:border-blue-500 hover:bg-blue-50/40 dark:hover:bg-slate-700';
         btnClasses += `border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-800 ${hoverCls} text-slate-800 dark:text-slate-100`;
         iconClasses += 'bg-slate-100 dark:bg-slate-700 border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-300';
       }
@@ -81,8 +81,8 @@ export function renderQuestionOptionsHtml(question, config = {}) {
 export function renderQuestionsBreakdownHtml(questions, userAnswers) {
   return (questions || []).map((q, idx) => {
     const userChoice = (userAnswers || {})[String(q.id)];
-    const isCorrect = userChoice !== undefined && String(userChoice) === String(q.correct_option_id);
-    const hasAnswered = userChoice !== undefined;
+    const hasAnswered = userChoice !== undefined && userChoice !== null;
+    const isCorrect = hasAnswered && String(userChoice) === String(q.correct_option_id);
 
     const exp = q.explanation || {};
     const simpleExp = exp.simple_explanation || (typeof exp === 'string' ? exp : '');
@@ -111,7 +111,7 @@ export function renderQuestionsBreakdownHtml(questions, userAnswers) {
             const optId = typeof opt === 'object' ? opt.id : String.fromCharCode(65 + i);
             const optText = typeof opt === 'object' ? opt.text : opt;
             const isOptCorrect = String(optId) === String(q.correct_option_id);
-            const isOptSelected = String(optId) === String(userChoice);
+            const isOptSelected = hasAnswered && String(optId) === String(userChoice);
 
             let rowClasses = 'p-3 rounded-xl text-xs sm:text-sm flex items-start gap-2.5 ';
             if (isOptCorrect) {

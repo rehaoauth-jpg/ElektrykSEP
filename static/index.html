@@ -164,7 +164,7 @@
 
             <!-- Action Buttons -->
             <div class="space-y-3">
-              <button type="button" id="btn-google-login" data-action="google-login" class="w-full py-3.5 px-5 rounded-2xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-750 text-slate-800 dark:text-white font-bold text-sm border border-slate-300 dark:border-slate-700 shadow-md hover:shadow-lg transition flex items-center justify-center gap-3 disabled:opacity-50 disabled:cursor-not-allowed">
+              <button type="button" id="btn-google-login" data-action="google-login" class="w-full py-3.5 px-5 rounded-2xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-white font-bold text-sm border border-slate-300 dark:border-slate-700 shadow-md hover:shadow-lg transition flex items-center justify-center gap-3 disabled:opacity-50 disabled:cursor-not-allowed">
                 <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
                   <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/>
                   <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"/>
@@ -294,7 +294,7 @@
         <button type="button" id="nav-btn-review" data-action="navigate" data-view="review" class="nav-tab px-2 xl:px-3 py-1.5 rounded-lg text-xs xl:text-sm font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-all text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white relative">
           <i data-lucide="rotate-ccw" class="w-4 h-4 shrink-0"></i>
           <span>Powtórki</span>
-          <span id="review-badge" class="hidden ml-0.5 px-1.5 py-0.2 text-[10px] font-bold rounded-full bg-rose-500 text-white shrink-0">0</span>
+          <span id="review-badge" class="hidden ml-0.5 px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-rose-500 text-white shrink-0">0</span>
         </button>
         <button type="button" id="nav-btn-knowledge" data-action="navigate" data-view="knowledge" class="nav-tab px-2 xl:px-3 py-1.5 rounded-lg text-xs xl:text-sm font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-all text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">
           <i data-lucide="search" class="w-4 h-4 shrink-0"></i>
@@ -509,7 +509,7 @@
                 </div>
               </label>
 
-              <label data-action="select-exam-scope" data-scope="E" class="cursor-pointer border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-850 rounded-2xl p-4 flex flex-col justify-between transition hover:border-blue-500 exam-scope-card" data-val="E">
+              <label data-action="select-exam-scope" data-scope="E" class="cursor-pointer border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 rounded-2xl p-4 flex flex-col justify-between transition hover:border-blue-500 exam-scope-card" data-val="E">
                 <input type="radio" name="exam-scope-choice" value="E" class="sr-only">
                 <div>
                   <span class="inline-block px-2 py-0.5 rounded text-[10px] font-extrabold bg-emerald-600 text-white mb-2">STANOWISKO E</span>
@@ -518,7 +518,7 @@
                 </div>
               </label>
 
-              <label data-action="select-exam-scope" data-scope="D" class="cursor-pointer border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-850 rounded-2xl p-4 flex flex-col justify-between transition hover:border-blue-500 exam-scope-card" data-val="D">
+              <label data-action="select-exam-scope" data-scope="D" class="cursor-pointer border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 rounded-2xl p-4 flex flex-col justify-between transition hover:border-blue-500 exam-scope-card" data-val="D">
                 <input type="radio" name="exam-scope-choice" value="D" class="sr-only">
                 <div>
                   <span class="inline-block px-2 py-0.5 rounded text-[10px] font-extrabold bg-purple-600 text-white mb-2">STANOWISKO D</span>
@@ -615,9 +615,9 @@
         <!-- Actions Bar -->
         <div class="flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
           <div class="flex flex-wrap items-center gap-2">
-            <button type="button" data-action="add-exam-errors-to-review" id="btn-save-exam-mistakes" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold flex items-center gap-2 shadow-sm transition">
-              <i data-lucide="plus-circle" class="w-4 h-4"></i>
-              <span>Zapisz błędne pytania do Centrum Powtórek</span>
+            <button type="button" data-action="add-exam-errors-to-review" id="btn-save-exam-mistakes" title="Błędne pytania zostały już zapisane automatycznie — kliknij, aby otworzyć je w Centrum Powtórek" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold flex items-center gap-2 shadow-sm transition">
+              <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+              <span>Otwórz błędne pytania w Centrum Powtórek</span>
             </button>
             <button type="button" data-action="print-page" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-bold flex items-center gap-2 transition">
               <i data-lucide="printer" class="w-4 h-4"></i>
