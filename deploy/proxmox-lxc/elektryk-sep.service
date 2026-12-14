@@ -12,7 +12,7 @@ Environment=PROGRESS_DB_PATH=/opt/elektryk-sep/data/progress.db
 Environment=BIND_HOST=127.0.0.1
 Environment=FORWARDED_ALLOW_IPS=127.0.0.1
 EnvironmentFile=-/opt/elektryk-sep/.env
-ExecStart=/opt/elektryk-sep/.venv/bin/uvicorn backend.main:app --host ${BIND_HOST} --port 8080 --proxy-headers --forwarded-allow-ips ${FORWARDED_ALLOW_IPS}
+ExecStart=/opt/elektryk-sep/.venv/bin/uvicorn backend.main:app --host "${BIND_HOST}" --port 8080 --proxy-headers --forwarded-allow-ips "${FORWARDED_ALLOW_IPS}"
 Restart=always
 RestartSec=5
 UMask=0027

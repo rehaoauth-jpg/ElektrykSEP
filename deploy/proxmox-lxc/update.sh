@@ -27,7 +27,7 @@ validate_inputs() {
         echo "[BŁĄD] APP_DIR nie może wskazywać katalogu głównego '/'." >&2
         exit 1
     fi
-    if [[ ! "$BRANCH" =~ ^[a-zA-Z0-9_./-]+$ ]]; then
+    if [[ ! "$BRANCH" =~ ^[a-zA-Z0-9_./-]+$ ]] || [[ "$BRANCH" == -* ]]; then
         echo "[BŁĄD] Nieprawidłowa nazwa gałęzi BRANCH: '${BRANCH}'." >&2
         exit 1
     fi
@@ -197,6 +197,25 @@ apply_permissions() {
     find "${APP_DIR}/data/backups" -type f -exec chmod 0600 {} +
 }
 
+SERVICE_EXISTS="false"
+SERVICE_STOPPED="false"
+DATA_NEEDS_PERMS="false"
+
+cleanup_on_exit() {
+    local exit_code=$?
+    trap - EXIT
+    if [ "$DATA_NEEDS_PERMS" = "true" ] || [ "$SERVICE_STOPPED" = "true" ]; then
+        apply_permissions || true
+        DATA_NEEDS_PERMS="false"
+    fi
+    if [ "$SERVICE_STOPPED" = "true" ] && command -v systemctl >/dev/null 2>&1; then
+        echo "[INFO] Przywracanie usługi ${SERVICE_NAME} po przerwaniu aktualizacji..." >&2
+        systemctl start "$SERVICE_NAME" || true
+        SERVICE_STOPPED="false"
+    fi
+    exit "$exit_code"
+}
+
 main() {
     if [ "$(id -u)" -ne 0 ]; then
         echo "[BŁĄD] Uruchom aktualizację jako root (np. wpisz: sudo update)" >&2
@@ -228,7 +247,20 @@ main() {
 
     echo "[INFO] Wykryto nową wersję: ${LOCAL_REV:0:7} -> ${REMOTE_REV:0:7}"
 
-    # 1. Bezpieczny backup bazy postępów SQLite przed aktualizacją
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
+    trap cleanup_on_exit EXIT
+
+    if command -v systemctl >/dev/null 2>&1 && systemctl cat "${SERVICE_NAME}.service" >/dev/null 2>&1; then
+        SERVICE_EXISTS="true"
+        if systemctl is-active --quiet "$SERVICE_NAME"; then
+            echo "[INFO] Zatrzymywanie usługi ${SERVICE_NAME} przed wykonaniem kopii bazy danych..."
+            systemctl stop "$SERVICE_NAME"
+            SERVICE_STOPPED="true"
+        fi
+    fi
+
+    # 1. Bezpieczny backup bazy postępów SQLite przed aktualizacją (po zatrzymaniu usługi)
     DB_FILE="${APP_DIR}/data/progress.db"
     BACKUP_DIR="${APP_DIR}/data/backups"
 
@@ -256,6 +288,7 @@ main() {
             BACKUP_FILE="${BACKUP_DIR}/progress-${TIMESTAMP}-$$.db"
         fi
 
+        DATA_NEEDS_PERMS="true"
         if command -v sqlite3 >/dev/null 2>&1; then
             sqlite3 "$DB_FILE" ".backup '${BACKUP_FILE}'"
         else
@@ -263,6 +296,12 @@ main() {
         fi
         chown root:root "$BACKUP_FILE"
         chmod 0600 "$BACKUP_FILE"
+        if [ -L "$BACKUP_FILE" ] || [ "$(stat -c '%u:%g %a' "$BACKUP_FILE")" != "0:0 600" ]; then
+            echo "[BŁĄD] Bezpieczeństwo: nieprawidłowe uprawnienia pliku backupu ${BACKUP_FILE}." >&2
+            exit 1
+        fi
+        apply_permissions
+        DATA_NEEDS_PERMS="false"
         echo "[OK] Utworzono backup bazy danych: ${BACKUP_FILE}"
 
         # Retencja maksymalnie MAX_BACKUPS (domyślnie 5) najnowszych kopii
@@ -332,10 +371,29 @@ EOF
         ln -sf /usr/local/bin/update /usr/local/bin/elektryk-update
     fi
 
-    # 6. Restart usługi systemd i kontrola zdrowia
-    if command -v systemctl >/dev/null 2>&1 && systemctl list-unit-files "${SERVICE_NAME}.service" >/dev/null 2>&1; then
-        echo "[INFO] Restartowanie usługi ${SERVICE_NAME}..."
+    # 6. Synchronizacja unitu systemd, restart usługi i kontrola zdrowia
+    if [ "$SERVICE_EXISTS" = "true" ]; then
+        UNIT_SRC="${APP_DIR}/deploy/proxmox-lxc/elektryk-sep.service"
+        UNIT_DST="/etc/systemd/system/${SERVICE_NAME}.service"
+        if [ -f "$UNIT_SRC" ] && [ ! -L "$UNIT_SRC" ]; then
+            verify_root_owned_path "$UNIT_SRC" "elektryk-sep.service"
+            if [ -L "$UNIT_DST" ]; then
+                echo "[BŁĄD] Bezpieczeństwo: ${UNIT_DST} jest dowiązaniem symbolicznym. Przerywam!" >&2
+                exit 1
+            fi
+            echo "[INFO] Synchronizacja unitu systemd (${UNIT_DST})..."
+            sed -e "s|/opt/elektryk-sep|${APP_DIR}|g" \
+                -e "s|^User=elektryk$|User=${APP_USER}|" \
+                -e "s|^Group=elektryk$|Group=${APP_USER}|" \
+                "$UNIT_SRC" > "$UNIT_DST"
+            chown root:root "$UNIT_DST"
+            chmod 0644 "$UNIT_DST"
+            systemctl daemon-reload
+        fi
+
+        echo "[INFO] Uruchamianie usługi ${SERVICE_NAME}..."
         systemctl restart "$SERVICE_NAME"
+        SERVICE_STOPPED="false"
 
         HEALTH_OK="false"
         for _ in $(seq 1 15); do

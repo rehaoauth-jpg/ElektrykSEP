@@ -138,9 +138,9 @@ run_whiptail_wizard() {
 }
 
 run_text_wizard() {
-    local tty_in="/dev/stdin"
-    if [ -r /dev/tty ]; then
-        tty_in="/dev/tty"
+    local tty_fd=0
+    if (: </dev/tty) 2>/dev/null; then
+        exec {tty_fd}</dev/tty
     fi
 
     echo "========================================================================"
@@ -150,26 +150,32 @@ run_text_wizard() {
     echo "    CTID: ${CTID} | Hostname: ${CT_HOSTNAME} | CPU: ${CT_CORES} | RAM: ${CT_RAM}MB | Dysk: ${CT_DISK}GB"
     echo "    Storage: ${CT_STORAGE} | Szablony: ${CT_TEMPLATE_STORAGE} | Bridge: ${CT_BRIDGE} | IP: ${CT_IP}"
     echo ""
-    read -r -p "Użyć domyślnych ustawień? [T/n]: " use_def <"$tty_in" || use_def="T"
+    local use_def=""
+    read -r -p "Użyć domyślnych ustawień? [T/n]: " use_def <&"$tty_fd" || use_def="${use_def:-T}"
     if [[ "$use_def" =~ ^[nN]$ ]]; then
-        read -r -p "CTID [${CTID}]: " ans <"$tty_in"; CTID="${ans:-$CTID}"
-        read -r -p "Hostname [${CT_HOSTNAME}]: " ans <"$tty_in"; CT_HOSTNAME="${ans:-$CT_HOSTNAME}"
-        read -r -p "CPU Cores [${CT_CORES}]: " ans <"$tty_in"; CT_CORES="${ans:-$CT_CORES}"
-        read -r -p "RAM (MB) [${CT_RAM}]: " ans <"$tty_in"; CT_RAM="${ans:-$CT_RAM}"
-        read -r -p "Dysk (GB) [${CT_DISK}]: " ans <"$tty_in"; CT_DISK="${ans:-$CT_DISK}"
-        read -r -p "Storage rootdir [${CT_STORAGE}]: " ans <"$tty_in"; CT_STORAGE="${ans:-$CT_STORAGE}"
-        read -r -p "Storage vztmpl [${CT_TEMPLATE_STORAGE}]: " ans <"$tty_in"; CT_TEMPLATE_STORAGE="${ans:-$CT_TEMPLATE_STORAGE}"
-        read -r -p "Bridge [${CT_BRIDGE}]: " ans <"$tty_in"; CT_BRIDGE="${ans:-$CT_BRIDGE}"
-        read -r -p "IP ('dhcp' lub CIDR np. 192.168.1.50/24) [${CT_IP}]: " ans <"$tty_in"; CT_IP="${ans:-$CT_IP}"
+        local ans=""
+        ans=""; read -r -p "CTID [${CTID}]: " ans <&"$tty_fd" || true; CTID="${ans:-$CTID}"
+        ans=""; read -r -p "Hostname [${CT_HOSTNAME}]: " ans <&"$tty_fd" || true; CT_HOSTNAME="${ans:-$CT_HOSTNAME}"
+        ans=""; read -r -p "CPU Cores [${CT_CORES}]: " ans <&"$tty_fd" || true; CT_CORES="${ans:-$CT_CORES}"
+        ans=""; read -r -p "RAM (MB) [${CT_RAM}]: " ans <&"$tty_fd" || true; CT_RAM="${ans:-$CT_RAM}"
+        ans=""; read -r -p "Dysk (GB) [${CT_DISK}]: " ans <&"$tty_fd" || true; CT_DISK="${ans:-$CT_DISK}"
+        ans=""; read -r -p "Storage rootdir [${CT_STORAGE}]: " ans <&"$tty_fd" || true; CT_STORAGE="${ans:-$CT_STORAGE}"
+        ans=""; read -r -p "Storage vztmpl [${CT_TEMPLATE_STORAGE}]: " ans <&"$tty_fd" || true; CT_TEMPLATE_STORAGE="${ans:-$CT_TEMPLATE_STORAGE}"
+        ans=""; read -r -p "Bridge [${CT_BRIDGE}]: " ans <&"$tty_fd" || true; CT_BRIDGE="${ans:-$CT_BRIDGE}"
+        ans=""; read -r -p "IP ('dhcp' lub CIDR np. 192.168.1.50/24) [${CT_IP}]: " ans <&"$tty_fd" || true; CT_IP="${ans:-$CT_IP}"
         if [ "$CT_IP" != "dhcp" ]; then
-            read -r -p "Gateway [${CT_GATEWAY}]: " ans <"$tty_in"; CT_GATEWAY="${ans:-$CT_GATEWAY}"
+            ans=""; read -r -p "Gateway [${CT_GATEWAY}]: " ans <&"$tty_fd" || true; CT_GATEWAY="${ans:-$CT_GATEWAY}"
         fi
-        read -r -p "VLAN Tag (opcjonalnie) [${CT_VLAN}]: " ans <"$tty_in"; CT_VLAN="${ans:-$CT_VLAN}"
+        ans=""; read -r -p "VLAN Tag (opcjonalnie) [${CT_VLAN}]: " ans <&"$tty_fd" || true; CT_VLAN="${ans:-$CT_VLAN}"
+    fi
+
+    if [ "$tty_fd" -ne 0 ]; then
+        exec {tty_fd}<&-
     fi
 }
 
-if [ "$USE_DEFAULTS" != "true" ] && { [ -t 0 ] || [ -e /dev/tty ]; }; then
-    if command -v whiptail >/dev/null 2>&1 && [ -e /dev/tty ]; then
+if [ "$USE_DEFAULTS" != "true" ] && { [ -t 0 ] || (: </dev/tty) 2>/dev/null; }; then
+    if command -v whiptail >/dev/null 2>&1 && (: </dev/tty) 2>/dev/null; then
         run_whiptail_wizard
     else
         run_text_wizard
