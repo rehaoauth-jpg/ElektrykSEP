@@ -15,7 +15,7 @@ Nowoczesna, interaktywna aplikacja webowa przygotowująca kandydatów do państw
 
 ## 🆕 Historia zmian
 
-### 2027-01-01 (gałąź `poprawki-bezpieczenstwa`)
+### v1.5.0 (2027-01-01)
 
 **Bezpieczeństwo**
 - `update.sh`: po nieudanej aktualizacji przywracana jest poprzednia wersja (lokalne zmiany na serwerze nie są nadpisywane), a kolejne uruchomienie ponawia próbę.
@@ -620,6 +620,7 @@ Aplikacja udostępnia przejrzysty interfejs programistyczny REST:
 | `GET` | `/api/categories` | — | Lista wszystkich kategorii pytań wraz z liczbą pytań (wymaga sesji gdy `AUTH_REQUIRED=true`, HTTP `401` bez zalogowania). |
 | `GET` | `/api/questions` | `scope` (opcjonalny: `E`, `D`, `ALL`), `category` (opcjonalny), `search` (opcjonalny) | Lista pytań przefiltrowana wg zadanych kryteriów (wymaga sesji gdy `AUTH_REQUIRED=true`, HTTP `401` bez zalogowania). |
 | `GET` | `/api/demo` | `count` (opcjonalny: `3`–`8`, domyślnie `5`) | Zestaw przykładowych pytań do trybu demo na stronie startowej (publiczny, bez zapisywania progresu). |
+| `POST` | `/api/demo/check` | — | Sprawdzenie odpowiedzi w trybie demo: serwer zwraca poprawną odpowiedź i wyjaśnienie (publiczny, limit 30 żądań/min). |
 | `GET` | `/api/questions/{id}` | — | Pobranie pojedynczego pytania po unikalnym identyfikatorze `id` (wymaga sesji gdy `AUTH_REQUIRED=true`, HTTP `401` bez zalogowania). |
 | `GET` | `/api/exam` | `scope` (opcjonalny: `E`, `D`, `ALL`, domyślnie `ALL`) | Losowy, zbalansowany arkusz 15 pytań z podziałem na kategorie. Serwer zapisuje wydany egzamin (`examId`, zakres, identyfikatory pytań, czas startu) — tylko takie egzaminy są przyjmowane przez `PUT /api/session/active-exam` i `POST /api/session/exams/complete` (wymaga sesji gdy `AUTH_REQUIRED=true`, HTTP `401` bez zalogowania). |
 | `GET` | `/api/session` | — | Pobranie pełnego stanu sesji zalogowanego użytkownika (lub domyślnej w trybie lokalnym; HTTP `401` gdy `AUTH_REQUIRED=true` bez sesji). |
