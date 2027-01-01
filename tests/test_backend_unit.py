@@ -4,8 +4,9 @@ from fastapi.testclient import TestClient
 from backend import auth
 from backend.main import app, load_questions_data
 import backend.main as main_module
+from tests._exam_helpers import issue_exam_record
 
-client = TestClient(app)
+client = TestClient(app, base_url="https://testserver")
 
 MOCK_QUESTIONS = [
     {
@@ -330,6 +331,7 @@ def test_session_active_exam_and_complete_and_reset(monkeypatch):
         "remainingSeconds": 1100,
         "startedAt": "2026-12-05T10:00:00Z"
     }
+    issue_exam_record(client, "exam-123", [MOCK_QUESTIONS[0]["id"], MOCK_QUESTIONS[1]["id"]], scope="E")
     r_put = client.put("/api/session/active-exam", json={"active_exam": active})
     assert r_put.status_code == 200
     assert r_put.json()["active_exam"]["examId"] == "exam-123"

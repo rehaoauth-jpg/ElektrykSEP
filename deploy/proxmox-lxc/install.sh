@@ -134,8 +134,8 @@ fi
 if [ ! -d "${APP_DIR}/.venv" ]; then
     python3 -m venv "${APP_DIR}/.venv"
 fi
-"${APP_DIR}/.venv/bin/pip" install --quiet --upgrade pip
-"${APP_DIR}/.venv/bin/pip" install --quiet --no-cache-dir -r "${APP_DIR}/requirements.txt"
+"${APP_DIR}/.venv/bin/pip" install --quiet --upgrade "pip>=26.2" "setuptools>=84.1.0"
+"${APP_DIR}/.venv/bin/pip" install --quiet --no-cache-dir --require-hashes -r "${APP_DIR}/requirements.txt"
 "${APP_DIR}/.venv/bin/pip" check >/dev/null
 
 # Najmniejsze uprawnienia:

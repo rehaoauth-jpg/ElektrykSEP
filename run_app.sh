@@ -43,8 +43,8 @@ source .venv/bin/activate
 
 # 4. Instalacja zależności
 echo "[INFO] Weryfikacja i instalacja pakietów z requirements.txt..."
-python -m pip install --quiet --upgrade pip
-python -m pip install --quiet -r requirements.txt
+python -m pip install --quiet --upgrade "pip>=26.2" "setuptools>=84.1.0"
+python -m pip install --quiet --require-hashes -r requirements.txt
 echo "[OK] Zależności zainstalowane pomyślnie."
 echo ""
 

@@ -5,6 +5,7 @@ question details, and static file serving.
 """
 
 import json
+from collections import Counter
 from pathlib import Path
 from typing import Any, Dict, List
 import pytest
@@ -21,6 +22,16 @@ def _guest_mode_for_full_suite(monkeypatch: pytest.MonkeyPatch):
     """Explicit opt-in guest mode for question bank & exam API tests in this suite."""
     monkeypatch.setenv("AUTH_REQUIRED", "false")
 
+def _bank_scope_count(*scopes: str) -> int:
+    """Number of bank questions whose scope is one of `scopes` (derived from the data file)."""
+    return sum(1 for q in load_questions_data() if (q.get("scope") or "").upper() in scopes)
+
+
+def _bank_category_count(name: str) -> int:
+    """Number of bank questions in category `name` (derived from the data file)."""
+    return sum(1 for q in load_questions_data() if q.get("category") == name)
+
+
 EXPECTED_CATEGORIES = [
     "BHP i Pierwsza Pomoc",
     "Układy sieciowe nn (TN, TT, IT)",
@@ -29,6 +40,8 @@ EXPECTED_CATEGORIES = [
     "Pomiary ochronne (PN-HD 60364-6)",
     "Specyfika dla Dozoru (D)",
     "Nowoczesne instalacje 2026 (PV, BESS, EV, PWP)",
+    "Eksploatacja urządzeń",
+    "Przepisy i kwalifikacje",
 ]
 
 
@@ -44,8 +57,8 @@ def test_api_health_full():
     assert response.status_code == 200
     data = response.json()
     assert data["status"] == "ok"
-    assert data["question_count"] == 84
-    assert data["categories_count"] == 7
+    assert data["question_count"] == 104
+    assert data["categories_count"] == 9
     assert data["version"] == APP_VERSION
 
 
@@ -54,22 +67,25 @@ def test_api_health_full():
 # ============================================================================
 
 def test_api_categories_full():
-    """Verify /api/categories returns all 7 categories and accurate counts."""
+    """Verify /api/categories returns all 9 categories and counts taken from the data file."""
     response = client.get("/api/categories")
     assert response.status_code == 200
     categories = response.json()
     assert isinstance(categories, list)
-    assert len(categories) == 7
+    assert len(categories) == 9
 
     cat_names = [c["category"] for c in categories]
     for expected in EXPECTED_CATEGORIES:
         assert expected in cat_names, f"Missing category: {expected}"
 
+    expected_counts = Counter(q["category"] for q in load_questions_data())
     total_count = sum(c["count"] for c in categories)
-    assert total_count == 84, f"Expected 84 questions across categories, got {total_count}"
+    assert total_count == 104, f"Expected 104 questions across categories, got {total_count}"
 
     for cat in categories:
-        assert cat["count"] == 12, f"Expected 12 questions in {cat['category']}, got {cat['count']}"
+        assert cat["count"] == expected_counts[cat["category"]], (
+            f"Expected {expected_counts[cat['category']]} questions in {cat['category']}, got {cat['count']}"
+        )
         scopes = cat["scopes"]
         assert isinstance(scopes, dict)
         assert sum(scopes.values()) == cat["count"]
@@ -80,11 +96,11 @@ def test_api_categories_full():
 # ============================================================================
 
 def test_questions_unfiltered():
-    """Verify /api/questions with no filters returns all 84 questions."""
+    """Verify /api/questions with no filters returns every question in the data file."""
     response = client.get("/api/questions")
     assert response.status_code == 200
     questions = response.json()
-    assert len(questions) == 84
+    assert len(questions) == len(load_questions_data())
 
 
 def test_questions_filter_scope_e():
@@ -92,7 +108,7 @@ def test_questions_filter_scope_e():
     response = client.get("/api/questions?scope=E")
     assert response.status_code == 200
     questions = response.json()
-    assert len(questions) == 58  # 37 ALL + 21 E
+    assert len(questions) == _bank_scope_count("E", "ALL")  # E + general (ALL) questions
     for q in questions:
         scope = (q.get("scope") or "").upper()
         assert scope in ["E", "ALL"], f"Unexpected scope {scope} in scope=E filter"
@@ -103,7 +119,7 @@ def test_questions_filter_scope_d():
     response = client.get("/api/questions?scope=D")
     assert response.status_code == 200
     questions = response.json()
-    assert len(questions) == 63  # 37 ALL + 26 D
+    assert len(questions) == _bank_scope_count("D", "ALL")  # D + general (ALL) questions
     for q in questions:
         scope = (q.get("scope") or "").upper()
         assert scope in ["D", "ALL"], f"Unexpected scope {scope} in scope=D filter"
@@ -115,31 +131,32 @@ def test_questions_filter_exact_scope():
     resp_e = client.get("/api/questions?scope=E&exact_scope=true")
     assert resp_e.status_code == 200
     data_e = resp_e.json()
-    assert len(data_e) == 21
+    assert len(data_e) == _bank_scope_count("E")
     assert all(q["scope"] == "E" for q in data_e)
 
     # Exact D
     resp_d = client.get("/api/questions?scope=D&exact_scope=true")
     assert resp_d.status_code == 200
     data_d = resp_d.json()
-    assert len(data_d) == 26
+    assert len(data_d) == _bank_scope_count("D")
     assert all(q["scope"] == "D" for q in data_d)
 
     # Exact ALL
     resp_all = client.get("/api/questions?scope=ALL&exact_scope=true")
     assert resp_all.status_code == 200
     data_all = resp_all.json()
-    assert len(data_all) == 37
+    assert len(data_all) == _bank_scope_count("ALL")
     assert all(q["scope"] == "ALL" for q in data_all)
 
 
 def test_questions_filter_by_each_category():
-    """Verify filtering by each of the 7 categories returns exactly 12 questions."""
+    """Verify filtering by each category returns exactly the number of bank questions in that category."""
     for cat in EXPECTED_CATEGORIES:
         response = client.get(f"/api/questions?category={cat}")
         assert response.status_code == 200
         questions = response.json()
-        assert len(questions) == 12, f"Category '{cat}' should return 12 questions, got {len(questions)}"
+        expected = _bank_category_count(cat)
+        assert len(questions) == expected, f"Category '{cat}' should return {expected} questions, got {len(questions)}"
         assert all(q["category"] == cat for q in questions)
 
 
@@ -149,7 +166,7 @@ def test_questions_filter_category_case_insensitive():
     response = client.get(f"/api/questions?category={cat}")
     assert response.status_code == 200
     questions = response.json()
-    assert len(questions) == 12
+    assert len(questions) == _bank_category_count("BHP i Pierwsza Pomoc")
 
 
 # ============================================================================
@@ -345,7 +362,7 @@ def test_live_server_endpoints():
         assert resp_health.status_code == 200
         data = resp_health.json()
         assert data["status"] == "ok"
-        assert data["question_count"] == 84
+        assert data["question_count"] == 104
 
         resp_demo = live_client.get("/api/demo?count=5")
         assert resp_demo.status_code == 200
@@ -359,12 +376,12 @@ def test_live_server_endpoints():
         resp_cats = live_client.get("/api/categories")
         assert resp_cats.status_code == expected_protected_status
         if expected_protected_status == 200:
-            assert len(resp_cats.json()) == 7
+            assert len(resp_cats.json()) == 9
 
         resp_questions = live_client.get("/api/questions")
         assert resp_questions.status_code == expected_protected_status
         if expected_protected_status == 200:
-            assert len(resp_questions.json()) == 84
+            assert len(resp_questions.json()) == 104
 
         resp_exam = live_client.get("/api/exam?scope=E")
         assert resp_exam.status_code == expected_protected_status

@@ -9,6 +9,7 @@ import logging
 import math
 import os
 import random
+import secrets
 from pathlib import Path
 import threading
 import time
@@ -30,6 +31,8 @@ from backend.models import (
     AuthMeResponse,
     AuthUser,
     CategoryInfo,
+    DemoCheckRequest,
+    DemoCheckResponse,
     DemoResponse,
     ExamCompleteRequest,
     ExamResponse,
@@ -37,6 +40,7 @@ from backend.models import (
     LearnAnswerRequest,
     LearnPositionUpdate,
     MistakesBatchRequest,
+    PublicQuestion,
     SessionImportRequest,
     SessionStateResponse,
     ThemeUpdateRequest,
@@ -58,6 +62,9 @@ VALID_SCOPES = {"E", "D", "ALL"}
 MAX_ACTIVE_EXAM_BYTES = 256 * 1024  # 256 KB
 MAX_BATCH_MISTAKES_BYTES = 64 * 1024  # 64 KB
 MAX_LEARN_PAYLOAD_BYTES = 16 * 1024  # 16 KB
+MAX_THEME_PAYLOAD_BYTES = 1024  # 1 KB
+MAX_DEMO_CHECK_BYTES = 4 * 1024  # 4 KB
+ANSWER_KEY_FIELDS = ("correct_option_id", "explanation")
 
 CSP_POLICY = (
     "default-src 'self'; "
@@ -113,9 +120,23 @@ def _get_questions_lookup() -> Dict[str, Dict[str, Any]]:
     }
 
 
+def _strip_answer_key(question: Dict[str, Any]) -> Dict[str, Any]:
+    """Returns a copy of a question without the answer key and explanation (safe to send before answering)."""
+    return {k: v for k, v in question.items() if k not in ANSWER_KEY_FIELDS}
+
+
 def _hydrate_session_response(state: Dict[str, Any]) -> SessionStateResponse:
-    """Hydrates compact exam_history entries (questionIds) back to full questions for API compatibility."""
+    """Hydrates compact exam_history entries (questionIds) back to full questions for API compatibility.
+
+    An active (unfinished) exam never leaves the server with answer keys, even if an older row stored them.
+    """
     hydrated = copy.deepcopy(state)
+    active_exam = hydrated.get("active_exam")
+    if isinstance(active_exam, dict) and isinstance(active_exam.get("questions"), list):
+        active_exam["questions"] = [
+            _strip_answer_key(q) if isinstance(q, dict) else q
+            for q in active_exam["questions"]
+        ]
     history = hydrated.get("exam_history")
     if isinstance(history, list) and history:
         q_lookup = _get_questions_lookup()
@@ -207,6 +228,7 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
     )
 
 _JSON_MUTATION_PATHS = {
+    "/api/demo/check",
     "/api/session/learn-position",
     "/api/session/learn-answer",
     "/api/session/mistakes/batch",
@@ -314,6 +336,8 @@ def _resolve_rate_limit_rule(path: str) -> Optional[Tuple[str, int, float]]:
         return ("auth", 20, 60.0)
     if path == "/api/demo":
         return ("demo", 30, 60.0)
+    if path == "/api/demo/check":
+        return ("demo_check", 30, 60.0)
     if path == "/api/admin" or path.startswith("/api/admin/"):
         return ("admin", 30, 60.0)
     if path.startswith("/api/questions") or path == "/api/exam" or path == "/api/categories":
@@ -323,11 +347,16 @@ def _resolve_rate_limit_rule(path: str) -> Optional[Tuple[str, int, float]]:
     return None
 
 
+def _is_public_json_mutation(method: str, path: str) -> bool:
+    """Anonymous JSON mutations: no CSRF cookie is required, but Origin/Sec-Fetch-Site/Content-Type are still enforced."""
+    return method.upper() == "POST" and path == "/api/demo/check"
+
+
 def _is_csrf_protected_mutation(method: str, path: str) -> bool:
     if method.upper() not in {"POST", "PUT", "DELETE"}:
         return False
     return (
-        path == "/api/auth/logout"
+        path in {"/api/auth/logout", "/api/auth/logout-all"}
         or path.startswith("/api/session")
         or path.startswith("/api/admin")
     )
@@ -338,6 +367,8 @@ def _apply_security_and_cache_headers(request: Request, response: Response) -> R
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+    if auth.should_send_hsts(request):
+        response.headers["Strict-Transport-Security"] = f"max-age={auth.HSTS_MAX_AGE_SECONDS}"
 
     path = request.url.path
     is_docs_route = (
@@ -393,7 +424,7 @@ async def add_security_and_cache_headers(request: Request, call_next):
                     ),
                 )
 
-    if _is_csrf_protected_mutation(request.method, path):
+    if _is_csrf_protected_mutation(request.method, path) or _is_public_json_mutation(request.method, path):
         sec_fetch_site = (request.headers.get("sec-fetch-site") or "").strip().lower()
         if sec_fetch_site and sec_fetch_site not in {"same-origin", "none"}:
             _audit_log(
@@ -592,7 +623,7 @@ def _set_csrf_cookie(response: Response, request: Request, token: Optional[str] 
         max_age=auth.get_session_ttl_seconds(),
         httponly=False,
         samesite="lax",
-        secure=auth.is_https_request(request),
+        secure=auth.should_use_secure_cookies(request),
         path="/",
     )
     return csrf_val
@@ -691,7 +722,11 @@ def _extract_question_search_texts(q: Dict[str, Any]) -> List[str]:
 def get_questions(
     scope: Optional[str] = Query(None, description="Scope filter: E, D, ALL"),
     category: Optional[str] = Query(None, description="Category name filter"),
-    search: Optional[str] = Query(None, description="Search term in question text, options, explanations"),
+    search: Optional[str] = Query(
+        None,
+        max_length=100,
+        description="Search term in question text, options, explanations",
+    ),
     exact_scope: bool = Query(False, description="Exact scope match only (default false allows general questions)"),
     ctx: SessionContext = Depends(resolve_session_context),
 ) -> List[Dict[str, Any]]:
@@ -815,7 +850,39 @@ def get_demo_questions(
         total=len(selected),
         total_bank_questions=len(questions),
         total_categories=len(categories),
-        questions=selected,
+        questions=[PublicQuestion(**_strip_answer_key(q)) for q in selected],
+    )
+
+
+def _option_ids_for_question(question: Dict[str, Any]) -> Set[str]:
+    """Mirrors the frontend's option id rule: dict options carry their own id, plain strings get A, B, C..."""
+    ids: Set[str] = set()
+    for i, opt in enumerate(question.get("options") or []):
+        opt_id = opt.get("id") if isinstance(opt, dict) else chr(65 + i)
+        if opt_id is not None:
+            ids.add(str(opt_id).strip())
+    return ids
+
+
+@app.post("/api/demo/check", response_model=DemoCheckResponse)
+async def post_demo_check(request: Request) -> DemoCheckResponse:
+    """Grades one answer for the anonymous landing demo. The key and explanation are returned only for this reply."""
+    payload: DemoCheckRequest = await _parse_bounded_model(
+        request,
+        DemoCheckRequest,
+        max_bytes=MAX_DEMO_CHECK_BYTES,
+        size_error_detail="Przekroczono maksymalny dozwolony rozmiar żądania demo (4 KB).",
+    )
+    q_lookup = _get_questions_lookup()
+    _qid_str, question = _require_known_question(payload.question_id, q_lookup)
+    option_id = str(payload.option_id)
+    if option_id not in _option_ids_for_question(question):
+        raise HTTPException(status_code=422, detail="Nieprawidłowa opcja odpowiedzi dla tego pytania.")
+    correct_raw = question.get("correct_option_id")
+    return DemoCheckResponse(
+        correct=str(correct_raw).strip() == option_id,
+        correct_option_id=correct_raw,
+        explanation=question.get("explanation"),
     )
 
 
@@ -845,12 +912,22 @@ def get_exam(
 
     selected = _select_balanced_questions(eligible, count)
 
+    exam_id = f"exam-{secrets.token_urlsafe(16)}"
+    database.issue_exam(
+        session_id=ctx.session_id,
+        exam_id=exam_id,
+        scope=target_scope,
+        question_ids=[str(q.get("id")).strip() for q in selected if q.get("id") is not None],
+        duration_seconds=EXAM_DURATION_SECONDS,
+    )
+
     return ExamResponse(
+        examId=exam_id,
         scope=target_scope,
         total=len(selected),
-        duration_minutes=20,
+        duration_minutes=EXAM_DURATION_SECONDS // 60,
         passing_score_percent=80,
-        questions=selected,
+        questions=[PublicQuestion(**_strip_answer_key(q)) for q in selected],
     )
 
 
@@ -880,7 +957,7 @@ def _auth_error_redirect(request: Request, error_code: str) -> RedirectResponse:
         path="/",
         httponly=True,
         samesite="lax",
-        secure=auth.is_https_request(request),
+        secure=auth.should_use_secure_cookies(request),
     )
     return resp
 
@@ -954,7 +1031,7 @@ def get_auth_google_login(request: Request):
         max_age=auth.OAUTH_STATE_TTL_SECONDS,
         httponly=True,
         samesite="lax",
-        secure=auth.is_https_request(request),
+        secure=auth.should_use_secure_cookies(request),
         path="/",
     )
     return response
@@ -1061,7 +1138,7 @@ async def get_auth_google_callback(
         actor_id=user["id"],
     )
 
-    is_https = auth.is_https_request(request)
+    is_https = auth.should_use_secure_cookies(request)
     response = RedirectResponse(url="/", status_code=302)
     response.delete_cookie(
         key=auth.OAUTH_STATE_COOKIE_NAME,
@@ -1097,23 +1174,47 @@ def post_auth_logout(
 
     _audit_log("auth_logout", level=logging.INFO, request=request, outcome="success", actor_id=actor_id)
 
-    is_https = auth.is_https_request(request)
     response = JSONResponse(content={"status": "ok", "authenticated": False})
+    _clear_auth_cookies(response, request)
+    return response
+
+
+@app.post("/api/auth/logout-all")
+def post_auth_logout_all(
+    request: Request,
+    ctx: SessionContext = Depends(resolve_session_mutation_context),
+):
+    """Revokes every server-side session of the current user (all devices) and clears cookies on this one."""
+    revoked_count = database.revoke_all_auth_sessions_for_user(ctx.session_id)
+    _audit_log(
+        "auth_logout_all",
+        level=logging.INFO,
+        request=request,
+        outcome="success",
+        actor_id=ctx.session_id,
+        revoked_count=revoked_count,
+    )
+    response = JSONResponse(content={"status": "ok", "authenticated": False, "revoked": revoked_count})
+    _clear_auth_cookies(response, request)
+    return response
+
+
+def _clear_auth_cookies(response: Response, request: Request) -> None:
+    is_secure = auth.should_use_secure_cookies(request)
     response.delete_cookie(
         key=auth.SESSION_COOKIE_NAME,
         path="/",
         httponly=True,
         samesite="lax",
-        secure=is_https,
+        secure=is_secure,
     )
     response.delete_cookie(
         key=auth.CSRF_COOKIE_NAME,
         path="/",
         httponly=False,
         samesite="lax",
-        secure=is_https,
+        secure=is_secure,
     )
-    return response
 
 
 # ============================================================================
@@ -1332,6 +1433,37 @@ def _validate_and_project_exam_questions(
     return projected
 
 
+EXAM_DURATION_SECONDS = 20 * 60
+
+
+def _iso_from_ts(ts: int) -> str:
+    return datetime.fromtimestamp(int(ts), tz=timezone.utc).isoformat()
+
+
+def _require_issued_exam(
+    session_id: str,
+    exam_id: Optional[str],
+    *,
+    scope: str,
+    question_ids: List[str],
+) -> Dict[str, Any]:
+    """Accepts only an exam the server issued for this session, still open, with the same scope and question ids."""
+    issued = database.get_issued_exam(session_id, str(exam_id).strip()) if exam_id else None
+    if issued is None:
+        raise HTTPException(
+            status_code=403,
+            detail="Nieznany egzamin: nie został wydany przez serwer dla tej sesji.",
+        )
+    if issued["completed_at"] is not None:
+        raise HTTPException(status_code=409, detail="Ten egzamin został już zakończony.")
+    if issued["scope"] != scope or sorted(issued["question_ids"]) != sorted(question_ids):
+        raise HTTPException(
+            status_code=422,
+            detail="Pytania lub zakres egzaminu nie zgadzają się z wydanym egzaminem.",
+        )
+    return issued
+
+
 def _validate_exam_user_answers(
     raw_answers: Dict[str, Any],
     q_lookup: Dict[str, Dict[str, Any]],
@@ -1352,9 +1484,14 @@ async def _parse_bounded_model(
     content_length = request.headers.get("content-length")
     if content_length and content_length.isdigit() and int(content_length) > max_bytes:
         raise HTTPException(status_code=413, detail=size_error_detail)
-    raw_body = await request.body()
-    if len(raw_body) > max_bytes:
-        raise HTTPException(status_code=413, detail=size_error_detail)
+    chunks: List[bytes] = []
+    received = 0
+    async for chunk in request.stream():
+        received += len(chunk)
+        if received > max_bytes:
+            raise HTTPException(status_code=413, detail=size_error_detail)
+        chunks.append(chunk)
+    raw_body = b"".join(chunks)
     if not raw_body or not raw_body.strip():
         parsed: Any = {}
     else:
@@ -1589,14 +1726,26 @@ async def put_active_exam(
                     detail="Nieprawidłowe dane aktywnego egzaminu.",
                 )
             q_lookup = _get_questions_lookup()
-            active_exam["questions"] = _validate_and_project_exam_questions(
-                active_exam.get("questions") or [],
-                q_lookup,
-            )
+            active_exam["questions"] = [
+                _strip_answer_key(q)
+                for q in _validate_and_project_exam_questions(active_exam.get("questions") or [], q_lookup)
+            ]
             active_exam["userAnswers"] = _validate_exam_user_answers(
                 active_exam.get("userAnswers") or {},
                 q_lookup,
             )
+            issued = _require_issued_exam(
+                ctx.session_id,
+                active_exam.get("examId"),
+                scope=active_exam["scope"],
+                question_ids=[str(q.get("id")).strip() for q in active_exam["questions"]],
+            )
+            # The client never sets the clock: start time and limit come from the server's issue record.
+            duration = int(issued["duration_seconds"])
+            active_exam["examId"] = issued["exam_id"]
+            active_exam["startedAt"] = _iso_from_ts(issued["issued_at"])
+            active_exam["durationSeconds"] = duration
+            active_exam["remainingSeconds"] = max(0, min(int(active_exam.get("remainingSeconds") or 0), duration))
 
     state = database.set_active_exam(active_exam, session_id=ctx.session_id)
     return _hydrate_session_response(state)
@@ -1621,11 +1770,21 @@ async def post_complete_exam(
             detail=f"Nieprawidłowy zakres egzaminu '{payload.scope}'. Dopuszczalne wartości: E, D, ALL.",
         )
 
+    exam_id = str(payload.examId or "").strip()
+    if not exam_id:
+        raise HTTPException(status_code=422, detail="Brak identyfikatora egzaminu.")
+
     q_lookup = _get_questions_lookup()
     known_ids: Set[str] = set(q_lookup.keys())
 
     normalized_questions = _validate_and_project_exam_questions(payload.questions, q_lookup)
     user_answers_str = _validate_exam_user_answers(payload.userAnswers, q_lookup)
+    issued = _require_issued_exam(
+        ctx.session_id,
+        exam_id,
+        scope=scope,
+        question_ids=[str(q.get("id")).strip() for q in normalized_questions],
+    )
 
     question_outcomes: List[Dict[str, Any]] = []
     category_breakdown: Dict[str, Dict[str, int]] = {}
@@ -1659,39 +1818,54 @@ async def post_complete_exam(
     percent = round((score / total) * 100) if total > 0 else 0
     passed = percent >= 80
 
-    if payload.timeSpentSeconds is not None:
-        time_spent = max(0, int(payload.timeSpentSeconds))
-    elif payload.durationSeconds is not None and payload.remainingSeconds is not None:
-        time_spent = max(0, int(payload.durationSeconds) - int(payload.remainingSeconds))
-    else:
-        time_spent = 0
-
-    now_dt = datetime.now(timezone.utc)
-    now_iso = now_dt.isoformat()
+    # Time comes only from the server's start time for this exam, capped at the exam limit.
+    now_ts = int(time.time())
+    now_iso = _iso_from_ts(now_ts)
+    time_spent = min(max(0, now_ts - issued["issued_at"]), issued["duration_seconds"])
 
     history_entry = {
-        "id": payload.examId or f"exam-{int(now_dt.timestamp() * 1000)}",
+        "id": exam_id,
         "scope": scope,
         "score": score,
         "total": total,
         "percent": percent,
         "passed": passed,
         "timeSpentSeconds": time_spent,
-        "startedAt": payload.startedAt or now_iso,
-        "finishedAt": payload.finishedAt or now_iso,
+        "startedAt": _iso_from_ts(issued["issued_at"]),
+        "finishedAt": now_iso,
         "breakdown": category_breakdown,
         "questions": normalized_questions,
         "userAnswers": user_answers_str,
     }
 
-    state = database.complete_exam(
-        history_entry=history_entry,
-        question_outcomes=question_outcomes,
-        passed=passed,
-        known_question_ids=known_ids,
-        session_id=ctx.session_id,
-    )
-    return _hydrate_session_response(state)
+    try:
+        state = database.complete_issued_exam(
+            exam_id=exam_id,
+            history_entry=history_entry,
+            question_outcomes=question_outcomes,
+            passed=passed,
+            known_question_ids=known_ids,
+            session_id=ctx.session_id,
+        )
+    except database.IssuedExamNotFound:
+        raise HTTPException(status_code=403, detail="Nieznany egzamin: nie został wydany przez serwer dla tej sesji.")
+    except database.IssuedExamAlreadyCompleted:
+        raise HTTPException(status_code=409, detail="Ten egzamin został już zakończony.")
+    response = _hydrate_session_response(state)
+    # Graded result for the review screen. Sent only now, after completion, so the key is never exposed earlier.
+    response.exam_result = {
+        "examId": history_entry["id"],
+        "scope": scope,
+        "score": score,
+        "total": total,
+        "percent": percent,
+        "passed": passed,
+        "timeSpentSeconds": time_spent,
+        "userAnswers": user_answers_str,
+        "outcomes": [{"id": item["id"], "is_correct": item["is_correct"]} for item in question_outcomes],
+        "questions": normalized_questions,
+    }
+    return response
 
 
 @app.delete("/api/session/stats", response_model=SessionStateResponse)
@@ -1714,11 +1888,17 @@ def delete_exam_history(
 
 
 @app.put("/api/session/theme", response_model=SessionStateResponse)
-def put_session_theme(
-    payload: ThemeUpdateRequest,
+async def put_session_theme(
+    request: Request,
     ctx: SessionContext = Depends(resolve_session_mutation_context),
 ) -> SessionStateResponse:
     """Saves theme preference ('light', 'dark', or null)."""
+    payload: ThemeUpdateRequest = await _parse_bounded_model(
+        request,
+        ThemeUpdateRequest,
+        max_bytes=MAX_THEME_PAYLOAD_BYTES,
+        size_error_detail="Przekroczono maksymalny dozwolony rozmiar danych motywu (1 KB).",
+    )
     theme_val: Optional[str] = None
     if payload.theme is not None:
         theme_val = payload.theme.strip().lower()
@@ -1749,14 +1929,20 @@ async def post_session_import(
     known_ids = set(q_lookup.keys())
 
     if payload.active_exam is not None and isinstance(raw_data.get("active_exam"), dict):
-        raw_data["active_exam"]["questions"] = _validate_and_project_exam_questions(
-            raw_data["active_exam"].get("questions") or [],
-            q_lookup,
-        )
+        # Validate exactly as before (unknown or duplicate questions are still rejected) ...
+        raw_data["active_exam"]["questions"] = [
+            _strip_answer_key(q)
+            for q in _validate_and_project_exam_questions(
+                raw_data["active_exam"].get("questions") or [],
+                q_lookup,
+            )
+        ]
         raw_data["active_exam"]["userAnswers"] = _validate_exam_user_answers(
             raw_data["active_exam"].get("userAnswers") or {},
             q_lookup,
         )
+    # ... then drop it: an imported active exam has no server-issued record, so it cannot be verified or completed.
+    raw_data.pop("active_exam", None)
 
     try:
         state, imported = database.import_session_data(

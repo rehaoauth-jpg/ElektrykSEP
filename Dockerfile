@@ -11,8 +11,8 @@ ENV PATH="/opt/venv/bin:$PATH"
 
 # Install python dependencies
 COPY requirements.txt ./
-RUN pip install --no-cache-dir --upgrade pip && \
-    pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir --upgrade "pip>=26.2" "setuptools>=84.1.0" && \
+    pip install --no-cache-dir --require-hashes -r requirements.txt
 
 # ==========================================
 # Stage 2: Minimal, secure runtime container

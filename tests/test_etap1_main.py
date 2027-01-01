@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from backend import auth, database
 import backend.main as main_module
 from backend.main import app, load_questions_data
+from tests._exam_helpers import issue_exam_record
 
 
 @pytest.fixture
@@ -106,7 +107,7 @@ def test_admin_endpoints_reject_whitespace_user_id(
     monkeypatch.setenv("ALLOWED_EMAILS", "admin@example.com,user@example.com")
     monkeypatch.setenv("ADMIN_EMAILS", "admin@example.com")
 
-    with TestClient(app) as admin_c, TestClient(app) as user_c:
+    with TestClient(app, base_url="https://testserver") as admin_c, TestClient(app, base_url="https://testserver") as user_c:
         _login_oauth(admin_c, monkeypatch, sub="adm-1", email="admin@example.com", name="Admin")
         _login_oauth(user_c, monkeypatch, sub="usr-1", email="user@example.com", name="User")
 
@@ -143,7 +144,7 @@ def test_admin_reset_uses_atomic_reset_existing_user_session_when_available(
 
     monkeypatch.setattr(database, "reset_existing_user_session", fake_atomic_reset, raising=False)
 
-    with TestClient(app) as admin_c:
+    with TestClient(app, base_url="https://testserver") as admin_c:
         _login_oauth(admin_c, monkeypatch, sub="adm-1", email="admin@example.com", name="Admin")
 
         r_404 = admin_c.post("/api/admin/users/google:missing/reset")
@@ -163,7 +164,7 @@ def test_learn_position_bounds_and_category_validation(isolated_db: Path):
     questions = load_questions_data()
     real_cat = questions[0]["category"]
 
-    with TestClient(app) as c:
+    with TestClient(app, base_url="https://testserver") as c:
         _with_csrf(c)
 
         # >16 KB body -> 413
@@ -193,7 +194,7 @@ def test_learn_answer_bounds_and_option_id_validation(isolated_db: Path):
     qid = q["id"]
     correct_id = str(q["correct_option_id"])
 
-    with TestClient(app) as c:
+    with TestClient(app, base_url="https://testserver") as c:
         _with_csrf(c)
 
         # >16 KB body -> 413
@@ -242,7 +243,7 @@ def test_exam_endpoints_reject_empty_and_duplicate_questions(isolated_db: Path):
     qid1 = str(q1["id"])
     opt1 = str(q1["correct_option_id"])
 
-    with TestClient(app) as c:
+    with TestClient(app, base_url="https://testserver") as c:
         _with_csrf(c)
 
         # Empty questions rejected across complete, active-exam, and import
@@ -306,18 +307,18 @@ def test_lifespan_fails_fast_when_require_session_secret_enabled(
     # Missing SESSION_SECRET -> startup fails immediately
     monkeypatch.delenv("SESSION_SECRET", raising=False)
     with pytest.raises(RuntimeError):
-        with TestClient(app):
+        with TestClient(app, base_url="https://testserver"):
             pass
 
     # Short SESSION_SECRET -> startup fails immediately
     monkeypatch.setenv("SESSION_SECRET", "too-short")
     with pytest.raises(RuntimeError):
-        with TestClient(app):
+        with TestClient(app, base_url="https://testserver"):
             pass
 
     # Valid >=32-char SESSION_SECRET -> startup succeeds
     monkeypatch.setenv("SESSION_SECRET", "a-valid-production-session-secret-32chars!")
-    with TestClient(app) as c:
+    with TestClient(app, base_url="https://testserver") as c:
         assert c.get("/api/health").status_code == 200
 
 
@@ -329,7 +330,7 @@ def test_lifespan_fails_fast_when_require_session_secret_enabled(
 def test_put_active_exam_422_and_extra_keys_with_null(isolated_db: Path):
     q1 = load_questions_data()[0]
 
-    with TestClient(app) as c:
+    with TestClient(app, base_url="https://testserver") as c:
         _with_csrf(c)
 
         # Extra top-level keys with active_exam: null must return 422
@@ -370,9 +371,10 @@ def test_put_active_exam_422_and_extra_keys_with_null(isolated_db: Path):
         )
 
         # Valid save & valid null clear still succeed
+        issue_exam_record(c, "exam-ok-1", [q1["id"]])
         r_ok = c.put(
             "/api/session/active-exam",
-            json={"active_exam": {"scope": "ALL", "questions": [q1]}},
+            json={"active_exam": {"examId": "exam-ok-1", "scope": "ALL", "questions": [q1]}},
         )
         assert r_ok.status_code == 200
         assert len(r_ok.json()["active_exam"]["questions"]) == 1
@@ -410,7 +412,7 @@ def test_questions_search_ignores_json_keys_and_folds_polish_diacritics(
     ]
     monkeypatch.setattr(main_module, "load_questions_data", lambda: sample_questions)
 
-    with TestClient(app) as c:
+    with TestClient(app, base_url="https://testserver") as c:
         # JSON keys and option/question IDs must NOT match
         for non_text_term in ("correct_option_id", "simple_explanation", "why_others_wrong", "legal_norm", "OPT_A"):
             r = c.get(f"/api/questions?search={non_text_term}")

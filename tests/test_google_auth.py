@@ -16,6 +16,7 @@ from fastapi.testclient import TestClient
 
 from backend import auth, database
 from backend.main import app, load_questions_data
+from tests._exam_helpers import issue_exam_record
 
 
 @pytest.fixture
@@ -146,7 +147,7 @@ def _login_user_via_mock_oauth(
 
 def test_auth_me_when_google_not_configured(isolated_env: Path, monkeypatch: pytest.MonkeyPatch):
     """Without Google OAuth or AUTH_REQUIRED env vars, backend must fail closed (auth_required=True); explicit AUTH_REQUIRED=false opts into guest mode."""
-    with TestClient(app) as client:
+    with TestClient(app, base_url="https://testserver") as client:
         resp = client.get("/api/auth/me")
         assert resp.status_code == 200
         assert resp.json() == {
@@ -180,7 +181,7 @@ def test_session_endpoints_require_auth_when_google_enabled(
     """When Google OAuth is enabled, /api/session* returns 401 while /api/health stays 200."""
     _enable_google_oauth(monkeypatch)
 
-    with TestClient(app) as client:
+    with TestClient(app, base_url="https://testserver") as client:
         me = client.get("/api/auth/me")
         assert me.status_code == 200
         assert me.json() == {
@@ -240,14 +241,15 @@ def test_google_login_redirect_pkce_and_proxy_headers(
         untrusted_qs = parse_qs(urlparse(untrusted_resp.headers["location"]).query)
         assert untrusted_qs["redirect_uri"] == ["http://testserver/api/auth/google/callback"]
         untrusted_cookie_hdr = untrusted_resp.headers.get("set-cookie", "")
-        assert "Secure" not in untrusted_cookie_hdr
+        # Spoofed proto ignored -> plain http on non-local host -> Secure by default.
+        assert "Secure" in untrusted_cookie_hdr
 
     # 2) Explicit TRUST_PROXY_HEADERS=true + TRUSTED_PROXY_IPS + TRUSTED_HOSTS
     monkeypatch.setenv("TRUST_PROXY_HEADERS", "true")
     monkeypatch.setenv("TRUSTED_PROXY_IPS", "testclient")
     monkeypatch.setenv("TRUSTED_HOSTS", "sep.mikrus.example.pl")
 
-    with TestClient(app) as client:
+    with TestClient(app, base_url="https://testserver") as client:
         resp = client.get(
             "/api/auth/google/login",
             headers={
@@ -306,7 +308,7 @@ def test_google_callback_rejects_invalid_or_missing_state(
     """CSRF protection: callback without valid matching state cookie must fail cleanly."""
     _enable_google_oauth(monkeypatch)
 
-    with TestClient(app) as client:
+    with TestClient(app, base_url="https://testserver") as client:
         # Initiate login to get legitimate state cookie
         login_resp = client.get("/api/auth/google/login", follow_redirects=False)
         assert login_resp.status_code == 302
@@ -321,7 +323,7 @@ def test_google_callback_rejects_invalid_or_missing_state(
         assert auth.SESSION_COOKIE_NAME not in client.cookies
 
     # Without any state cookie at all
-    with TestClient(app) as clean_client:
+    with TestClient(app, base_url="https://testserver") as clean_client:
         cb_no_cookie = clean_client.get(
             "/api/auth/google/callback?code=abc&state=some-state",
             follow_redirects=False,
@@ -338,7 +340,7 @@ def test_google_callback_enforces_allowed_emails_and_verified_email(
     _enable_google_oauth(monkeypatch, allowed_emails="AllowedUser@gmail.com, boss@example.com")
     assert auth.is_allow_all_google_accounts() is True
 
-    with TestClient(app) as client:
+    with TestClient(app, base_url="https://testserver") as client:
         # 1) Unallowed Gmail
         login1 = client.get("/api/auth/google/login", follow_redirects=False)
         state1 = parse_qs(urlparse(login1.headers["location"]).query)["state"][0]
@@ -402,7 +404,7 @@ def test_multi_user_sqlite_isolation_and_logout(
         str(o["id"]) for o in sample_q["options"] if str(o["id"]) != str(sample_q["correct_option_id"])
     )
 
-    with TestClient(app) as client1, TestClient(app) as client2:
+    with TestClient(app, base_url="https://testserver") as client1, TestClient(app, base_url="https://testserver") as client2:
         # User 1 logs in
         _login_user_via_mock_oauth(
             client1,
@@ -451,6 +453,7 @@ def test_multi_user_sqlite_isolation_and_logout(
         assert s2["learn_state"]["answeredMap"] == {}
 
         # User 2 completes an exam -> User 1's exam_history remains empty
+        issue_exam_record(client2, "u2-exam-1", [sample_q["id"]], scope="D")
         r2_comp = client2.post(
             "/api/session/exams/complete",
             json={
@@ -483,7 +486,7 @@ def test_multi_user_sqlite_isolation_and_logout(
         sess_after = client1.get("/api/session")
         assert sess_after.status_code == 401
 
-        with TestClient(app) as replay_client:
+        with TestClient(app, base_url="https://testserver") as replay_client:
             replay_client.cookies.set(auth.SESSION_COOKIE_NAME, captured_cookie)
             assert replay_client.get("/api/session").status_code == 401
             assert replay_client.get("/api/auth/me").json()["authenticated"] is False
@@ -518,13 +521,13 @@ def test_admin_endpoints_enforce_auth_and_admin_role(
     monkeypatch.setenv("ADMIN_EMAILS", "BossAdmin@gmail.com")
 
     # 1) Unauthenticated access is always 401
-    with TestClient(app) as anon_client:
+    with TestClient(app, base_url="https://testserver") as anon_client:
         assert anon_client.get("/api/admin/users").status_code == 401
         assert anon_client.post("/api/admin/users/google:1/reset").status_code == 401
         assert anon_client.delete("/api/admin/users/google:1").status_code == 401
 
     # 2) Regular user logs in -> is_admin=False -> 403 on all /api/admin/* endpoints
-    with TestClient(app) as regular_client:
+    with TestClient(app, base_url="https://testserver") as regular_client:
         _login_user_via_mock_oauth(
             regular_client,
             monkeypatch,
@@ -539,7 +542,7 @@ def test_admin_endpoints_enforce_auth_and_admin_role(
         assert regular_client.delete("/api/admin/users/google:regular-sub").status_code == 403
 
     # 3) Admin logs in -> is_admin=True -> 200 on /api/admin/users
-    with TestClient(app) as admin_client:
+    with TestClient(app, base_url="https://testserver") as admin_client:
         _login_user_via_mock_oauth(
             admin_client,
             monkeypatch,
@@ -570,7 +573,7 @@ def test_admin_stats_reset_delete_and_allowed_emails_bypass(
     qid = str(sample_q["id"])
     wrong_opt = next(o["id"] for o in sample_q["options"] if str(o["id"]) != str(sample_q["correct_option_id"]))
 
-    with TestClient(app) as admin_client, TestClient(app) as user_client:
+    with TestClient(app, base_url="https://testserver") as admin_client, TestClient(app, base_url="https://testserver") as user_client:
         # Admin can log in even when not explicitly repeated in ALLOWED_EMAILS
         _login_user_via_mock_oauth(
             admin_client,
@@ -601,6 +604,7 @@ def test_admin_stats_reset_delete_and_allowed_emails_bypass(
             "/api/session/learn-answer",
             json={"questionId": qid, "selectedOption": wrong_opt},
         ).status_code == 200
+        issue_exam_record(user_client, "adm-check-1", [sample_q["id"]], scope="E")
         assert user_client.post(
             "/api/session/exams/complete",
             json={
@@ -665,14 +669,14 @@ def test_demo_endpoint_works_unauthenticated_and_without_db_writes(
     """GET /api/demo remains accessible without login even when AUTH_REQUIRED=true and writes nothing to SQLite."""
     _enable_google_oauth(monkeypatch)
 
-    with TestClient(app) as client:
+    with TestClient(app, base_url="https://testserver") as client:
         # Must work without session cookie when auth_required=True
         resp = client.get("/api/demo?count=5")
         assert resp.status_code == 200
         data = resp.json()
         assert data["total"] == 5
-        assert data["total_bank_questions"] == 84
-        assert data["total_categories"] == 7
+        assert data["total_bank_questions"] == 104
+        assert data["total_categories"] == 9
         assert len(data["questions"]) == 5
 
         ids = [str(q["id"]) for q in data["questions"]]

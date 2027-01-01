@@ -174,6 +174,39 @@ export function renderExamQuestionView(examState) {
   renderLucide();
 }
 
+/**
+ * Shown while the exam result is being graded on the server, or when submitting failed.
+ * Answers stay in examState, so a retry sends the same payload again.
+ */
+export function renderExamSubmitPendingView(examState, errorMessage) {
+  const banner = document.getElementById('exam-result-banner');
+  const breakdown = document.getElementById('exam-breakdown-list');
+
+  if (banner) {
+    banner.className = 'rounded-3xl p-6 sm:p-8 border shadow-lg text-center space-y-4 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white';
+    if (errorMessage) {
+      banner.innerHTML = `
+        <h2 class="text-2xl sm:text-3xl font-extrabold">Nie udało się zapisać wyniku</h2>
+        <p class="text-sm text-slate-600 dark:text-slate-300">${escapeHtml(errorMessage)}</p>
+        <button type="button" data-action="retry-exam-submit" class="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold shadow-md shadow-blue-500/20 transition">
+          Spróbuj ponownie
+        </button>
+      `;
+    } else {
+      banner.innerHTML = `
+        <h2 class="text-2xl sm:text-3xl font-extrabold">Sprawdzanie egzaminu...</h2>
+        <p class="text-sm text-slate-600 dark:text-slate-300">Wynik jest obliczany na serwerze.</p>
+      `;
+    }
+  }
+
+  if (breakdown) {
+    breakdown.innerHTML = '';
+  }
+
+  renderLucide();
+}
+
 export function renderExamResultsView(examState, { score, total, percent, passed, timeSpentSeconds }) {
   const banner = document.getElementById('exam-result-banner');
   const breakdown = document.getElementById('exam-breakdown-list');

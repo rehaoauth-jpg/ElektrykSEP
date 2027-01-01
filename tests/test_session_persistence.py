@@ -14,11 +14,12 @@ from fastapi.testclient import TestClient
 
 from backend import auth, database
 from backend.main import app, load_questions_data
+from tests._exam_helpers import issue_exam_record
 
 
 @contextmanager
 def _csrf_client():
-    with TestClient(app) as c:
+    with TestClient(app, base_url="https://testserver") as c:
         c.get("/api/auth/me")
         csrf_tok = c.cookies.get(auth.CSRF_COOKIE_NAME)
         assert csrf_tok
@@ -272,6 +273,7 @@ def test_active_exam_resume_and_complete_across_devices(isolated_db: Path):
 
     # Device A starts and saves an in-progress exam
     with _csrf_client() as device_a:
+        issue_exam_record(device_a, "exam-cross-device-1", [q["id"] for q in questions], scope="E")
         put_resp = device_a.put("/api/session/active-exam", json={"active_exam": active_payload})
         assert put_resp.status_code == 200
         state_a = put_resp.json()
@@ -324,7 +326,8 @@ def test_active_exam_resume_and_complete_across_devices(isolated_db: Path):
         assert entry["total"] == 5
         assert entry["percent"] == 80
         assert entry["passed"] is True
-        assert entry["timeSpentSeconds"] == 480
+        # Time is computed from the server's issue time, capped at the exam limit (client values are ignored).
+        assert 0 <= entry["timeSpentSeconds"] <= 1200
         assert entry["userAnswers"] == user_answers
         assert len(entry["questions"]) == 5
 
@@ -343,6 +346,7 @@ def test_active_exam_resume_and_complete_across_devices(isolated_db: Path):
 def test_active_exam_clear_and_invalid_complete_scope(isolated_db: Path):
     """Verify active_exam can be explicitly cleared and invalid complete payloads return 422/400."""
     with _csrf_client() as client:
+        issue_exam_record(client, "temp", ["1"])
         r_set = client.put(
             "/api/session/active-exam",
             json={"examId": "temp", "scope": "ALL", "questions": [{"id": "1"}]},
@@ -436,6 +440,7 @@ def test_theme_stats_reset_and_history_clear(isolated_db: Path):
 
         # Complete two exams
         for i in range(2):
+            issue_exam_record(client, f"exam-reset-{i}", [q["id"] for q in questions])
             c_resp = client.post(
                 "/api/session/exams/complete",
                 json={
@@ -469,6 +474,7 @@ def test_theme_stats_reset_and_history_clear(isolated_db: Path):
         assert r_hist_clear.json()["exam_history"] == []
 
         # Complete another exam and reset with include_history=true
+        issue_exam_record(client, "exam-reset-final", [q["id"] for q in questions], scope="D")
         client.post(
             "/api/session/exams/complete",
             json={

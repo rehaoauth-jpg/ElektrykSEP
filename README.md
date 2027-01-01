@@ -13,6 +13,41 @@ Nowoczesna, interaktywna aplikacja webowa przygotowująca kandydatów do państw
 
 ---
 
+## 🆕 Historia zmian
+
+### 2027-01-01 (gałąź `poprawki-bezpieczenstwa`)
+
+**Bezpieczeństwo**
+- `update.sh`: po nieudanej aktualizacji przywracana jest poprzednia wersja (lokalne zmiany na serwerze nie są nadpisywane), a kolejne uruchomienie ponawia próbę.
+- Treść żądania jest odczytywana dopiero po autoryzacji i ma limit rozmiaru; parametr `search` ma limit 100 znaków; plik bazy ma uprawnienia 0600.
+- Zależności są instalowane z weryfikacją hashy (`--require-hashes`). Usunięto zalecenie ufania całemu zakresowi `172.16.0.0/12`.
+- Egzamin i demo nie wysyłają do przeglądarki poprawnych odpowiedzi, ocenia je serwer.
+- Sesja trwa domyślnie 24 h, dodano wylogowanie ze wszystkich urządzeń.
+- Ciasteczka `Secure` domyślnie poza `localhost`, HSTS przy HTTPS.
+- Identyfikator egzaminu nadaje serwer; egzamin można zakończyć tylko raz, czas liczy serwer.
+
+**Zmiany zachowania, o których warto wiedzieć**
+- Przez zwykłe `http` pod adresem innym niż `localhost` logowanie nie jest utrzymywane.
+- Egzaminu nie da się rozpocząć offline. Egzaminy trwające w chwili wdrożenia zostaną odrzucone.
+- Tryby nauki, baza wiedzy i przegląd nadal pokazują odpowiedzi zalogowanym. `/api/demo/check` pozwala anonimowo sprawdzać odpowiedzi (limit 30/min).
+
+**Pytania**
+- Poprawiono pytania: 2, 5, 7, 8, 10, 46, 54, 62, 64, 67, 69, 72, 80, 81, 82.
+- Dodano pytania 85–104 i dwa działy: „Przepisy i kwalifikacje” oraz „Eksploatacja urządzeń”. Źródła: `data/question_sources.md`.
+
+**Do weryfikacji przez osobę z uprawnieniami (niezmienione lub słabiej potwierdzone)**
+- Pytania 21, 34, 36, 38, 44, 47, 50, 51, 55, 57, 58, 59, 65, 68, 70, 71, 73, 75, 76, 77, 84.
+- Większości numerów punktów norm PN nie dało się sprawdzić (normy płatne).
+- Wartości w części pozostałych pytań (m.in. 1, 3, 4, 6, 11, 12) nie były sprawdzane u źródła.
+- Pytania 85–87 i 92–104 opierają się na źródłach wtórnych (portale, producenci, standardy wykonawcy).
+- W wielu starszych pytaniach (68 z pierwszych 84) poprawna odpowiedź jest najdłuższa, co ułatwia zgadywanie.
+
+**Nie zrobiono**
+- Obraz bazowy Dockera nie ma przypiętego skrótu (digest).
+- `update.sh` nie był testowany na działającym systemd ani w kontenerze LXC.
+
+---
+
 ## 🚀 Szybki Start (Quickstart)
 
 Aplikację można uruchomić natychmiast na kilka sposobów: **skryptem 1-kliknięciowym**, w **kontenerze Docker** albo jako dedykowany **kontener LXC na Proxmoxie** z bezpieczną aktualizacją i backupem SQLite z repozytorium [ElektrykSEP](https://github.com/rehaoauth-jpg/ElektrykSEP).
@@ -95,10 +130,10 @@ python -m venv .venv
 source .venv/bin/activate
 
 # 2. Instalacja zależności produkcyjnych
-pip install -r requirements.txt
+pip install --require-hashes -r requirements.txt
 
 # (Opcjonalnie dla developerów / testów)
-pip install -r requirements-dev.txt
+pip install --require-hashes -r requirements-dev.txt
 
 # 3. Uruchomienie serwera aplikacji (produkcja lokalna)
 uvicorn backend.main:app --host 127.0.0.1 --port 8080
@@ -252,14 +287,14 @@ ADMIN_EMAILS=twoj.email@gmail.com
 | `SESSION_SECRET` | *(puste)* | Sekret HMAC-SHA256 do podpisywania ciasteczek sesyjnych (min. 32 znaki w produkcji). |
 | `SESSION_SECRET_FILE` | *(obok `PROGRESS_DB_PATH`)* | Opcjonalna ścieżka do automatycznie generowanego pliku `.session_secret` (`0600`). |
 | `REQUIRE_SESSION_SECRET` | `false` | Gdy `true`, serwer wymaga jawnego `SESSION_SECRET` ($\ge 32$ znaki) przy starcie i nie tworzy pliku `.session_secret` (zalecane przy wielu instancjach). |
-| `SESSION_TTL_SECONDS` | `604800` | Czas ważności sesji użytkownika w sekundach (domyślnie `604800` = 7 dni). |
+| `SESSION_TTL_SECONDS` | `86400` | Czas ważności sesji użytkownika w sekundach (domyślnie `86400` = 24 godziny). Wylogowanie wszystkich urządzeń: `POST /api/auth/logout-all`. |
 | `RATE_LIMIT_ENABLED` | `true` | Włącza sliding-window rate limiting na wrażliwych endpointach (`/api/auth/*`, `/api/session*`, `/api/admin/*`). |
 | `ENABLE_DOCS` | `false` | Domyślnie wyłącza endpointy OpenAPI (`/docs`, `/redoc`, `/openapi.json` zwracają `404`). Ustaw `true` wyłącznie do lokalnego dev/debugu. |
 | `TRUST_PROXY_HEADERS` | `false` | Gdy `true`, backend ufa `X-Forwarded-Proto` / `X-Forwarded-Host` / `X-Forwarded-For` wyłącznie od adresów z `TRUSTED_PROXY_IPS` (wymaga też `TRUSTED_HOSTS`). |
-| `TRUSTED_PROXY_IPS` | `127.0.0.1,::1` | Lista IP/CIDR zaufanych reverse proxy (np. `127.0.0.1,::1,172.17.0.1` dla proxy na hoście za mostkiem Dockera). |
+| `TRUSTED_PROXY_IPS` | `127.0.0.1,::1` | Lista zaufanych IP reverse proxy (np. `127.0.0.1,::1,172.17.0.1` dla proxy na hoście za mostkiem Dockera). Wpisuj dokładne adresy IP, nie całe podsieci. |
 | `TRUSTED_HOSTS` | *(puste)* | Lista dozwolonych nagłówków `Host` (wymagana przy `TRUST_PROXY_HEADERS=true`). |
-| `FORCE_HTTPS_COOKIES` | `false` | Wymusza flagę `Secure` na ciasteczkach sesyjnych niezależnie od wykrytego schematu. |
-| `FORWARDED_ALLOW_IPS` | `127.0.0.1` | Zaufane IP/CIDR przekazywane do Uvicorn `--forwarded-allow-ips` (nigdy `*`; przy Docker bridge dodaj IP/podsiec mostka). |
+| `FORCE_HTTPS_COOKIES` | `false` | Wymusza flagę `Secure` na ciasteczkach sesyjnych niezależnie od wykrytego schematu. Domyślnie flaga `Secure` jest **włączona** dla każdego hosta poza `localhost`, `127.0.0.1` i `[::1]`. Uwaga: dostęp przez zwykły `http://` pod adresem innym niż localhost **nie będzie już utrzymywał logowania** (przeglądarka odrzuci ciasteczka `Secure`); używaj HTTPS. Nagłówek `Strict-Transport-Security` (`max-age=31536000`, bez `includeSubDomains`) wysyłany jest tylko przy żądaniach HTTPS, nigdy dla localhost. |
+| `FORWARDED_ALLOW_IPS` | `127.0.0.1` | Zaufane IP/CIDR przekazywane do Uvicorn `--forwarded-allow-ips` (nigdy `*`; przy Docker bridge dodaj dokładny IP bramy mostka, bez podsieci). |
 | `BIND_HOST` | `127.0.0.1` | Adres nasłuchu mapowanego portu w `docker-compose.yml`, LXC (`elektryk-sep.service`) oraz skryptach `run_app.*`. |
 | `ALLOWED_ORIGINS` | *(puste)* | Opcjonalna lista dozwolonych originów CORS (domyślnie aplikacja działa same-origin). |
 
@@ -278,14 +313,14 @@ docker compose ps
    Google OAuth wymaga połączenia **HTTPS** dla domen publicznych (poza `localhost`). Domyślnie `docker-compose.yml` mapuje port na `127.0.0.1:8080` (`BIND_HOST=127.0.0.1`), kontener ogranicza `--forwarded-allow-ips` do `127.0.0.1` (`FORWARDED_ALLOW_IPS`), a backend ignoruje nagłówki `X-Forwarded-*` (`TRUST_PROXY_HEADERS=false`). Ustaw `APP_BASE_URL=https://twoja-domena.pl` (lub `GOOGLE_REDIRECT_URI`) w `.env`, aby bezpiecznie wymusić `https://` i `Secure` cookies bez polegania na nagłówkach `X-Forwarded-*`.
 
    > [!IMPORTANT]
-   > **Docker bridge a `TRUSTED_PROXY_IPS` / `FORWARDED_ALLOW_IPS`:** Gdy reverse proxy (Caddy/Nginx) działa bezpośrednio na hoście Linux i łączy się z portem `127.0.0.1:8080` kontenera Docker przez sieć bridge (domyślnie np. `172.17.0.1` lub podsieć `docker_gwbridge` / `172.18.0.0/16`), wewnątrz kontenera adres źródłowy połączenia to brama mostka Dockera, **a nie `127.0.0.1`**. Jeśli włączasz `TRUST_PROXY_HEADERS=true` (lub chcesz, aby Uvicorn `--proxy-headers` i rate limiter odczytywały prawdziwe IP klienta z `X-Forwarded-For`), dopisz adres lub podsieć CIDR mostka Dockera do **obu** zmiennych w `.env` (sprawdź bramę przez `docker network inspect <nazwa_sieci>`), np.:
+   > **Docker bridge a `TRUSTED_PROXY_IPS` / `FORWARDED_ALLOW_IPS`:** Gdy reverse proxy (Caddy/Nginx) działa bezpośrednio na hoście Linux i łączy się z portem `127.0.0.1:8080` kontenera Docker przez sieć bridge (zwykle brama sieci, np. `172.17.0.1` dla domyślnej sieci `bridge`), wewnątrz kontenera adres źródłowy połączenia to brama mostka Dockera, **a nie `127.0.0.1`**. Jeśli włączasz `TRUST_PROXY_HEADERS=true` (lub chcesz, aby Uvicorn `--proxy-headers` i rate limiter odczytywały prawdziwe IP klienta z `X-Forwarded-For`), dopisz **dokładny adres IP** bramy mostka Dockera (nie podsieć) do **obu** zmiennych w `.env`. Sprawdź bramę poleceniem `docker network inspect <nazwa_sieci>` (pole `IPAM.Config` → `Gateway`; dla domyślnej sieci użyj `docker network inspect bridge`), np.:
    > ```dotenv
    > TRUST_PROXY_HEADERS=true
-   > TRUSTED_PROXY_IPS=127.0.0.1,::1,172.17.0.1,172.16.0.0/12
-   > FORWARDED_ALLOW_IPS=127.0.0.1,172.17.0.1,172.16.0.0/12
+   > TRUSTED_PROXY_IPS=127.0.0.1,::1,172.17.0.1
+   > FORWARDED_ALLOW_IPS=127.0.0.1,172.17.0.1
    > TRUSTED_HOSTS=twoja-domena.pl
    > ```
-   > Nigdy nie używaj `*` w `FORWARDED_ALLOW_IPS` ani `TRUSTED_PROXY_IPS`.
+   > Nigdy nie używaj `*` w `FORWARDED_ALLOW_IPS` ani `TRUSTED_PROXY_IPS`. Nie wpisuj też całych podsieci ani szerokich zakresów prywatnych: każdy taki wpis ufa wszystkim hostom i kontenerom w tym zakresie.
 
    - **Wariant A — Caddy** *(najprostszy, automatyczny certyfikat SSL Let's Encrypt)* w `/etc/caddy/Caddyfile`:
      ```caddy
@@ -377,7 +412,7 @@ Aplikacja domyślnie wymusza **logowanie przez Google / Gmail (OAuth 2.0 + PKCE 
 - [`docker-compose.yml`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/docker-compose.yml) – Konfiguracja orkiestracji kontenera, mapowanie portu `8080:8080`, przekazywanie zmiennych `.env`, wolumen `./data:/app/data` oraz `healthcheck` pingujący `/api/health`.
 - [`.env.example`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/.env.example) – Szablon zmiennych środowiskowych (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `APP_BASE_URL`, `SESSION_SECRET`, `REQUIRE_SESSION_SECRET`, `SESSION_SECRET_FILE`, `SESSION_TTL_SECONDS`, `RATE_LIMIT_ENABLED`, `ENABLE_DOCS`, `ALLOW_ALL_GOOGLE_ACCOUNTS`, `ALLOWED_EMAILS`, `AUTH_REQUIRED`, `TRUSTED_PROXY_IPS`, `FORWARDED_ALLOW_IPS`, `ALLOWED_ORIGINS`).
 - [`.gitignore`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/.gitignore) & [`.dockerignore`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/.dockerignore) – Wykluczanie środowisk wirtualnych, `.env`, `data/.session_secret`, cache, lokalnych plików SQLite (`*.db*`) oraz `data/backups/`.
-- [`data/questions.json`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/data/questions.json) – Baza **84 zbalansowanych pytań** egzaminacyjnych (`A=21, B=21, C=21, D=21`) w formacie JSON wraz z normami 2026 i objaśnieniami.
+- [`data/questions.json`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/data/questions.json) – Baza **104 zbalansowanych pytań** egzaminacyjnych (`A=26, B=26, C=26, D=26`) w formacie JSON wraz z normami 2026 i objaśnieniami.
 - `data/progress.db` – Plik bazy SQLite przechowujący konta Google oraz stan sesji użytkowników (tworzony automatycznie przy pierwszym uruchomieniu; backupy w `data/backups/`).
 - [`backend/main.py`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/backend/main.py) – Główny plik serwera FastAPI, routing endpointów, ładowanie danych i serwowanie frontendu.
 - [`backend/auth.py`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/backend/auth.py) – Moduł Google OAuth 2.0 (Authorization Code + PKCE S256), podpisywane ciasteczka HMAC-SHA256 i weryfikacja `ALLOWED_EMAILS`.
@@ -435,7 +470,7 @@ Aplikacja została zaprojektowana według metodyki *Active Recall* i *Spaced Rep
 
 ## 📚 Zakres Merytoryczny (Wymagania 2026)
 
-Baza [`data/questions.json`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/data/questions.json) zawiera **84 zbalansowane pytania** (dokładnie po 12 pytań w każdej z 7 kategorii oraz równomierny rozkład poprawnych odpowiedzi: **`A=21, B=21, C=21, D=21`**), opracowane według stanu prawnego i norm technicznych na rok **2026** (m.in. `PN-EN 50110-1:2024-04`, `PN-EN 60445:2018-01`, `PN-EN IEC 50522`, `PN-HD 60364-7-722:2019-01`, wytyczne `ERC 2021/2025`, `t.j. Dz.U. 2021 poz. 1210`):
+Baza [`data/questions.json`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja%20do%20egzaminu%20Elektryka/data/questions.json) zawiera **104 zbalansowane pytania** (po 12 pytań w pięciu kategoriach, 17 w „BHP i Pierwsza Pomoc”, 14 w „Wyłączniki RCD”, 9 w „Eksploatacja urządzeń” i 4 w „Przepisy i kwalifikacje”; równomierny rozkład poprawnych odpowiedzi: **`A=26, B=26, C=26, D=26`**), opracowane według stanu prawnego i norm technicznych na rok **2026** (m.in. `PN-EN 50110-1:2024-04`, `PN-EN 60445:2018-01`, `PN-EN IEC 50522`, `PN-HD 60364-7-722:2019-01`, wytyczne `ERC 2021/2025`, `t.j. Dz.U. 2021 poz. 1210`):
 
 1. **BHP i Pierwsza Pomoc**:
    - Rozporządzenie Ministra Energii z dnia 28 sierpnia 2019 r. w sprawie BHP przy urządzeniach energetycznych (`t.j. Dz.U. 2021 poz. 1210`) oraz `PN-EN 50110-1:2024-04`.
@@ -467,6 +502,14 @@ Baza [`data/questions.json`](file:///c:/Users/AI/Documents/Antigravity/Aplikacja
    - **Magazyny energii (BESS)**: Wentylacja, ochrona przed rozbiegiem termicznym (thermal runaway), odłączniki przeciwpożarowe.
    - **Stacje ładowania pojazdów elektrycznych (EV)** wg **PN-HD 60364-7-722**: Wykrywanie prądów upływu DC $\ge 6\text{ mA}$ (RDC-DD lub RCD Typu B).
    - **Przeciwpożarowy Wyłącznik Prądu (PWP)**: Zasady lokalizacji, sterowania i odbioru technicznego.
+8. **Eksploatacja urządzeń** (9 pytań):
+   - Stopnie ochrony IP i dobór gniazd oraz urządzeń w strefach łazienki.
+   - Ograniczniki przepięć (SPD) typów 1, 2 i 3: miejsce montażu oraz zalecana długość przewodów przyłączeniowych.
+   - Stopień ochrony IP sprzętu na placu budowy oraz przełączanie obiektu między agregatem a siecią operatora.
+9. **Przepisy i kwalifikacje** (4 pytania):
+   - Zatrudnianie osób bez świadectwa kwalifikacyjnego przy samodzielnej eksploatacji urządzeń energetycznych.
+   - Formy sprawdzania kwalifikacji przez komisje oraz wystawianie świadectw kwalifikacyjnych.
+   - Dokumenty określające terminy przeglądów, prób i pomiarów (§ 4 ust. 1 pkt 6 rozporządzenia o BHP).
 
 ---
 
@@ -504,7 +547,7 @@ Każde pytanie w tablicy głównej musi spełniać poniższy schemat:
 | Pole | Typ | Wymagane | Dopuszczalne wartości / Opis |
 | :--- | :--- | :---: | :--- |
 | `id` | `string` | **TAK** | Unikalny identyfikator, np. `"ev-001"`, `"rcd-014"`, `"d-bhp-005"`. |
-| `category` | `string` | **TAK** | Jedna z 7 kategorii merytorycznych (dokładna pisownia). |
+| `category` | `string` | **TAK** | Jedna z 9 kategorii merytorycznych (dokładna pisownia). |
 | `scope` | `string` | **TAK** | `"E"` (Eksploatacja), `"D"` (Dozór) lub `"ALL"` (wspólne dla obu uprawnień). |
 | `question` | `string` | **TAK** | Jasno i precyzyjnie sformułowane pytanie w języku polskim. |
 | `options` | `array` | **TAK** | Dokładnie 4 obiekty wariantów odpowiedzi z identyfikatorami `"A"`, `"B"`, `"C"`, `"D"`. |
@@ -578,13 +621,14 @@ Aplikacja udostępnia przejrzysty interfejs programistyczny REST:
 | `GET` | `/api/questions` | `scope` (opcjonalny: `E`, `D`, `ALL`), `category` (opcjonalny), `search` (opcjonalny) | Lista pytań przefiltrowana wg zadanych kryteriów (wymaga sesji gdy `AUTH_REQUIRED=true`, HTTP `401` bez zalogowania). |
 | `GET` | `/api/demo` | `count` (opcjonalny: `3`–`8`, domyślnie `5`) | Zestaw przykładowych pytań do trybu demo na stronie startowej (publiczny, bez zapisywania progresu). |
 | `GET` | `/api/questions/{id}` | — | Pobranie pojedynczego pytania po unikalnym identyfikatorze `id` (wymaga sesji gdy `AUTH_REQUIRED=true`, HTTP `401` bez zalogowania). |
-| `GET` | `/api/exam` | `scope` (opcjonalny: `E`, `D`, `ALL`, domyślnie `ALL`) | Losowy, zbalansowany arkusz 15 pytań z podziałem na kategorie (wymaga sesji gdy `AUTH_REQUIRED=true`, HTTP `401` bez zalogowania). |
+| `GET` | `/api/exam` | `scope` (opcjonalny: `E`, `D`, `ALL`, domyślnie `ALL`) | Losowy, zbalansowany arkusz 15 pytań z podziałem na kategorie. Serwer zapisuje wydany egzamin (`examId`, zakres, identyfikatory pytań, czas startu) — tylko takie egzaminy są przyjmowane przez `PUT /api/session/active-exam` i `POST /api/session/exams/complete` (wymaga sesji gdy `AUTH_REQUIRED=true`, HTTP `401` bez zalogowania). |
 | `GET` | `/api/session` | — | Pobranie pełnego stanu sesji zalogowanego użytkownika (lub domyślnej w trybie lokalnym; HTTP `401` gdy `AUTH_REQUIRED=true` bez sesji). |
-| `PUT` / `POST` / `DELETE` | `/api/session/*` | — | Zapisywanie postępu nauki, aktywnego egzaminu, historii testów, błędów, zakładek, motywu oraz migracja danych z `localStorage`. |
+| `PUT` / `POST` / `DELETE` | `/api/session/*` | — | Zapisywanie postępu nauki, aktywnego egzaminu, historii testów, błędów, zakładek, motywu oraz migracja danych z `localStorage`. Aktywny egzamin przyjmowany tylko dla `examId` wydanego przez serwer: czas startu i limit (20 min) ustawia serwer. `POST /api/session/exams/complete` kończy egzamin dokładnie raz (ponowne zakończenie: `409`, nieznany egzamin: `403`), a czas liczy od startu po stronie serwera (maks. 20 min; wartości czasu z klienta są ignorowane). Powtórzona identyczna odpowiedź w Trybie Nauki na to samo pytanie w ciągu 60 s nie zwiększa statystyk. Import (`/api/session/import`) nie przenosi aktywnego egzaminu. |
 | `GET` | `/api/auth/me` | — | Status uwierzytelnienia (`authenticated`, `auth_required`, `google_enabled`, dane `user` lub `null`). |
 | `GET` | `/api/auth/google/login` | — | Rozpoczęcie logowania Google OAuth 2.0 + PKCE S256 (przekierowanie `302` do `accounts.google.com`, lub `503` bez kluczy). |
 | `GET` | `/api/auth/google/callback` | `code`, `state` | Weryfikacja PKCE i `state`, sprawdzenie `ALLOWED_EMAILS`, zapis użytkownika w SQLite i ustawienie ciasteczka `elektryk_session`. |
 | `POST` | `/api/auth/logout` | — | Wylogowanie i wyczyszczenie ciasteczka sesji `elektryk_session`. |
+| `POST` | `/api/auth/logout-all` | CSRF | Unieważnia wszystkie sesje zalogowanego użytkownika (wszystkie urządzenia) i czyści ciasteczka na bieżącym urządzeniu. |
 | `GET` | `/api/admin/users` | — | Statystyki zalogowanych użytkowników i ich postępy (wymaga konta z `ADMIN_EMAILS`, HTTP `401`/`403`). |
 | `POST` | `/api/admin/users/{user_id}/reset` | — | Wyzerowanie postępów nauki/egzaminów wybranego użytkownika przez administratora. |
 | `DELETE` | `/api/admin/users/{user_id}` | — | Trwałe usunięcie użytkownika Google wraz z jego sesją SQLite (`progress.db`). |
@@ -599,7 +643,7 @@ W projekcie zaimplementowano pełen zestaw testów jednostkowych i integracyjnyc
 
 ```bash
 # Instalacja zależności developerskich i testowych
-pip install -r requirements-dev.txt
+pip install --require-hashes -r requirements-dev.txt
 
 # Uruchomienie wszystkich testów
 pytest -v

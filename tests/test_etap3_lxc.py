@@ -12,6 +12,7 @@ from typing import List, Optional
 import pytest
 
 LXC_DIR = Path("deploy/proxmox-lxc")
+INSTALL_SH = LXC_DIR / "install.sh"
 UPDATE_SH = LXC_DIR / "update.sh"
 SERVICE_FILE = LXC_DIR / "elektryk-sep.service"
 CT_SCRIPT = LXC_DIR / "ct-elektryk-sep.sh"
@@ -216,3 +217,103 @@ def test_etap3_24_ct_elektryk_sep_no_dev_tty_existence_check_and_eof_safe_read()
     )
     assert res_partial.returncode == 0, f"run_text_wizard failed on partial EOF: {res_partial.stderr.decode('utf-8', 'replace')}"
     assert b"RESULT:150:my-sep-ct:1" in res_partial.stdout
+
+
+def test_etap3_lxc_install_and_update_upgrade_pip_and_setuptools():
+    """install.sh and update.sh must upgrade pip>=26.2 and setuptools>=84.1.0 before installing requirements.txt."""
+    install_raw = INSTALL_SH.read_bytes()
+    assert b"\r\n" not in install_raw and b"\r" not in install_raw, "install.sh must use LF line endings"
+
+    install_txt = INSTALL_SH.read_text(encoding="utf-8")
+    install_upgrade = '"${APP_DIR}/.venv/bin/pip" install --quiet --upgrade "pip>=26.2" "setuptools>=84.1.0"'
+    install_req = '"${APP_DIR}/.venv/bin/pip" install --quiet --no-cache-dir --require-hashes -r "${APP_DIR}/requirements.txt"'
+    assert install_upgrade in install_txt
+    assert install_req in install_txt
+    assert install_txt.index(install_upgrade) < install_txt.index(install_req)
+
+    update_txt = UPDATE_SH.read_text(encoding="utf-8")
+    req_block = update_txt.split('if [ "$REQ_CHANGED" = "true" ]; then', 1)[1].split("    else", 1)[0]
+    update_upgrade = 'if ! "${APP_DIR}/.venv/bin/pip" install --quiet --no-cache-dir --upgrade "pip>=26.2" "setuptools>=84.1.0"; then'
+    update_req = 'if ! "${APP_DIR}/.venv/bin/pip" install --quiet --no-cache-dir --require-hashes -r "${APP_DIR}/requirements.txt"; then'
+    assert update_upgrade in req_block
+    assert update_req in req_block
+    assert req_block.index(update_upgrade) < req_block.index(update_req)
+
+
+def test_etap3_update_sh_rollback_after_pull_failure_is_ordered_before_restart():
+    """Po błędzie po git pull update.sh musi cofnąć HEAD do LOCAL_REV przed restartem usługi przez trap."""
+    txt = UPDATE_SH.read_text(encoding="utf-8")
+
+    assert "rollback_failed_update() {" in txt
+    assert 'git_cmd reset --quiet --keep "$LOCAL_REV"' in txt
+    assert 'rollback_failed_update || true' in txt
+
+    rollback_pos = txt.index("rollback_failed_update() {")
+    cleanup_pos = txt.index("cleanup_on_exit() {")
+    call_pos = txt.index('rollback_failed_update || true')
+    assert rollback_pos < cleanup_pos < call_pos
+
+    # Rollback musi działać przed przywróceniem usługi przez trap
+    trap_start_pos = txt.index('systemctl start "$SERVICE_NAME" || true')
+    assert call_pos < trap_start_pos
+
+    # Flaga sukcesu i rejestracja pull muszą być ustawione w odpowiednich miejscach
+    pull_pos = txt.index('git_cmd pull --ff-only origin "$BRANCH"')
+    assert txt.index('PULL_ATTEMPTED="true"') < pull_pos
+    assert txt.rindex('UPDATE_OK="true"') > txt.index('systemctl restart "$SERVICE_NAME"')
+
+    # Unit systemd synchronizowany przez wspólną funkcję (także przy wycofaniu)
+    assert "sync_systemd_unit() {" in txt
+    assert "( sync_systemd_unit )" in txt
+
+
+def test_etap3_update_sh_rollback_resets_repo_to_previous_revision(tmp_path):
+    """Zachowanie: rollback_failed_update przywraca HEAD do LOCAL_REV, tak aby kolejny update zobaczył zmiany."""
+    bash_exe = _find_working_bash()
+    if bash_exe is None:
+        pytest.skip("No working bash binary found on host for behavioral check")
+    if shutil.which("git") is None:
+        pytest.skip("git not available for behavioral check")
+
+    txt = UPDATE_SH.read_text(encoding="utf-8")
+    body = txt.split("rollback_failed_update() {", 1)[1].split("\n}\n", 1)[0]
+    rollback_fn = "rollback_failed_update() {" + body + "\n}\n"
+
+    repo = tmp_path / "app"
+    repo.mkdir()
+    env = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@example.invalid",
+               GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@example.invalid")
+
+    def git(*args: str) -> str:
+        return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True,
+                              check=True, env=env).stdout.strip()
+
+    git("init", "-q")
+    (repo / "f.txt").write_text("old\n", encoding="utf-8")
+    git("add", "f.txt")
+    git("commit", "-q", "-m", "old")
+    old_rev = git("rev-parse", "HEAD")
+    (repo / "f.txt").write_text("new\n", encoding="utf-8")
+    git("commit", "-qam", "new")
+    assert git("rev-parse", "HEAD") != old_rev
+
+    harness = (
+        "set -euo pipefail\n"
+        f'APP_DIR="{repo}"\n'
+        'SERVICE_NAME="elektryk-sep"\n'
+        'HEALTH_URL="http://127.0.0.1:9/none"\n'
+        'git_cmd() { git -c safe.directory="$APP_DIR" -c core.hooksPath=/dev/null -C "$APP_DIR" "$@"; }\n'
+        "apply_permissions() { :; }\n"
+        "sync_systemd_unit() { :; }\n"
+        'DEPS_TOUCHED="false"\n'
+        'SERVICE_EXISTS="false"\n'
+        'SERVICE_STOPPED="false"\n'
+        f'LOCAL_REV="{old_rev}"\n'
+        + rollback_fn
+        + "rollback_failed_update\n"
+    )
+    res = subprocess.run([bash_exe, "-c", harness], capture_output=True, text=True,
+                         encoding="utf-8", timeout=30, env=env)
+    assert res.returncode == 0, f"rollback failed: {res.stderr}"
+    assert git("rev-parse", "HEAD") == old_rev
+    assert (repo / "f.txt").read_text(encoding="utf-8") == "old\n"

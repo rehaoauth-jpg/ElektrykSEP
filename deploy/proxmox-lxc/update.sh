@@ -200,10 +200,77 @@ apply_permissions() {
 SERVICE_EXISTS="false"
 SERVICE_STOPPED="false"
 DATA_NEEDS_PERMS="false"
+LOCAL_REV=""
+PULL_ATTEMPTED="false"
+DEPS_TOUCHED="false"
+UPDATE_OK="false"
+
+sync_systemd_unit() {
+    UNIT_SRC="${APP_DIR}/deploy/proxmox-lxc/elektryk-sep.service"
+    UNIT_DST="/etc/systemd/system/${SERVICE_NAME}.service"
+    if [ -f "$UNIT_SRC" ] && [ ! -L "$UNIT_SRC" ]; then
+        verify_root_owned_path "$UNIT_SRC" "elektryk-sep.service"
+        if [ -L "$UNIT_DST" ]; then
+            echo "[BŁĄD] Bezpieczeństwo: ${UNIT_DST} jest dowiązaniem symbolicznym. Przerywam!" >&2
+            exit 1
+        fi
+        echo "[INFO] Synchronizacja unitu systemd (${UNIT_DST})..."
+        sed -e "s|/opt/elektryk-sep|${APP_DIR}|g" \
+            -e "s|^User=elektryk$|User=${APP_USER}|" \
+            -e "s|^Group=elektryk$|Group=${APP_USER}|" \
+            "$UNIT_SRC" > "$UNIT_DST"
+        chown root:root "$UNIT_DST"
+        chmod 0644 "$UNIT_DST"
+        systemctl daemon-reload
+    fi
+}
+
+rollback_failed_update() {
+    # Wywoływane z cleanup_on_exit po błędzie, gdy git pull już się wykonał.
+    # Cofa HEAD do LOCAL_REV, żeby kolejne 'update' ponowiło aktualizację
+    # zamiast zgłaszać 'Brak nowych zmian'. Zależności, unit i usługa są
+    # przywracane spójnie z tą rewizją.
+    local head_rev
+    echo "[INFO] Aktualizacja nie powiodła się — przywracanie poprzedniej wersji (${LOCAL_REV:0:7})..." >&2
+
+    head_rev="$(git_cmd rev-parse HEAD 2>/dev/null || true)"
+    if [ -n "$LOCAL_REV" ] && [ "$head_rev" != "$LOCAL_REV" ]; then
+        if git_cmd reset --quiet --keep "$LOCAL_REV"; then
+            echo "[OK] Repozytorium przywrócone do ${LOCAL_REV:0:7}." >&2
+        else
+            echo "[BŁĄD] Nie udało się przywrócić repozytorium do ${LOCAL_REV:0:7}!" >&2
+        fi
+    fi
+
+    if [ "$DEPS_TOUCHED" = "true" ] && [ -x "${APP_DIR}/.venv/bin/pip" ]; then
+        echo "[INFO] Przywracanie zależności zgodnie z requirements.txt (${LOCAL_REV:0:7})..." >&2
+        if "${APP_DIR}/.venv/bin/pip" install --quiet --no-cache-dir --require-hashes -r "${APP_DIR}/requirements.txt" \
+            && "${APP_DIR}/.venv/bin/pip" check >/dev/null; then
+            echo "[OK] Zależności przywrócone." >&2
+        else
+            echo "[BŁĄD] Nie udało się przywrócić zależności — sprawdź ${APP_DIR}/.venv ręcznie!" >&2
+        fi
+    fi
+
+    apply_permissions || echo "[BŁĄD] Nie udało się przywrócić uprawnień po wycofaniu aktualizacji." >&2
+
+    if [ "$SERVICE_EXISTS" = "true" ]; then
+        ( sync_systemd_unit ) || echo "[BŁĄD] Nie udało się przywrócić unitu systemd." >&2
+        echo "[INFO] Uruchamianie usługi ${SERVICE_NAME} w poprzedniej wersji..." >&2
+        if systemctl restart "$SERVICE_NAME"; then
+            SERVICE_STOPPED="false"
+        else
+            echo "[BŁĄD] Nie udało się uruchomić usługi ${SERVICE_NAME} w poprzedniej wersji!" >&2
+        fi
+    fi
+}
 
 cleanup_on_exit() {
     local exit_code=$?
     trap - EXIT
+    if [ "$exit_code" -ne 0 ] && [ "$PULL_ATTEMPTED" = "true" ] && [ "$UPDATE_OK" != "true" ]; then
+        rollback_failed_update || true
+    fi
     if [ "$DATA_NEEDS_PERMS" = "true" ] || [ "$SERVICE_STOPPED" = "true" ]; then
         apply_permissions || true
         DATA_NEEDS_PERMS="false"
@@ -324,6 +391,7 @@ main() {
 
     # 3. Aktualizacja kodu źródłowego (fast-forward only)
     echo "[INFO] Pobieranie zmian (git pull --ff-only origin ${BRANCH})..."
+    PULL_ATTEMPTED="true"
     git_cmd pull --ff-only origin "$BRANCH"
 
     # 4. Aktualizacja zależności Pythona jeśli trzeba lub brak .venv
@@ -333,6 +401,7 @@ main() {
             echo "[BŁĄD] Bezpieczeństwo: ${APP_DIR}/.venv jest dowiązaniem symbolicznym. Przerywam!" >&2
             exit 1
         fi
+        DEPS_TOUCHED="true"
         python3 -m venv "${APP_DIR}/.venv"
         REQ_CHANGED="true"
     fi
@@ -340,8 +409,13 @@ main() {
     if [ "$REQ_CHANGED" = "true" ]; then
         verify_root_owned_path "${APP_DIR}/requirements.txt" "requirements.txt"
         verify_root_owned_path "${APP_DIR}/.venv" ".venv"
+        DEPS_TOUCHED="true"
         echo "[INFO] Wykryto zmiany w requirements.txt — aktualizacja pakietów..."
-        if ! "${APP_DIR}/.venv/bin/pip" install --quiet --no-cache-dir -r "${APP_DIR}/requirements.txt"; then
+        if ! "${APP_DIR}/.venv/bin/pip" install --quiet --no-cache-dir --upgrade "pip>=26.2" "setuptools>=84.1.0"; then
+            echo "[BŁĄD] Aktualizacja pip/setuptools nie powiodła się!" >&2
+            exit 1
+        fi
+        if ! "${APP_DIR}/.venv/bin/pip" install --quiet --no-cache-dir --require-hashes -r "${APP_DIR}/requirements.txt"; then
             echo "[BŁĄD] Instalacja zależności Pythona nie powiodła się!" >&2
             exit 1
         fi
@@ -373,23 +447,7 @@ EOF
 
     # 6. Synchronizacja unitu systemd, restart usługi i kontrola zdrowia
     if [ "$SERVICE_EXISTS" = "true" ]; then
-        UNIT_SRC="${APP_DIR}/deploy/proxmox-lxc/elektryk-sep.service"
-        UNIT_DST="/etc/systemd/system/${SERVICE_NAME}.service"
-        if [ -f "$UNIT_SRC" ] && [ ! -L "$UNIT_SRC" ]; then
-            verify_root_owned_path "$UNIT_SRC" "elektryk-sep.service"
-            if [ -L "$UNIT_DST" ]; then
-                echo "[BŁĄD] Bezpieczeństwo: ${UNIT_DST} jest dowiązaniem symbolicznym. Przerywam!" >&2
-                exit 1
-            fi
-            echo "[INFO] Synchronizacja unitu systemd (${UNIT_DST})..."
-            sed -e "s|/opt/elektryk-sep|${APP_DIR}|g" \
-                -e "s|^User=elektryk$|User=${APP_USER}|" \
-                -e "s|^Group=elektryk$|Group=${APP_USER}|" \
-                "$UNIT_SRC" > "$UNIT_DST"
-            chown root:root "$UNIT_DST"
-            chmod 0644 "$UNIT_DST"
-            systemctl daemon-reload
-        fi
+        sync_systemd_unit
 
         echo "[INFO] Uruchamianie usługi ${SERVICE_NAME}..."
         systemctl restart "$SERVICE_NAME"
@@ -413,6 +471,8 @@ EOF
     else
         echo "[INFO] Pominięto restart systemd (usługa ${SERVICE_NAME} nie jest zarejestrowana)."
     fi
+
+    UPDATE_OK="true"
 }
 
 main "$@"

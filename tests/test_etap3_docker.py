@@ -23,7 +23,7 @@ def test_docker_compose_forwards_etap3_env_vars_and_hardening():
     for expected in (
         "REQUIRE_SESSION_SECRET=${REQUIRE_SESSION_SECRET:-false}",
         "SESSION_SECRET_FILE=${SESSION_SECRET_FILE:-}",
-        "SESSION_TTL_SECONDS=${SESSION_TTL_SECONDS:-604800}",
+        "SESSION_TTL_SECONDS=${SESSION_TTL_SECONDS:-86400}",
         "RATE_LIMIT_ENABLED=${RATE_LIMIT_ENABLED:-true}",
         "AUTH_REQUIRED=${AUTH_REQUIRED:-true}",
         "ENABLE_DOCS=${ENABLE_DOCS:-false}",
@@ -158,3 +158,13 @@ def test_dockerfile_configurable_port_and_root_owned_code_vs_appuser_data():
     # Ensure permission hardening happens before switching to USER appuser
     user_idx = df_txt.index("USER appuser")
     assert df_txt.index("chmod 0750 /app/data") < user_idx
+
+
+def test_dockerfile_upgrades_pip_and_setuptools_before_requirements():
+    """Dockerfile builder stage must upgrade pip>=26.2 and setuptools>=84.1.0 before requirements.txt."""
+    df_txt = _read_text("Dockerfile")
+    upgrade_cmd = 'RUN pip install --no-cache-dir --upgrade "pip>=26.2" "setuptools>=84.1.0" && \\'
+    req_cmd = "pip install --no-cache-dir --require-hashes -r requirements.txt"
+    assert upgrade_cmd in df_txt
+    assert req_cmd in df_txt
+    assert df_txt.index(upgrade_cmd) < df_txt.index(req_cmd)
