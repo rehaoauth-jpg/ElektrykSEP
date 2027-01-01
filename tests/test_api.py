@@ -196,7 +196,7 @@ def test_api_health():
     assert data.get("status") == "ok"
     assert data.get("question_count") >= 70
     assert data.get("categories_count") >= 5
-    assert data.get("version") == "1.4.0"
+    assert data.get("version") == "1.5.0"
 
 
 def test_api_categories():
@@ -414,7 +414,7 @@ def test_frontend_assets_integrity():
     assert "demo-card-container" in html_content, "Missing landing page demo card container"
     assert "btn-continue-guest" not in html_content, "Guest mode button must be removed from index.html"
     assert "btn-open-login-panel" not in html_content, "Guest header login button must be removed from index.html"
-    assert "v1.4.0" in html_content, "Expected v1.4.0 in index.html"
+    assert "v1.5.0" in html_content, "Expected v1.5.0 in index.html"
 
     app_js_content = Path("static/app.js").read_text(encoding="utf-8")
     assert "continueAsGuest" not in app_js_content, "continueAsGuest must be removed from app.js"
