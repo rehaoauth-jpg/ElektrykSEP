@@ -77,7 +77,7 @@
               Przygotuj się pewnie do egzaminu <span class="bg-clip-text text-transparent bg-gradient-to-r from-blue-600 via-indigo-600 to-amber-500 dark:from-blue-400 dark:via-indigo-300 dark:to-amber-400">SEP Grupa 1 (E + D)</span>
             </h1>
             <p class="text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed">
-              Nowoczesny symulator egzaminu kwalifikacyjnego dla elektryków. Ćwicz krok po kroku na <strong>84 zbalansowanych pytaniach</strong> z objaśnieniami oraz dokładnymi normami <code class="font-mono text-xs px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800">PN-HD</code>, rozwiązuj próbne egzaminy na czas i śledź swoje postępy na każdym urządzeniu.
+              Nowoczesny symulator egzaminu kwalifikacyjnego dla elektryków. Ćwicz krok po kroku na <strong>104 zbalansowanych pytaniach</strong> z objaśnieniami oraz dokładnymi normami <code class="font-mono text-xs px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800">PN-HD</code>, rozwiązuj próbne egzaminy na czas i śledź swoje postępy na każdym urządzeniu.
             </p>
           </div>
 
@@ -85,10 +85,10 @@
             <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-1.5">
               <div class="flex items-center gap-2 text-blue-600 dark:text-blue-400 font-bold text-sm">
                 <i data-lucide="book-open" class="w-4 h-4 shrink-0"></i>
-                <span>Tryb Nauki (84 pytania)</span>
+                <span>Tryb Nauki (104 pytania)</span>
               </div>
               <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                Filtrowanie po uprawnieniach (E, D, Wszystkie) i 7 działach wraz z opisem, dlaczego inne odpowiedzi są błędne.
+                Filtrowanie po uprawnieniach (E, D, Wszystkie) i 9 działach wraz z opisem, dlaczego inne odpowiedzi są błędne.
               </p>
             </div>
             <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-1.5">
@@ -141,7 +141,7 @@
               </span>
               <h2 class="text-xl font-extrabold text-slate-900 dark:text-white">Wejdź do swojej przestrzeni</h2>
               <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                Zaloguj się przez Google (Gmail), aby odblokować wszystkie 84 pytania, egzaminy, powtórki i synchronizację postępów między urządzeniami.
+                Zaloguj się przez Google (Gmail), aby odblokować wszystkie 104 pytania, egzaminy, powtórki i synchronizację postępów między urządzeniami.
               </p>
             </div>
 
@@ -241,7 +241,7 @@
               Ukończyłeś próbę demo z wynikiem <span id="demo-summary-score">0 / 5</span>!
             </div>
             <p class="text-xs text-blue-100">
-              Wynik nie został zapisany. Zaloguj się kontem Google, aby odblokować pełną bazę 84 pytań, symulację egzaminu 20 min oraz prywatną historię postępów.
+              Wynik nie został zapisany. Zaloguj się kontem Google, aby odblokować pełną bazę 104 pytań, symulację egzaminu 20 min oraz prywatną historię postępów.
             </p>
           </div>
           <button type="button" id="btn-demo-summary-login" data-action="google-login" class="px-5 py-3 rounded-xl bg-white hover:bg-blue-50 disabled:opacity-60 disabled:cursor-not-allowed text-blue-700 font-extrabold text-xs sm:text-sm whitespace-nowrap shadow transition shrink-0">
@@ -322,6 +322,9 @@
           <span id="auth-user-label" class="hidden xl:inline text-xs font-semibold text-slate-700 dark:text-slate-200 max-w-[130px] truncate"></span>
           <button type="button" id="btn-auth-logout" data-action="logout" class="px-2 py-1 rounded-full text-[11px] font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 whitespace-nowrap shrink-0 transition" title="Wyloguj się">
             Wyloguj
+          </button>
+          <button type="button" id="btn-auth-logout-all" data-action="logout-all" class="px-2 py-1 rounded-full text-[11px] font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 whitespace-nowrap shrink-0 transition" title="Wyloguj ze wszystkich urządzeń">
+            Wszędzie
           </button>
         </div>
 
@@ -474,7 +477,7 @@
                 <span class="text-xs font-bold uppercase">Pytania</span>
               </div>
               <p class="text-lg font-extrabold">15 pytań</p>
-              <p class="text-[11px] text-slate-500">Wyważone proporcje ze wszystkich 7 działów</p>
+              <p class="text-[11px] text-slate-500">Wyważone proporcje ze wszystkich 9 działów</p>
             </div>
 
             <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/60">
@@ -953,7 +956,7 @@
         </div>
         <div class="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
           <span class="text-slate-500 dark:text-slate-400">Baza wiedzy:</span>
-          <span id="app-questions-count-modal" class="font-semibold">84 pytania • 7 działów</span>
+          <span id="app-questions-count-modal" class="font-semibold">104 pytania • 9 działów</span>
         </div>
       </div>
 

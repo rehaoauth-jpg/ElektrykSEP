@@ -28,6 +28,8 @@ REQUIRED_CATEGORIES = [
     "Pomiary ochronne (PN-HD 60364-6)",
     "Specyfika dla Dozoru (D)",
     "Nowoczesne instalacje 2026 (PV, BESS, EV, PWP)",
+    "Eksploatacja urządzeń",
+    "Przepisy i kwalifikacje",
 ]
 
 
@@ -126,7 +128,7 @@ def test_question_bank_quality_balance_and_2026_accuracy():
     from collections import Counter
 
     questions = load_questions_data()
-    assert len(questions) == 84
+    assert len(questions) == 104
 
     # 1. Balanced distribution of correct_option_id (A, B, C, D >= 18 each)
     letter_counts = Counter(str(q["correct_option_id"]).strip().upper() for q in questions)

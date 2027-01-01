@@ -24,7 +24,7 @@ OAUTH_STATE_COOKIE_NAME = "elektryk_oauth_state"
 CSRF_COOKIE_NAME = "elektryk_csrf"
 CSRF_HEADER_NAME = "X-CSRF-Token"
 
-DEFAULT_SESSION_TTL_SECONDS = 7 * 24 * 3600  # 7 days
+DEFAULT_SESSION_TTL_SECONDS = 24 * 3600  # 24 hours
 OAUTH_STATE_TTL_SECONDS = 10 * 60     # 10 minutes
 
 
@@ -43,7 +43,7 @@ SESSION_TTL_SECONDS = _parse_int_env("SESSION_TTL_SECONDS", DEFAULT_SESSION_TTL_
 
 
 def get_session_ttl_seconds() -> int:
-    """Returns configured session TTL in seconds (env SESSION_TTL_SECONDS, default 7 days)."""
+    """Returns configured session TTL in seconds (env SESSION_TTL_SECONDS, default 24 hours)."""
     raw = os.environ.get("SESSION_TTL_SECONDS", "").strip()
     if raw:
         try:
@@ -136,6 +136,39 @@ def is_https_request(request: Request) -> bool:
         return _get_trusted_forwarded_proto(request) == "https"
     except InvalidHostError:
         return False
+
+
+_LOCAL_HOSTNAMES = frozenset({"localhost", "127.0.0.1", "::1"})
+HSTS_MAX_AGE_SECONDS = 31536000  # 1 year; deliberately no includeSubDomains
+
+
+def is_local_request(request: Request) -> bool:
+    """True when the request's host name is localhost, 127.0.0.1 or [::1] (plain-http local dev)."""
+    try:
+        host = (request.url.hostname or "").lower()
+    except Exception:
+        return False
+    return host in _LOCAL_HOSTNAMES
+
+
+def should_use_secure_cookies(request: Request) -> bool:
+    """Secure cookie flag defaults to True; only local hosts get non-Secure cookies over plain http.
+
+    FORCE_HTTPS_COOKIES=true always forces Secure. HTTPS detection goes through is_https_request,
+    so a spoofed Host of 'localhost' cannot weaken a request that is really https.
+    """
+    if is_force_https_cookies():
+        return True
+    if is_https_request(request):
+        return True
+    return not is_local_request(request)
+
+
+def should_send_hsts(request: Request) -> bool:
+    """HSTS only on HTTPS requests (is_https_request logic, no raw header trust) and never for localhost."""
+    if is_local_request(request):
+        return False
+    return is_https_request(request)
 
 
 class InvalidHostError(ValueError):

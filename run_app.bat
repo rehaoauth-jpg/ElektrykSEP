@@ -58,8 +58,8 @@ call .venv\Scripts\activate.bat
 
 :: 4. Instalacja zaleznosci
 echo [INFO] Weryfikacja i instalacja wymaganych pakietow...
-python -m pip install --quiet --upgrade pip
-python -m pip install --quiet -r requirements.txt
+python -m pip install --quiet --upgrade "pip>=26.2" "setuptools>=84.1.0"
+python -m pip install --quiet --require-hashes -r requirements.txt
 if %ERRORLEVEL% neq 0 (
     echo [BLAD] Wystapil blad podczas instalacji zaleznosci z requirements.txt.
     pause

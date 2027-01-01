@@ -24,8 +24,9 @@ from fastapi.testclient import TestClient
 
 from backend import auth, database
 from backend.main import CSP_POLICY, SlidingWindowRateLimiter, app, load_questions_data, reset_rate_limiter
+from tests._exam_helpers import issue_exam_record
 
-client = TestClient(app)
+client = TestClient(app, base_url="https://testserver")
 
 
 def _with_csrf(c: TestClient) -> TestClient:
@@ -228,7 +229,7 @@ def test_learn_answer_ignores_spoofed_is_correct_and_category(isolated_db: Path)
     correct_id = str(target_q["correct_option_id"])
     wrong_id = next(str(o["id"]) for o in target_q["options"] if str(o["id"]) != correct_id)
 
-    with TestClient(app) as c:
+    with TestClient(app, base_url="https://testserver") as c:
         _with_csrf(c)
         resp = c.post(
             "/api/session/learn-answer",
@@ -266,8 +267,9 @@ def test_complete_exam_ignores_spoofed_correct_option_id(isolated_db: Path):
     spoofed_q["correct_option_id"] = wrong_opt
     spoofed_q["category"] = "Fake Category"
 
-    with TestClient(app) as c:
+    with TestClient(app, base_url="https://testserver") as c:
         _with_csrf(c)
+        issue_exam_record(c, "spoof-exam-1", [qid])
         resp = c.post(
             "/api/session/exams/complete",
             json={
@@ -294,7 +296,7 @@ def test_complete_exam_ignores_spoofed_correct_option_id(isolated_db: Path):
 
 def test_active_exam_rejects_oversized_payload_and_invalid_fields(isolated_db: Path):
     """PUT /api/session/active-exam must reject >256KB with 413 and invalid fields with 422."""
-    with TestClient(app) as c:
+    with TestClient(app, base_url="https://testserver") as c:
         _with_csrf(c)
         # 1) > 256 KB payload -> 413
         oversized_payload = {
@@ -362,8 +364,9 @@ def test_exam_history_stored_compactly_with_question_ids_and_hydrated_in_api(iso
     questions = load_questions_data()[:3]
     answers = {str(q["id"]): str(q["correct_option_id"]) for q in questions}
 
-    with TestClient(app) as c:
+    with TestClient(app, base_url="https://testserver") as c:
         _with_csrf(c)
+        issue_exam_record(c, "compact-check-1", [q["id"] for q in questions])
         comp_resp = c.post(
             "/api/session/exams/complete",
             json={
@@ -703,7 +706,8 @@ def test_spoofed_forwarded_headers_ignored_by_default(oauth_proxy_env: Path, mon
             assert resp.status_code == 302
             qs = parse_qs(urlparse(resp.headers["location"]).query)
             assert qs["redirect_uri"] == ["http://testserver/api/auth/google/callback"]
-            assert "Secure" not in resp.headers.get("set-cookie", "")
+            # Spoofed proto is ignored, so the request is plain http on a non-local host: cookie stays Secure by default.
+            assert "Secure" in resp.headers.get("set-cookie", "")
 
         req = _make_request(
             client_ip="127.0.0.1",
@@ -721,7 +725,7 @@ def test_app_base_url_and_google_redirect_uri_force_https_and_override_spoofed_h
 ):
     """APP_BASE_URL and GOOGLE_REDIRECT_URI must force Secure cookies and override spoofed headers."""
     monkeypatch.setenv("APP_BASE_URL", "https://sep.example.pl/")
-    with TestClient(app) as c:
+    with TestClient(app, base_url="https://testserver") as c:
         resp = c.get(
             "/api/auth/google/login",
             headers={
@@ -738,7 +742,7 @@ def test_app_base_url_and_google_redirect_uri_force_https_and_override_spoofed_h
 
     # GOOGLE_REDIRECT_URI takes highest precedence
     monkeypatch.setenv("GOOGLE_REDIRECT_URI", "https://auth.example.pl/api/auth/google/callback")
-    with TestClient(app) as c:
+    with TestClient(app, base_url="https://testserver") as c:
         resp2 = c.get(
             "/api/auth/google/login",
             headers={"X-Forwarded-Proto": "http", "X-Forwarded-Host": "evil.attacker.com"},
@@ -758,7 +762,7 @@ def test_app_base_url_and_google_redirect_uri_force_https_and_override_spoofed_h
 
     # Invalid APP_BASE_URL fails safely with 400 (not 500)
     monkeypatch.setenv("APP_BASE_URL", "javascript:alert(1)")
-    with TestClient(app) as c:
+    with TestClient(app, base_url="https://testserver") as c:
         bad_resp = c.get("/api/auth/google/login", follow_redirects=False)
         assert bad_resp.status_code == 400
 
@@ -797,7 +801,7 @@ def test_trusted_proxy_headers_enforce_proxy_ip_and_trusted_hosts(
 
     # 3) Untrusted / malformed X-Forwarded-Host or Host fails cleanly with 400
     monkeypatch.setenv("TRUSTED_PROXY_IPS", "testclient")
-    with TestClient(app) as c:
+    with TestClient(app, base_url="https://testserver") as c:
         for bad_fwd_host in (
             "evil.com",
             "sep.example.pl, evil.com",
@@ -831,7 +835,7 @@ def test_trusted_proxy_headers_enforce_proxy_ip_and_trusted_hosts(
 
     # 4) Empty TRUSTED_HOSTS must NOT trust arbitrary X-Forwarded-Host even from a trusted proxy
     monkeypatch.delenv("TRUSTED_HOSTS", raising=False)
-    with TestClient(app) as c:
+    with TestClient(app, base_url="https://testserver") as c:
         r_no_allowlist = c.get(
             "/api/auth/google/login",
             headers={"X-Forwarded-Host": "evil.example.com", "X-Forwarded-Proto": "https"},
@@ -901,7 +905,7 @@ def test_auth_required_fails_closed_when_unset(
             monkeypatch.setenv("AUTH_REQUIRED", auth_val)
         assert auth.is_auth_required() is True
 
-        with TestClient(app) as c:
+        with TestClient(app, base_url="https://testserver") as c:
             me = c.get("/api/auth/me")
             assert me.status_code == 200
             assert me.json()["auth_required"] is True
@@ -915,7 +919,7 @@ def test_auth_required_fails_closed_when_unset(
     # Explicit opt-in AUTH_REQUIRED=false restores local single-user session
     monkeypatch.setenv("AUTH_REQUIRED", "false")
     assert auth.is_auth_required() is False
-    with TestClient(app) as c:
+    with TestClient(app, base_url="https://testserver") as c:
         assert c.get("/api/session").status_code == 200
 
 
@@ -963,7 +967,7 @@ def test_google_login_allow_all_default_and_allowlist_precedence(
     monkeypatch.setattr(auth.httpx, "AsyncClient", _MockClient)
 
     def _run_callback() -> Any:
-        with TestClient(app) as c:
+        with TestClient(app, base_url="https://testserver") as c:
             login_resp = c.get("/api/auth/google/login", follow_redirects=False)
             assert login_resp.status_code == 302
             state = parse_qs(urlparse(login_resp.headers["location"]).query)["state"][0]
@@ -1032,7 +1036,7 @@ def test_lxc_service_loads_env_file_and_compose_defaults_fail_closed():
 
 def test_session_input_models_forbid_extra_fields(isolated_db: Path):
     """Input Pydantic models must reject unknown extra keys rather than persisting them."""
-    with TestClient(app) as c:
+    with TestClient(app, base_url="https://testserver") as c:
         _with_csrf(c)
         assert c.put("/api/session/learn-position", json={"scope": "ALL", "evilExtra": 1}).status_code == 422
         assert c.post(
@@ -1073,7 +1077,7 @@ def test_unknown_question_ids_and_custom_questions_rejected(isolated_db: Path):
     real_qid = str(real_q["id"])
     real_correct = str(real_q["correct_option_id"])
 
-    with TestClient(app) as c:
+    with TestClient(app, base_url="https://testserver") as c:
         _with_csrf(c)
         r_learn = c.post(
             "/api/session/learn-answer",
@@ -1129,13 +1133,17 @@ def test_unknown_question_ids_and_custom_questions_rejected(isolated_db: Path):
         tampered_q = dict(real_q)
         tampered_q["correct_option_id"] = "TAMPERED"
         tampered_q["extraInjectedField"] = "evil"
+        issue_exam_record(c, "active-tamper-1", [real_q["id"]])
         r_active_ok = c.put(
             "/api/session/active-exam",
-            json={"active_exam": {"scope": "ALL", "questions": [tampered_q]}},
+            json={"active_exam": {"examId": "active-tamper-1", "scope": "ALL", "questions": [tampered_q]}},
         )
         assert r_active_ok.status_code == 200
         stored_q = r_active_ok.json()["active_exam"]["questions"][0]
-        assert str(stored_q["correct_option_id"]) == real_correct
+        # Active exam is stored and returned without the answer key or explanation.
+        assert "correct_option_id" not in stored_q
+        assert "explanation" not in stored_q
+        assert str(stored_q["id"]) == str(real_q["id"])
         assert "extraInjectedField" not in stored_q
 
         # Session must still have 0 answered/history/mistakes/bookmarks from rejected calls
@@ -1156,7 +1164,7 @@ def test_oversized_and_overlength_payloads_rejected(isolated_db: Path):
     """Enforce body-size limits (413) and collection max_length bounds (422) across session endpoints."""
     real_q = load_questions_data()[0]
 
-    with TestClient(app) as c:
+    with TestClient(app, base_url="https://testserver") as c:
         _with_csrf(c)
         # > 256 KB on /exams/complete -> 413
         assert c.post(
@@ -1204,7 +1212,7 @@ def test_malformed_types_in_import_return_422_not_500(isolated_db: Path):
         {"active_exam": {"currentIndex": -1}},
         {"active_exam": {"durationSeconds": 0}},
     ]
-    with TestClient(app) as c:
+    with TestClient(app, base_url="https://testserver") as c:
         _with_csrf(c)
         for payload in malformed_payloads:
             resp = c.post("/api/session/import", json=payload)
@@ -1282,12 +1290,12 @@ def test_session_cookie_jti_logout_revocation_and_replay_rejected(
     for var in ("ALLOWED_EMAILS", "ADMIN_EMAILS", "ALLOW_ALL_GOOGLE_ACCOUNTS", "AUTH_REQUIRED", "SESSION_TTL_SECONDS"):
         monkeypatch.delenv(var, raising=False)
 
-    assert auth.DEFAULT_SESSION_TTL_SECONDS == 7 * 24 * 3600
-    assert auth.get_session_ttl_seconds() == 7 * 24 * 3600
+    assert auth.DEFAULT_SESSION_TTL_SECONDS == 24 * 3600
+    assert auth.get_session_ttl_seconds() == 24 * 3600
     monkeypatch.setenv("SESSION_TTL_SECONDS", "3600")
     assert auth.get_session_ttl_seconds() == 3600
 
-    with TestClient(app) as c:
+    with TestClient(app, base_url="https://testserver") as c:
         captured_cookie = _oauth_login_in_sec_test(
             c,
             monkeypatch,
@@ -1327,7 +1335,7 @@ def test_session_cookie_jti_logout_revocation_and_replay_rejected(
             assert revoked_at is not None
 
     # Replaying the captured cookie from an attacker client MUST fail
-    with TestClient(app) as attacker:
+    with TestClient(app, base_url="https://testserver") as attacker:
         attacker.cookies.set(auth.SESSION_COOKIE_NAME, captured_cookie)
         assert attacker.get("/api/session").status_code == 401
         assert attacker.post("/api/session/learn-answer", json={"questionId": "1", "selectedOption": "A"}).status_code == 401
@@ -1356,7 +1364,7 @@ def test_removed_allowed_email_immediately_invalidates_active_session(
         monkeypatch.delenv(var, raising=False)
     monkeypatch.setenv("ALLOWED_EMAILS", "alice@example.com,bob@example.com")
 
-    with TestClient(app) as alice_client:
+    with TestClient(app, base_url="https://testserver") as alice_client:
         _oauth_login_in_sec_test(
             alice_client,
             monkeypatch,
@@ -1388,7 +1396,7 @@ def test_expired_auth_sessions_rejected_and_pruned_and_deleted_on_user_removal(
         monkeypatch.delenv(var, raising=False)
     monkeypatch.setenv("ADMIN_EMAILS", "admin@example.com")
 
-    with TestClient(app) as user_client, TestClient(app) as admin_client:
+    with TestClient(app, base_url="https://testserver") as user_client, TestClient(app, base_url="https://testserver") as admin_client:
         user_cookie = _oauth_login_in_sec_test(
             user_client,
             monkeypatch,
@@ -1406,7 +1414,7 @@ def test_expired_auth_sessions_rejected_and_pruned_and_deleted_on_user_removal(
             expires_at=now_ts - 10,
             created_at=now_ts - 100,
         )
-        with TestClient(app) as stale_client:
+        with TestClient(app, base_url="https://testserver") as stale_client:
             stale_client.cookies.set(auth.SESSION_COOKIE_NAME, expired_token)
             assert stale_client.get("/api/session").status_code == 401
 
@@ -1452,7 +1460,7 @@ def test_question_bank_and_exam_endpoints_require_auth_by_default(
     for var in ("ALLOWED_EMAILS", "ADMIN_EMAILS", "ALLOW_ALL_GOOGLE_ACCOUNTS", "AUTH_REQUIRED"):
         monkeypatch.delenv(var, raising=False)
 
-    with TestClient(app) as c:
+    with TestClient(app, base_url="https://testserver") as c:
         for gated_path in (
             "/api/categories",
             "/api/questions",
@@ -1486,7 +1494,7 @@ def test_question_bank_and_exam_endpoints_require_auth_by_default(
 
 def test_openapi_docs_disabled_by_default_and_enabled_via_env(isolated_db: Path):
     """/docs, /redoc, and /openapi.json must return 404 by default unless ENABLE_DOCS=true."""
-    with TestClient(app) as c:
+    with TestClient(app, base_url="https://testserver") as c:
         for path in ("/docs", "/redoc", "/openapi.json"):
             resp = c.get(path)
             assert resp.status_code == 404, f"Expected 404 on {path} when ENABLE_DOCS is unset, got {resp.status_code}"
@@ -1729,7 +1737,7 @@ def test_csrf_token_required_and_cookies_issued(
     monkeypatch.setenv("ADMIN_EMAILS", "admin@example.com")
 
     # 1) Logout enforces CSRF token even without active session cookie (403)
-    with TestClient(app) as c_logout:
+    with TestClient(app, base_url="https://testserver") as c_logout:
         me_resp = c_logout.get("/api/auth/me")
         assert me_resp.status_code == 200
         csrf_hdr = me_resp.headers.get("set-cookie", "")
@@ -1744,7 +1752,7 @@ def test_csrf_token_required_and_cookies_issued(
         assert ok_logout.status_code == 200
 
     # 2) Authenticated user + Admin mutations require matching X-CSRF-Token (403)
-    with TestClient(app) as user_c, TestClient(app) as admin_c:
+    with TestClient(app, base_url="https://testserver") as user_c, TestClient(app, base_url="https://testserver") as admin_c:
         _oauth_login_in_sec_test(
             user_c, monkeypatch, sub="csrf-u1", email="csrfu1@example.com", name="CSRF User"
         )
@@ -1796,7 +1804,7 @@ def test_csrf_token_required_and_cookies_issued(
 
     # 3) Explicit guest mode (AUTH_REQUIRED=false) also enforces X-CSRF-Token
     monkeypatch.setenv("AUTH_REQUIRED", "false")
-    with TestClient(app) as guest_c:
+    with TestClient(app, base_url="https://testserver") as guest_c:
         guest_c.get("/api/auth/me")
         guest_csrf = guest_c.cookies.get(auth.CSRF_COOKIE_NAME)
         assert guest_c.put("/api/session/theme", json={"theme": "light"}).status_code == 403
@@ -1815,7 +1823,7 @@ def test_fetch_metadata_origin_referer_and_content_type_enforced(
         monkeypatch.delenv(var, raising=False)
     monkeypatch.setenv("ADMIN_EMAILS", "admin@example.com")
 
-    with TestClient(app) as c:
+    with TestClient(app, base_url="https://testserver") as c:
         _oauth_login_in_sec_test(
             c, monkeypatch, sub="sec-csrf-adm", email="admin@example.com", name="Admin"
         )
@@ -1839,7 +1847,7 @@ def test_fetch_metadata_origin_referer_and_content_type_enforced(
         for bad_origin in (
             "https://evil.example.com",
             "http://sub.testserver",
-            "https://testserver",
+            "http://testserver",
             "http://testserver:8443",
             "null",
         ):
@@ -1852,7 +1860,7 @@ def test_fetch_metadata_origin_referer_and_content_type_enforced(
 
         assert c.post(
             "/api/session/mistakes/1",
-            headers={"Origin": "http://testserver"},
+            headers={"Origin": "https://testserver"},
         ).status_code == 200
 
         r_bad_ref = c.post(
@@ -1968,7 +1976,7 @@ def test_rate_limiting_enforced_with_retry_after_and_memory_bounds(
         assert len(bounded._buckets) <= 5
 
     # 2) /api/auth/google/login -> 20/min limit, 21st returns 429 + Retry-After
-    with TestClient(app) as c:
+    with TestClient(app, base_url="https://testserver") as c:
         for i in range(20):
             r = c.get("/api/auth/google/login", follow_redirects=False)
             assert r.status_code == 302, f"Auth request #{i+1} unexpectedly returned {r.status_code}"
@@ -1998,7 +2006,7 @@ def test_spoofed_x_forwarded_for_cannot_bypass_rate_limit(
         monkeypatch.delenv(var, raising=False)
 
     # 1) Default (TRUST_PROXY_HEADERS=false): rotating X-Forwarded-For still hits 429 on 21st request
-    with TestClient(app) as c:
+    with TestClient(app, base_url="https://testserver") as c:
         for i in range(20):
             r = c.get(
                 "/api/auth/google/login",
@@ -2095,13 +2103,13 @@ def test_security_audit_logging_events_and_no_secret_leakage(
         )
 
     with caplog.at_level(logging.INFO, logger="elektryk.security"):
-        with TestClient(app) as anon_c:
+        with TestClient(app, base_url="https://testserver") as anon_c:
             assert anon_c.get("/api/session").status_code == 401
             assert _mock_oauth_flow(anon_c, sub="bad", email="x@example.com", bad_state=True).headers["location"] == "/?auth_error=invalid_state"
             assert _mock_oauth_flow(anon_c, sub="intr", email="intruder@example.com").headers["location"] == "/?auth_error=email_not_allowed"
             assert _mock_oauth_flow(anon_c, sub="unv", email="student@example.com", email_verified=False).headers["location"] == "/?auth_error=email_not_verified"
 
-        with TestClient(app) as stu_c, TestClient(app) as adm_c:
+        with TestClient(app, base_url="https://testserver") as stu_c, TestClient(app, base_url="https://testserver") as adm_c:
             assert _mock_oauth_flow(stu_c, sub="stu1", email="student@example.com").status_code == 302
             stu_c.headers[auth.CSRF_HEADER_NAME] = stu_c.cookies.get(auth.CSRF_COOKIE_NAME)
             assert stu_c.get("/api/admin/users").status_code == 403
@@ -2122,7 +2130,7 @@ def test_security_audit_logging_events_and_no_secret_leakage(
             assert adm_c.delete("/api/admin/users/google:stu1").status_code == 200
             assert adm_c.post("/api/auth/logout").status_code == 200
 
-        with TestClient(app) as demo_c:
+        with TestClient(app, base_url="https://testserver") as demo_c:
             for _ in range(31):
                 demo_c.get("/api/demo?count=3")
 
@@ -2262,10 +2270,12 @@ def test_requirements_files_use_exact_pins_and_no_windows_runtime_leaks():
     """All entries in requirements.txt and requirements-dev.txt must use exact '==' pins with clean Linux compatibility."""
     for req_file in ("requirements.txt", "requirements-dev.txt"):
         lines = Path(req_file).read_text(encoding="utf-8").splitlines()
+        # Hash-pinned files: package lines start at column 0; indented lines are
+        # "--hash=" continuations and "#" lines are comments.
         pkgs = [
-            ln.strip()
+            ln.strip().rstrip("\\").strip()
             for ln in lines
-            if ln.strip() and not ln.strip().startswith("#") and not ln.strip().startswith("-r ")
+            if ln.strip() and not ln[0].isspace() and not ln.startswith("#") and not ln.startswith("-r ")
         ]
         assert len(pkgs) > 0, f"{req_file} must declare pinned packages"
         for pkg_spec in pkgs:
@@ -2275,9 +2285,15 @@ def test_requirements_files_use_exact_pins_and_no_windows_runtime_leaks():
                 assert bad_op not in spec_part, f"Broad range '{bad_op}' forbidden in {req_file}: {pkg_spec}"
             assert not re.search(r"(?<![=!<>])[<>](?!=)", spec_part), f"Range op forbidden in {req_file}: {pkg_spec}"
 
-    runtime_txt = Path("requirements.txt").read_text(encoding="utf-8").lower()
+    # Platform markers such as "sys_platform != 'win32'" are allowed (uvloop is Linux/macOS only);
+    # what must not appear is a Windows-only package in the runtime pin list.
+    runtime_names = {
+        re.split(r"[=; ]", ln, maxsplit=1)[0].strip().lower()
+        for ln in Path("requirements.txt").read_text(encoding="utf-8").splitlines()
+        if ln and not ln[0].isspace() and not ln.startswith("#") and not ln.startswith("-r ")
+    }
     for win_pkg in ("colorama", "pywin32", "win32"):
-        assert win_pkg not in runtime_txt, f"Windows-only dependency '{win_pkg}' must not appear in runtime requirements.txt"
+        assert win_pkg not in runtime_names, f"Windows-only dependency '{win_pkg}' must not appear in runtime requirements.txt"
 
     pip_chk = subprocess.run(
         [sys.executable, "-m", "pip", "check"],
@@ -2518,7 +2534,7 @@ def test_no_config_env_path_or_validation_schema_leakage(
     monkeypatch.setenv("ALLOWED_EMAILS", "user@example.com")
     monkeypatch.setenv("SESSION_SECRET", "test-session-secret-32-chars-minimum!!")
 
-    with TestClient(app) as regular_c:
+    with TestClient(app, base_url="https://testserver") as regular_c:
         _oauth_login_in_sec_test(
             regular_c,
             monkeypatch,
@@ -2641,7 +2657,7 @@ def test_avatar_url_sanitization_backend_and_oauth_flow(
             )
 
     monkeypatch.setattr(auth.httpx, "AsyncClient", _EvilAvatarClient)
-    with TestClient(app) as c:
+    with TestClient(app, base_url="https://testserver") as c:
         login_r = c.get("/api/auth/google/login", follow_redirects=False)
         assert login_r.status_code == 302
         state = parse_qs(urlparse(login_r.headers["location"]).query)["state"][0]
@@ -2825,7 +2841,7 @@ def test_admin_rbac_enforced_with_csrf_and_404_for_missing_targets(
     monkeypatch.setenv("ADMIN_EMAILS", "admin@example.com")
     monkeypatch.setenv("SESSION_SECRET", "test-session-secret-32-chars-minimum!!")
 
-    with TestClient(app) as regular_c, TestClient(app) as admin_c:
+    with TestClient(app, base_url="https://testserver") as regular_c, TestClient(app, base_url="https://testserver") as admin_c:
         _oauth_login_in_sec_test(
             regular_c, monkeypatch, sub="rbac-reg", email="regular@example.com", name="Regular"
         )
@@ -2854,7 +2870,7 @@ def test_security_headers_no_store_and_all_static_assets_served(
     monkeypatch.setenv("ADMIN_EMAILS", "admin@example.com")
     monkeypatch.setenv("SESSION_SECRET", "test-session-secret-32-chars-minimum!!")
 
-    with TestClient(app) as admin_c:
+    with TestClient(app, base_url="https://testserver") as admin_c:
         _oauth_login_in_sec_test(
             admin_c, monkeypatch, sub="hdr-adm", email="admin@example.com", name="Hdr Admin"
         )
@@ -2900,3 +2916,22 @@ def test_demo_endpoint_count_bounds_validation():
         r = client.get(f"/api/demo?count={bad_count}")
         assert r.status_code == 422, f"Expected 422 for /api/demo?count={bad_count}, got {r.status_code}"
         assert r.json() == {"detail": "Nieprawidłowe dane żądania."}
+
+
+def test_requirements_entries_are_hash_pinned_for_require_hashes_installs():
+    """Every pinned package in requirements*.txt must carry sha256 hashes (installs use --require-hashes)."""
+    for req_file in ("requirements.txt", "requirements-dev.txt"):
+        lines = Path(req_file).read_text(encoding="utf-8").splitlines()
+        entries = []
+        current = None
+        for ln in lines:
+            if not ln.strip() or ln.startswith("#") or ln.startswith("-r "):
+                continue
+            if not ln[0].isspace():
+                current = {"spec": ln, "hashes": 0}
+                entries.append(current)
+            elif ln.strip().startswith("--hash=sha256:") and current is not None:
+                current["hashes"] += 1
+        assert entries, f"{req_file} must declare pinned packages"
+        for entry in entries:
+            assert entry["hashes"] >= 1, f"Missing --hash entries in {req_file}: {entry['spec']}"

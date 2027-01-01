@@ -112,6 +112,23 @@ def _ensure_schema_and_wal(conn: sqlite3.Connection, db_path: Path) -> None:
     conn.execute(
         "CREATE INDEX IF NOT EXISTS idx_auth_sessions_expires_at ON auth_sessions(expires_at);"
     )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS issued_exams (
+            session_id TEXT NOT NULL,
+            exam_id TEXT NOT NULL,
+            scope TEXT NOT NULL,
+            question_ids TEXT NOT NULL,
+            duration_seconds INTEGER NOT NULL,
+            issued_at INTEGER NOT NULL,
+            completed_at INTEGER,
+            PRIMARY KEY (session_id, exam_id)
+        );
+        """
+    )
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_issued_exams_issued_at ON issued_exams(issued_at);"
+    )
     _initialized_db_paths.add(str(db_path.resolve()))
 
 
@@ -170,6 +187,16 @@ def _read_conn() -> Iterator[sqlite3.Connection]:
             conn.close()
 
 
+def _restrict_db_file_permissions(db_path: Path) -> None:
+    """Sets the SQLite database file to owner-only read/write (0600); skipped on Windows, errors ignored."""
+    if os.name == "nt":
+        return
+    try:
+        os.chmod(db_path, 0o600)
+    except OSError:
+        pass
+
+
 def init_db() -> None:
     """Initializes the SQLite database (WAL mode, schema) and ensures the default session row exists."""
     db_path = get_db_path()
@@ -177,6 +204,7 @@ def init_db() -> None:
         _initialized_db_paths.discard(str(db_path.resolve()))
     with _write_tx() as conn:
         _ensure_default_row(conn)
+    _restrict_db_file_permissions(db_path)
 
 
 def _ensure_default_row(conn: sqlite3.Connection, session_id: str = DEFAULT_SESSION_ID) -> sqlite3.Row:
@@ -747,6 +775,24 @@ def revoke_auth_session(jti_hash: str) -> bool:
         return cur.rowcount > 0
 
 
+def revoke_all_auth_sessions_for_user(user_id: str) -> int:
+    """Revokes every still-active server-side session of one user (logout on all devices)."""
+    clean_uid = str(user_id or "").strip()
+    if not clean_uid:
+        return 0
+    now_ts = int(time.time())
+    with _write_tx() as conn:
+        cur = conn.execute(
+            """
+            UPDATE auth_sessions
+            SET revoked_at = ?
+            WHERE user_id = ? AND revoked_at IS NULL
+            """,
+            (now_ts, clean_uid),
+        )
+        return int(cur.rowcount or 0)
+
+
 def prune_expired_auth_sessions() -> int:
     """Deletes expired server-side auth session records and returns the removed row count."""
     now_ts = int(time.time())
@@ -817,6 +863,7 @@ def delete_user_and_session(user_id: str) -> bool:
             return False
         conn.execute("DELETE FROM auth_sessions WHERE user_id = ?", (clean_id,))
         conn.execute("DELETE FROM session_state WHERE session_id = ?", (clean_id,))
+        conn.execute("DELETE FROM issued_exams WHERE session_id = ?", (clean_id,))
         conn.execute("DELETE FROM users WHERE user_id = ?", (clean_id,))
         return True
 
@@ -859,6 +906,9 @@ def update_learn_position(
         return _save_state(conn, state, session_id)
 
 
+LEARN_REPEAT_WINDOW_SECONDS = 60
+
+
 def record_learn_answer(
     question_id: str,
     selected_option: str,
@@ -866,12 +916,23 @@ def record_learn_answer(
     category: Optional[str] = None,
     session_id: str = DEFAULT_SESSION_ID,
 ) -> Dict[str, Any]:
-    """Records an answer in learn mode, updating answeredMap, stats, and mistakes if wrong."""
+    """Records an answer in learn mode, updating answeredMap, stats, and mistakes if wrong.
+
+    An identical repeat (same question, same option) inside LEARN_REPEAT_WINDOW_SECONDS is not counted again.
+    """
     now = utc_now_iso()
     qid_str = str(question_id)
     with _write_tx() as conn:
         row = _ensure_default_row(conn, session_id)
         state = _row_to_session_dict(row)
+
+        previous = state["learn_state"]["answeredMap"].get(qid_str)
+        if isinstance(previous, dict) and str(previous.get("selectedOption")) == str(selected_option):
+            prev_dt = _parse_iso_utc(previous.get("updatedAt"))
+            now_dt = datetime.now(timezone.utc)
+            if prev_dt is not None and 0 <= (now_dt - prev_dt).total_seconds() <= LEARN_REPEAT_WINDOW_SECONDS:
+                state["learn_state"]["currentQuestionId"] = qid_str
+                return _save_state(conn, state, session_id)
 
         # Update learn_state.answeredMap
         state["learn_state"]["answeredMap"][qid_str] = {
@@ -971,6 +1032,93 @@ def set_active_exam(
         return _save_state(conn, state, session_id)
 
 
+class IssuedExamNotFound(LookupError):
+    """The exam id was never issued by the server for this session."""
+
+
+class IssuedExamAlreadyCompleted(RuntimeError):
+    """The server-issued exam was already completed once."""
+
+
+ISSUED_EXAM_RETENTION_SECONDS = 7 * 24 * 3600
+
+
+def issue_exam(
+    session_id: str,
+    exam_id: str,
+    scope: str,
+    question_ids: List[str],
+    duration_seconds: int,
+    issued_at: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Records an exam generated by the server (the only exams the API will accept later)."""
+    now_ts = int(time.time()) if issued_at is None else int(issued_at)
+    with _write_tx() as conn:
+        conn.execute("DELETE FROM issued_exams WHERE issued_at < ?", (now_ts - ISSUED_EXAM_RETENTION_SECONDS,))
+        conn.execute(
+            """
+            INSERT INTO issued_exams (session_id, exam_id, scope, question_ids, duration_seconds, issued_at, completed_at)
+            VALUES (?, ?, ?, ?, ?, ?, NULL)
+            """,
+            (
+                str(session_id),
+                str(exam_id),
+                str(scope),
+                json.dumps([str(q) for q in question_ids], ensure_ascii=False),
+                int(duration_seconds),
+                now_ts,
+            ),
+        )
+    return {"exam_id": str(exam_id), "issued_at": now_ts}
+
+
+def get_issued_exam(session_id: str, exam_id: str) -> Optional[Dict[str, Any]]:
+    """Returns the server record of an issued exam for one session, or None."""
+    with _read_conn() as conn:
+        row = conn.execute(
+            """
+            SELECT exam_id, scope, question_ids, duration_seconds, issued_at, completed_at
+            FROM issued_exams WHERE session_id = ? AND exam_id = ?
+            """,
+            (str(session_id), str(exam_id)),
+        ).fetchone()
+    if row is None:
+        return None
+    return {
+        "exam_id": row["exam_id"],
+        "scope": row["scope"],
+        "question_ids": _safe_json_loads(row["question_ids"], []),
+        "duration_seconds": int(row["duration_seconds"]),
+        "issued_at": int(row["issued_at"]),
+        "completed_at": row["completed_at"],
+    }
+
+
+def complete_issued_exam(
+    exam_id: str,
+    history_entry: Dict[str, Any],
+    question_outcomes: List[Dict[str, Any]],
+    passed: bool,
+    known_question_ids: Optional[Set[str]] = None,
+    session_id: str = DEFAULT_SESSION_ID,
+) -> Dict[str, Any]:
+    """Claims an issued exam exactly once and finalizes it in the same transaction."""
+    with _write_tx() as conn:
+        row = conn.execute(
+            "SELECT completed_at FROM issued_exams WHERE session_id = ? AND exam_id = ?",
+            (str(session_id), str(exam_id)),
+        ).fetchone()
+        if row is None:
+            raise IssuedExamNotFound(exam_id)
+        if row["completed_at"] is not None:
+            raise IssuedExamAlreadyCompleted(exam_id)
+        conn.execute(
+            "UPDATE issued_exams SET completed_at = ? WHERE session_id = ? AND exam_id = ?",
+            (int(time.time()), str(session_id), str(exam_id)),
+        )
+        return _complete_exam_in_tx(conn, history_entry, question_outcomes, passed, known_question_ids, session_id)
+
+
 def complete_exam(
     history_entry: Dict[str, Any],
     question_outcomes: List[Dict[str, Any]],
@@ -979,42 +1127,53 @@ def complete_exam(
     session_id: str = DEFAULT_SESSION_ID,
 ) -> Dict[str, Any]:
     """Finalizes an exam: stores compact entry in exam_history, updates stats & mistakes, clears active_exam."""
+    with _write_tx() as conn:
+        return _complete_exam_in_tx(conn, history_entry, question_outcomes, passed, known_question_ids, session_id)
+
+
+def _complete_exam_in_tx(
+    conn: sqlite3.Connection,
+    history_entry: Dict[str, Any],
+    question_outcomes: List[Dict[str, Any]],
+    passed: bool,
+    known_question_ids: Optional[Set[str]],
+    session_id: str,
+) -> Dict[str, Any]:
     now = utc_now_iso()
     compact_entry = _compact_history_entry(history_entry, known_question_ids=known_question_ids)
 
-    with _write_tx() as conn:
-        row = _ensure_default_row(conn, session_id)
-        state = _row_to_session_dict(row)
+    row = _ensure_default_row(conn, session_id)
+    state = _row_to_session_dict(row)
 
-        # Update stats & mistakes per question
-        stats = state["stats"]
-        stats["examsAttempted"] += 1
-        if passed:
-            stats["examsPassed"] += 1
+    # Update stats & mistakes per question
+    stats = state["stats"]
+    stats["examsAttempted"] += 1
+    if passed:
+        stats["examsPassed"] += 1
 
-        for item in question_outcomes:
-            qid_str = str(item["id"])
-            is_correct = bool(item["is_correct"])
-            cat = item.get("category")
+    for item in question_outcomes:
+        qid_str = str(item["id"])
+        is_correct = bool(item["is_correct"])
+        cat = item.get("category")
 
-            stats["totalAnswered"] += 1
+        stats["totalAnswered"] += 1
+        if is_correct:
+            stats["totalCorrect"] += 1
+
+        if cat:
+            cat_entry = stats["categories"].setdefault(cat, {"answered": 0, "correct": 0})
+            cat_entry["answered"] += 1
             if is_correct:
-                stats["totalCorrect"] += 1
+                cat_entry["correct"] += 1
 
-            if cat:
-                cat_entry = stats["categories"].setdefault(cat, {"answered": 0, "correct": 0})
-                cat_entry["answered"] += 1
-                if is_correct:
-                    cat_entry["correct"] += 1
+        if not is_correct:
+            _record_mistake_entry(state["mistakes"], qid_str, now)
 
-            if not is_correct:
-                _record_mistake_entry(state["mistakes"], qid_str, now)
+    # Prepend compact entry to exam_history (capped at MAX_EXAM_HISTORY)
+    state["exam_history"] = [compact_entry, *state["exam_history"]][:MAX_EXAM_HISTORY]
+    state["active_exam"] = None
 
-        # Prepend compact entry to exam_history (capped at MAX_EXAM_HISTORY)
-        state["exam_history"] = [compact_entry, *state["exam_history"]][:MAX_EXAM_HISTORY]
-        state["active_exam"] = None
-
-        return _save_state(conn, state, session_id)
+    return _save_state(conn, state, session_id)
 
 
 def reset_stats(

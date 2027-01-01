@@ -25,7 +25,8 @@ import {
   renderExamStartScreenView,
   renderExamGridView,
   renderExamQuestionView,
-  renderExamResultsView
+  renderExamResultsView,
+  renderExamSubmitPendingView
 } from './js/views/exam.js';
 import { renderReviewListView } from './js/views/review.js';
 import { filterKnowledgeQuestions, renderKnowledgeView } from './js/views/knowledge.js';
@@ -186,6 +187,8 @@ const app = {
     questions: [],
     currentIndex: 0,
     answers: {},
+    pending: {},
+    answerError: null,
     loading: false,
     error: null
   },
@@ -421,7 +424,26 @@ const app = {
       showToast('Nie udało się wylogować z serwera. Spróbuj ponownie.', 'error');
       return;
     }
+    await this.finishLogout('Wylogowano pomyślnie');
+  },
 
+  logoutAll() {
+    this.showConfirmModal({
+      title: 'Wylogować ze wszystkich urządzeń?',
+      message: 'Sesja zostanie zakończona tutaj i na każdym innym urządzeniu, na którym jesteś zalogowany.',
+      confirmLabel: 'Tak, wyloguj wszędzie',
+      onConfirm: async () => {
+        const ok = this.sessionApi ? await this.sessionApi.logoutAll() : false;
+        if (!ok) {
+          showToast('Nie udało się wylogować ze wszystkich urządzeń. Spróbuj ponownie.', 'error');
+          return;
+        }
+        await this.finishLogout('Wylogowano ze wszystkich urządzeń');
+      }
+    });
+  },
+
+  async finishLogout(message) {
     // Clear user-specific local cache and memory so subsequent users do not inherit prior session data
     this.clearUserClientState();
 
@@ -429,7 +451,7 @@ const app = {
     this.applyAuthMe(me);
     this.renderAuthHeaderUI();
     this.showLoginScreen(null);
-    showToast('Wylogowano pomyślnie', 'info');
+    showToast(message, 'info');
   },
 
   resetInMemorySession() {
@@ -1370,6 +1392,7 @@ const app = {
       const scope = selectedScopeEl ? selectedScopeEl.value : 'ALL';
 
       let examQuestions = [];
+      let serverExamId = null;
       try {
         const res = await fetch(`/api/exam?scope=${encodeURIComponent(scope)}`, {
           credentials: 'same-origin'
@@ -1381,21 +1404,29 @@ const app = {
         if (res.ok) {
           const data = await res.json();
           examQuestions = data.questions || [];
+          serverExamId = data.examId || null;
         } else {
           throw new Error(`HTTP ${res.status}`);
         }
       } catch (e) {
-        console.warn('Fallback to local balanced generation for exam', e);
-        examQuestions = this.generateLocalExam(scope, 15);
+        // No fallback to the locally cached bank: it contains answer keys.
+        console.warn('Could not load exam from server', e);
+        showToast('Nie udało się pobrać egzaminu z serwera. Spróbuj ponownie.', 'error');
+        return;
       }
 
       if (examQuestions.length === 0) {
         showToast('Brak pytań do wygenerowania egzaminu!', 'error');
         return;
       }
+      if (!serverExamId) {
+        // The server issues the exam id and start time; without it the exam cannot be saved or graded.
+        showToast('Serwer nie wydał egzaminu. Spróbuj ponownie.', 'error');
+        return;
+      }
 
       this.sessionApi.bumpExamGeneration();
-      this.examState.examId = 'exam-' + Date.now();
+      this.examState.examId = serverExamId;
       this.examState.scope = scope;
       this.examState.status = 'running';
       this.examState.questions = examQuestions;
@@ -1420,38 +1451,6 @@ const app = {
     } finally {
       this.isStartingExam = false;
     }
-  },
-
-  generateLocalExam(scope, count = 15) {
-    let pool = this.allQuestions;
-    if (scope !== 'ALL') {
-      pool = pool.filter(q => q.scope === scope || q.scope === 'ALL');
-    }
-
-    const catMap = {};
-    pool.forEach(q => {
-      if (!catMap[q.category]) catMap[q.category] = [];
-      catMap[q.category].push(q);
-    });
-
-    const categories = Object.keys(catMap);
-    const selected = [];
-    let catIdx = 0;
-
-    const shuffledPool = {};
-    categories.forEach(c => {
-      shuffledPool[c] = [...catMap[c]].sort(() => 0.5 - Math.random());
-    });
-
-    while (selected.length < count && selected.length < pool.length) {
-      const cat = categories[catIdx % categories.length];
-      if (shuffledPool[cat] && shuffledPool[cat].length > 0) {
-        selected.push(shuffledPool[cat].pop());
-      }
-      catIdx++;
-    }
-
-    return selected;
   },
 
   updateExamTimerDisplay() {
@@ -1618,77 +1617,84 @@ const app = {
 
     this.examState.status = 'completed';
     this.examState.finishedAt = new Date().toISOString();
-
-    const { examId, scope, questions, userAnswers, durationSeconds, remainingSeconds, startedAt, finishedAt } = this.examState;
-    const cleanAnswers = sanitizeUserAnswers(userAnswers);
-    const timeSpentSeconds = Math.max(0, (Number(durationSeconds) || 1200) - Math.max(0, Number(remainingSeconds) || 0));
-
-    let score = 0;
-    const mistakesThisExam = [];
-
-    questions.forEach(q => {
-      const userChoice = cleanAnswers[String(q.id)];
-      const isCorrect = userChoice !== undefined && userChoice !== null && String(userChoice) === String(q.correct_option_id);
-      if (isCorrect) {
-        score += 1;
-      } else {
-        mistakesThisExam.push(q);
-        const existing = this.sessionState.mistakes[String(q.id)] || { count: 0, date: finishedAt };
-        this.sessionState.mistakes[String(q.id)] = {
-          count: (Number(existing.count) || 0) + 1,
-          date: finishedAt,
-          mastered: false
-        };
-      }
-      this.applyLocalAnswerStats(q, isCorrect);
-    });
-
-    const total = questions.length;
-    const percent = total > 0 ? Math.round((score / total) * 100) : 0;
-    const passed = percent >= 80;
-
-    this.sessionState.stats.examsAttempted = (Number(this.sessionState.stats.examsAttempted) || 0) + 1;
-    if (passed) {
-      this.sessionState.stats.examsPassed = (Number(this.sessionState.stats.examsPassed) || 0) + 1;
-    }
-    this.sessionState.active_exam = null;
-
-    this.examState.score = score;
-    this.examState.passed = passed;
-    this.examState.mistakes = mistakesThisExam;
-
-    this.mirrorSessionToLocalCache();
-    this.updateReviewBadges();
+    // Grading happens on the server. The client keeps the answers and sends them; it never scores locally.
+    this.examState.submitPayload = this.buildExamSubmitPayload();
 
     document.getElementById('exam-screen-running').classList.add('hidden');
     document.getElementById('exam-screen-results').classList.remove('hidden');
-
-    renderExamResultsView(this.examState, { score, total, percent, passed, timeSpentSeconds });
+    renderExamSubmitPendingView(this.examState, null);
     window.scrollTo({ top: 0, behavior: 'smooth' });
 
-    this.examState.completeSyncOk = null;
-    const completePromise = this.sessionApi.completeExam({
+    await this.submitExamToServer();
+  },
+
+  buildExamSubmitPayload() {
+    const { examId, scope, questions, userAnswers, durationSeconds, remainingSeconds, startedAt, finishedAt } = this.examState;
+    const remaining = Math.max(0, Number(remainingSeconds) || 0);
+    const timeSpentSeconds = Math.max(0, (Number(durationSeconds) || 1200) - remaining);
+    return {
       examId,
       scope,
       questions,
-      userAnswers: cleanAnswers,
+      userAnswers: sanitizeUserAnswers(userAnswers),
       durationSeconds,
-      remainingSeconds: Math.max(0, Number(remainingSeconds) || 0),
+      remainingSeconds: remaining,
       timeSpentSeconds,
       startedAt,
       finishedAt
-    });
+    };
+  },
+
+  async submitExamToServer() {
+    const payload = this.examState.submitPayload;
+    if (!payload) return;
+
+    this.examState.completeSyncOk = null;
+    const completePromise = this.sessionApi.completeExam(payload);
     this.examState.completePromise = completePromise;
     const updated = await completePromise;
     if (this.examState.completePromise === completePromise) {
       this.examState.completePromise = null;
     }
-    if (updated) {
-      this.examState.completeSyncOk = true;
-      this.applyServerSession(updated);
-    } else {
+
+    const result = updated && updated.exam_result;
+    if (!result || !Array.isArray(result.questions)) {
+      // Network or server error: keep the answers so the user can retry.
       this.examState.completeSyncOk = false;
+      renderExamSubmitPendingView(
+        this.examState,
+        'Nie udało się zapisać wyniku egzaminu. Twoje odpowiedzi są zachowane — spróbuj ponownie.'
+      );
+      showToast('Nie udało się zsynchronizować wyników egzaminu z serwerem. Spróbuj ponownie.', 'error');
+      return;
     }
+
+    // The server's graded result is the only source of score, pass state, mistakes and answer key.
+    const outcomeById = new Map((result.outcomes || []).map(o => [String(o.id), Boolean(o.is_correct)]));
+    this.examState.completeSyncOk = true;
+    this.examState.submitPayload = null;
+    this.examState.questions = result.questions;
+    this.examState.userAnswers = result.userAnswers || {};
+    this.examState.score = Number(result.score) || 0;
+    this.examState.passed = Boolean(result.passed);
+    this.examState.mistakes = result.questions.filter(q => !outcomeById.get(String(q.id)));
+
+    this.applyServerSession(updated);
+    this.updateReviewBadges();
+
+    renderExamResultsView(this.examState, {
+      score: this.examState.score,
+      total: Number(result.total) || result.questions.length,
+      percent: Number(result.percent) || 0,
+      passed: this.examState.passed,
+      timeSpentSeconds: Number(result.timeSpentSeconds) || 0
+    });
+  },
+
+  async retryExamSubmit() {
+    if (this.examState.status !== 'completed' || !this.examState.submitPayload) return;
+    renderExamSubmitPendingView(this.examState, null);
+    await this.submitExamToServer();
   },
 
   async addExamErrorsToReview() {
@@ -1969,6 +1975,8 @@ const app = {
     this.demoState.error = null;
     this.demoState.currentIndex = 0;
     this.demoState.answers = {};
+    this.demoState.pending = {};
+    this.demoState.answerError = null;
     renderDemoView(this.demoState, this.authState.google_enabled);
 
     try {
@@ -1987,19 +1995,48 @@ const app = {
     }
   },
 
-  selectDemoOption(optionId) {
+  async selectDemoOption(optionId) {
     const q = this.demoState.questions[this.demoState.currentIndex];
     if (!q) return;
     const qid = String(q.id);
-    if (this.demoState.answers[qid]) return;
+    if (this.demoState.answers[qid] || this.demoState.pending[qid]) return;
 
-    const isCorrect = String(optionId) === String(q.correct_option_id);
+    this.demoState.pending[qid] = true;
+    this.demoState.answerError = null;
+
+    let data = null;
+    try {
+      const resp = await fetch('/api/demo/check', {
+        method: 'POST',
+        credentials: 'same-origin',
+        cache: 'no-store',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question_id: q.id, option_id: String(optionId) })
+      });
+      if (resp.ok) {
+        data = await resp.json();
+      }
+    } catch (e) {
+      console.warn('Demo answer check failed', e);
+    }
+    delete this.demoState.pending[qid];
+
+    if (!data || typeof data.correct !== 'boolean') {
+      this.demoState.answerError = 'Nie udało się sprawdzić odpowiedzi. Spróbuj ponownie.';
+      renderDemoView(this.demoState, this.authState.google_enabled);
+      return;
+    }
+
     this.demoState.answers[qid] = {
       selectedOption: String(optionId),
-      isCorrect
+      isCorrect: data.correct,
+      reveal: {
+        correct_option_id: data.correct_option_id,
+        explanation: data.explanation || null
+      }
     };
 
-    if (isCorrect) {
+    if (data.correct) {
       soundfx.playSuccess();
     } else {
       soundfx.playError();
@@ -2227,7 +2264,7 @@ const app = {
       const countsEl = document.getElementById('app-questions-count-modal');
       if (countsEl && Number.isFinite(Number(health?.question_count))) {
         const qCount = Number(health.question_count);
-        const cCount = Number(health.categories_count) || 7;
+        const cCount = Number(health.categories_count) || 9;
         const qWord = qCount === 1
           ? 'pytanie'
           : (qCount % 10 >= 2 && qCount % 10 <= 4 && (qCount % 100 < 10 || qCount % 100 >= 20) ? 'pytania' : 'pytań');
@@ -2345,6 +2382,9 @@ const app = {
         case 'logout':
           this.logout();
           break;
+        case 'logout-all':
+          this.logoutAll();
+          break;
         case 'scroll-to-demo':
           this.scrollToDemo();
           break;
@@ -2416,6 +2456,9 @@ const app = {
           break;
         case 'finish-exam-now':
           this.finishExamNow();
+          break;
+        case 'retry-exam-submit':
+          this.retryExamSubmit();
           break;
         case 'jump-exam-question':
           this.jumpToExamQuestion(Number(target.getAttribute('data-idx')));

@@ -23,6 +23,41 @@ class Question(BaseModel):
     explanation: Optional[Union[Explanation, Dict[str, Any], str]] = None
 
 
+class PublicQuestion(BaseModel):
+    """Question as served to exam and anonymous demo clients. Deliberately has no answer key or explanation."""
+
+    id: Union[str, int]
+    category: str
+    scope: str
+    question: str
+    options: List[Union[Option, Dict[str, Any], str]]
+
+
+class DemoCheckRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    question_id: Union[str, StrictInt] = Field(
+        validation_alias=AliasChoices("question_id", "questionId"),
+    )
+    option_id: Union[str, StrictInt] = Field(
+        validation_alias=AliasChoices("option_id", "optionId"),
+    )
+
+    @field_validator("question_id", "option_id")
+    @classmethod
+    def validate_ids(cls, v: Union[str, int]) -> str:
+        s = str(v).strip()
+        if not (1 <= len(s) <= 64):
+            raise ValueError("Identyfikator musi mieć od 1 do 64 znaków.")
+        return s
+
+
+class DemoCheckResponse(BaseModel):
+    correct: bool
+    correct_option_id: Union[str, int]
+    explanation: Optional[Union[Explanation, Dict[str, Any], str]] = None
+
+
 class HealthResponse(BaseModel):
     status: str = "ok"
     question_count: int
@@ -37,18 +72,19 @@ class CategoryInfo(BaseModel):
 
 
 class ExamResponse(BaseModel):
+    examId: Optional[str] = None
     scope: str
     total: int
     duration_minutes: int = 20
     passing_score_percent: int = 80
-    questions: List[Question]
+    questions: List[PublicQuestion]
 
 
 class DemoResponse(BaseModel):
     total: int
     total_bank_questions: int
     total_categories: int
-    questions: List[Question]
+    questions: List[PublicQuestion]
 
 
 # --- Session Persistence Models ---
@@ -70,6 +106,8 @@ class SessionStateResponse(BaseModel):
     updated_at: str
     bookmarked: Optional[bool] = None
     imported: Optional[bool] = None
+    # Only set by POST /api/session/exams/complete: graded results including the answer key.
+    exam_result: Optional[Dict[str, Any]] = None
 
 
 class LearnPositionUpdate(BaseModel):

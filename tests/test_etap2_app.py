@@ -411,6 +411,16 @@ app.sessionApi = {
       stats: { totalAnswered: 1, totalCorrect: 0, examsAttempted: 1, examsPassed: 0, categories: {} },
       learn_state: { scope: 'ALL', category: 'ALL', currentIndex: 0, currentQuestionId: null, answeredMap: {} },
       exam_history: [],
+      exam_result: {
+        score: 0,
+        total: 1,
+        percent: 0,
+        passed: false,
+        timeSpentSeconds: 200,
+        userAnswers: { '101': 'B' },
+        outcomes: [{ id: '101', is_correct: false }],
+        questions: [qWrong],
+      },
     };
   },
 };

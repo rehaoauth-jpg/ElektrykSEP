@@ -134,13 +134,13 @@ def test_readme_env_table_test_count_and_auth_gated_api():
 
 
 def test_env_example_documents_session_ttl_and_rate_limit_consistently():
-    """#23: .env.example documents SESSION_TTL_SECONDS=604800 and RATE_LIMIT_ENABLED=true alongside secret options."""
+    """#23: .env.example documents SESSION_TTL_SECONDS=86400 and RATE_LIMIT_ENABLED=true alongside secret options."""
     env_txt = Path(".env.example").read_text(encoding="utf-8")
     for expected in (
         "SESSION_SECRET=",
         "SESSION_SECRET_FILE=",
         "REQUIRE_SESSION_SECRET=false",
-        "SESSION_TTL_SECONDS=604800",
+        "SESSION_TTL_SECONDS=86400",
         "RATE_LIMIT_ENABLED=true",
         "ENABLE_DOCS=false",
         "ALLOW_ALL_GOOGLE_ACCOUNTS=true",
@@ -148,3 +148,19 @@ def test_env_example_documents_session_ttl_and_rate_limit_consistently():
         "FORWARDED_ALLOW_IPS=127.0.0.1",
     ):
         assert expected in env_txt, f".env.example missing {expected}"
+
+
+def test_run_scripts_upgrade_pip_and_setuptools_before_requirements():
+    """run_app.sh and run_app.bat must upgrade pip>=26.2 and setuptools>=84.1.0 before installing requirements.txt."""
+    upgrade_cmd = 'python -m pip install --quiet --upgrade "pip>=26.2" "setuptools>=84.1.0"'
+    req_cmd = "python -m pip install --quiet --require-hashes -r requirements.txt"
+
+    sh_txt = Path("run_app.sh").read_text(encoding="utf-8")
+    assert upgrade_cmd in sh_txt
+    assert req_cmd in sh_txt
+    assert sh_txt.index(upgrade_cmd) < sh_txt.index(req_cmd)
+
+    bat_txt = Path("run_app.bat").read_text(encoding="utf-8")
+    assert upgrade_cmd in bat_txt
+    assert req_cmd in bat_txt
+    assert bat_txt.index(upgrade_cmd) < bat_txt.index(req_cmd)

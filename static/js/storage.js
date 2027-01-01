@@ -348,6 +348,28 @@ export function createSessionApi({ onSyncStatusChange, onUnauthorized } = {}) {
       }
     },
 
+    async logoutAll() {
+      try {
+        let res = await fetch('/api/auth/logout-all', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: buildMutationHeaders({}, false)
+        });
+        if (res.status === 403) {
+          await api.getAuthMe();
+          res = await fetch('/api/auth/logout-all', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: buildMutationHeaders({}, false)
+          });
+        }
+        return Boolean(res && res.ok);
+      } catch (e) {
+        console.warn('Logout-all request failed:', e);
+        return false;
+      }
+    },
+
     async getAdminUsers() {
       const res = await fetch('/api/admin/users', {
         method: 'GET',

@@ -100,7 +100,12 @@ export function renderDemoView(demoState, googleEnabled) {
   };
   const scopeLabel = q.scope === 'ALL' ? 'E + D (Komplet)' : (q.scope === 'E' ? 'Stanowisko E' : 'Stanowisko D');
 
-  const optionsHtml = renderQuestionOptionsHtml(q, {
+  // The answer key exists on the client only for questions the visitor has already answered (from /api/demo/check).
+  const qView = attempt && attempt.reveal
+    ? { ...q, correct_option_id: attempt.reveal.correct_option_id, explanation: attempt.reveal.explanation }
+    : q;
+
+  const optionsHtml = renderQuestionOptionsHtml(qView, {
     action: 'select-demo-option',
     selectedOption: attempt ? attempt.selectedOption : null,
     showFeedback: Boolean(attempt),
@@ -109,7 +114,11 @@ export function renderDemoView(demoState, googleEnabled) {
   });
 
   const explanationHtml = attempt
-    ? renderQuestionExplanationHtml(q, attempt.selectedOption)
+    ? renderQuestionExplanationHtml(qView, attempt.selectedOption)
+    : '';
+
+  const answerErrorHtml = demoState.answerError
+    ? `<p class="text-xs font-semibold text-rose-600 dark:text-rose-400">${escapeHtml(demoState.answerError)}</p>`
     : '';
 
   container.innerHTML = `
@@ -135,6 +144,8 @@ export function renderDemoView(demoState, googleEnabled) {
       <div class="space-y-2.5">
         ${optionsHtml}
       </div>
+
+      ${answerErrorHtml}
 
       ${explanationHtml}
     </div>

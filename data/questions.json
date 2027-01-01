@@ -56,7 +56,7 @@
     "explanation": {
       "simple_explanation": "Podstawową zasadą ratownictwa jest zapewnienie bezpieczeństwa ratownikowi. Dotknięcie poszkodowanego znajdującego się pod napięciem spowoduje porażenie ratownika. Pierwszym krokiem jest natychmiastowe odłączenie napięcia.",
       "why_others_wrong": "Podejście i dotknięcie poszkodowanego (A, B) przed wyłączeniem napięcia grozi śmiertelnym porażeniem ratownika; woda (D) jest przewodnikiem prądu i drastycznie pogłębi skutki porażenia.",
-      "legal_norm": "Rozporządzenie ME z dnia 28 sierpnia 2019 r. w sprawie BHP przy urządzeniach energetycznych (Dz.U. 2019 poz. 1830) § 12 oraz zasady pierwszej pomocy SEP."
+      "legal_norm": "Wytyczne resuscytacji (ERC/PRC) oraz zasady pierwszej pomocy SEP."
     }
   },
   {
@@ -135,7 +135,7 @@
       },
       {
         "id": "C",
-        "text": "Schładzać miejsce oparzenia czystą, chłodną wodą przez co najmniej 10-15 minut, a następnie założyć jałowy opatrunek hydrożelowy lub suchy jałowy gazik bez uciskania"
+        "text": "Schładzać miejsce oparzenia czystą, chłodną wodą przez co najmniej 20 minut, następnie założyć jałowy opatrunek bez uciskania i wezwać pomoc medyczną"
       },
       {
         "id": "D",
@@ -144,9 +144,9 @@
     ],
     "correct_option_id": "C",
     "explanation": {
-      "simple_explanation": "Podstawą zaopatrzenia oparzenia termicznego jest schłodzenie tkanek letnią lub chłodną wodą (15-20°C) przez minimum 10-15 minut, co zapobiega pogłębianiu się martwicy. Następnie ranę zabezpiecza się jałowym opatrunkiem hydrożelowym. Pęcherzy nie wolno przekłuwać.",
+      "simple_explanation": "Oparzenie schładza się chłodną (nie lodowatą) wodą przez co najmniej 20 minut, co ogranicza pogłębianie się uszkodzenia. Potem zakłada się jałowy opatrunek. Pęcherzy nie wolno przekłuwać. Przy oparzeniu łukiem elektrycznym potrzebna jest ocena lekarska.",
       "why_others_wrong": "Przekłuwanie pęcherzy i stosowanie tłuszczu (B) wprowadza zakażenia bakteryjne i zatrzymuje ciepło w ranie; spirytus i ucisk (D) potęgują ból i niszczą odsłonięte tkanki; lód bezpośrednio na ranę (A) wywołuje odmrożenia i martwicę komórek.",
-      "legal_norm": "Wytyczne ERC dotyczące pierwszej pomocy oraz standardy medycyny ratunkowej i BHP SEP."
+      "legal_norm": "Wytyczne resuscytacji PRC/ERC 2021 (pierwsza pomoc w oparzeniach)."
     }
   },
   {
@@ -206,7 +206,7 @@
     "explanation": {
       "simple_explanation": "Brak napięcia sprawdza się dwubiegunowym wskaźnikiem napięcia zgodnym z PN-EN 61243-3. Bezwzględnym wymogiem procedury jest weryfikacja wskaźnika na znanym źródle napięcia tuż przed badaniem oraz tuż po badaniu, aby wykluczyć usterkę samego miernika.",
       "why_others_wrong": "Neonówki jednobiegunowe wkrętakowe (C) są zawodne i niedopuszczone do celów BHP w pracach zawodowych; dotykanie ręką (A) to skrajna bezmyślność grożąca śmiercią; próby zwarciowe wkrętakiem (B) generują wybuchowy łuk elektryczny niszczący rozdzielnicę i raniący montera.",
-      "legal_norm": "Rozporządzenie ME z dnia 28 sierpnia 2019 r. (Dz.U. 2019 poz. 1830) § 15 oraz PN-EN 61243-3:2015."
+      "legal_norm": "Rozporządzenie ME z dnia 28 sierpnia 2019 r. w sprawie BHP przy urządzeniach energetycznych (t.j. Dz.U. 2021 poz. 1210) § 25 ust. 1 pkt 3 oraz PN-EN 61243-3."
     }
   },
   {
@@ -221,7 +221,7 @@
       },
       {
         "id": "B",
-        "text": "Co 6 miesięcy (chyba że producent w instrukcji fabrycznej określił inny termin) oraz każdorazowo po podejrzeniu uszkodzenia"
+        "text": "Nie rzadziej niż co 6 miesięcy (częściej, jeśli tak określa producent) oraz po każdym podejrzeniu uszkodzenia"
       },
       {
         "id": "C",
@@ -234,7 +234,7 @@
     ],
     "correct_option_id": "B",
     "explanation": {
-      "simple_explanation": "Zgodnie z instrukcjami stosowania sprzętu ochronnego i normą PN-EN 60903, rękawice elektroizolacyjne podlegają okresowym próbom elektrycznym w laboratorium co 6 miesięcy (lub zgodnie z DTR producenta), a przed każdym użyciem próbie ciśnieniowej na szczelność (zwijanie).",
+      "simple_explanation": "Rękawice elektroizolacyjne podlegają okresowym badaniom elektrycznym w odstępach nie dłuższych niż 6 miesięcy; producent może określić termin krótszy. Przed użyciem należy je obejrzeć i sprawdzić szczelność.",
       "why_others_wrong": "Termin 5 lat (C) dotyczy świadectw kwalifikacyjnych, nie sprzętu dielektrycznego; brak badań (D) doprowadziłby do używania rękawic z mikropęknięciami; termin jednoroczny (A) jest niezgodny z przepisami dla rękawic ochronnych.",
       "legal_norm": "PN-EN 60903:2006 Prace pod napięciem - Rękawice z materiału izolacyjnego oraz Ramowa Instrukcja Eksploatacji Sprzętu Ochronnego SEP."
     }
@@ -273,30 +273,30 @@
     "id": 10,
     "category": "BHP i Pierwsza Pomoc",
     "scope": "D",
-    "question": "Kto w zakładzie pracy ustala szczegółowy wykaz prac wykonywanych przy urządzeniach elektroenergetycznych na polecenie pisemne, polecenie ustne oraz bez polecenia?",
+    "question": "Kto zgodnie z § 27 ust. 3 rozporządzenia o BHP przy urządzeniach energetycznych ustala i aktualizuje szczegółowy wykaz prac wymagających polecenia pisemnego?",
     "options": [
       {
         "id": "A",
-        "text": "Państwowa Inspekcja Pracy podczas corocznej kontroli zakładu"
+        "text": "Państwowa Inspekcja Pracy podczas okresowej kontroli zakładu pracy"
       },
       {
         "id": "B",
-        "text": "Prezes Urzędu Regulacji Energetyki w drodze ogólnokrajowego rozporządzenia"
+        "text": "Prezes Urzędu Regulacji Energetyki w drodze ogólnokrajowego wykazu"
       },
       {
         "id": "C",
-        "text": "Prowadzący eksploatację (pracodawca lub wyznaczona przez niego osoba dozoru D) w porozumieniu ze służbą BHP"
+        "text": "Pracodawca organizujący prace przy urządzeniach energetycznych"
       },
       {
         "id": "D",
-        "text": "Dowolny pracownik wykonujący prace na stanowisku Eksploatacji (E) tuż przed rozpoczęciem prac"
+        "text": "Każdy pracownik na stanowisku eksploatacji tuż przed rozpoczęciem pracy"
       }
     ],
     "correct_option_id": "C",
     "explanation": {
-      "simple_explanation": "Zgodnie z § 27 Rozporządzenia Ministra Energii z dnia 28 sierpnia 2019 r., to Prowadzący eksploatację ustala i aktualizuje wykaz prac wykonywanych na polecenie pisemne, polecenie ustne oraz wykaz prac dozwolonych bez polecenia na podstawie instrukcji eksploatacji.",
-      "why_others_wrong": "Pracownik eksploatacji E (D) nie ma uprawnień decyzyjnych do stanowienia procedur organizacyjnych zakładu; PIP (A) i URE (B) są organami kontrolno-regulacyjnymi, a nie podmiotami ustalającymi wewnętrzne wykazy technologiczne zakładu.",
-      "legal_norm": "Rozporządzenie Ministra Energii z dnia 28 sierpnia 2019 r. w sprawie BHP przy urządzeniach energetycznych (Dz.U. 2019 poz. 1830) § 27 i § 28."
+      "simple_explanation": "Zgodnie z § 27 ust. 3 to pracodawca ustala i aktualizuje szczegółowy wykaz prac o szczególnym zagrożeniu, które wykonuje się na polecenie pisemne. Czynności dozwolone bez polecenia pisemnego określa § 29.",
+      "why_others_wrong": "PIP i URE są organami kontrolnymi i regulacyjnymi, nie układają zakładowych wykazów prac. Pracownik wykonujący pracę nie ustala sam, czy wymaga ona polecenia.",
+      "legal_norm": "Rozporządzenie ME z dnia 28 sierpnia 2019 r. w sprawie BHP przy urządzeniach energetycznych (t.j. Dz.U. 2021 poz. 1210) § 27 ust. 3 i § 29."
     }
   },
   {
@@ -1374,7 +1374,7 @@
     ],
     "correct_option_id": "C",
     "explanation": {
-      "simple_explanation": "Filtry wejściowe EMC zasilaczy impulsowych odprowadzają do przewodu PE prąd o wartości ok. 0,5–1,5 mA na każde urządzenie. Przy podłączeniu kilkunastu komputerów do jednego RCD 30 mA suma tych prądów przekracza próg zadziałania (ok. 20 mA), powodując niepożądane wyzwolenie.",
+      "simple_explanation": "Filtry wejściowe EMC zasilaczy impulsowych odprowadzają do przewodu PE prąd o wartości ok. 0,5–1,5 mA na każde urządzenie. Przy podłączeniu kilkunastu komputerów do jednego RCD 30 mA suma tych prądów może osiągnąć dolny próg zadziałania (od 15 mA, czyli 0,5 IΔn), powodując niepożądane wyzwolenie.",
       "why_others_wrong": "Wysoka rezystancja izolacji (B) świadczy o bardzo dobrym stanie izolacji, a nie o upływie; większy przekrój N (D) jest wręcz korzystny przy wyższych harmonicznych; spadek napięcia do 215 V (A) mieści się w tolerancji sieci i nie wyzwala RCD.",
       "legal_norm": "PN-EN 61140:2016 oraz Poradnik Inżyniera Elektryka SEP."
     }
@@ -1616,7 +1616,7 @@
     "explanation": {
       "simple_explanation": "Prawo Budowlane (art. 62 ust. 1 pkt 2) nakłada na właściciela lub zarządcę obiektu budowlanego obowiązek przeprowadzania okresowej kontroli stanu technicznego instalacji elektrycznej i piorunochronnej co najmniej raz na 5 lat.",
       "why_others_wrong": "Raz w roku (C) dotyczy obiektów szczególnych (narażonych na czynniki szkodliwe); 10 lat (A) i tylko po awarii (B) są niezgodne z polskim prawem budowlanym.",
-      "legal_norm": "Ustawa z dnia 7 lipca 1994 r. – Prawo budowlane (Dz.U. 2023 poz. 682 z późn. zm.) art. 62 ust. 1 pkt 2."
+      "legal_norm": "Ustawa z dnia 7 lipca 1994 r. – Prawo budowlane (t.j. Dz.U. 2026 poz. 524 z późn. zm.) art. 62 ust. 1 pkt 2."
     }
   },
   {
@@ -1856,7 +1856,7 @@
     "explanation": {
       "simple_explanation": "Poleceniodawca to osoba posiadająca kwalifikacje grupy D, wyznaczona przez prowadzącego eksploatację do decydowania o konieczności, zakresie i warunkach bezpiecznego wykonania prac na urządzeniach energetycznych oraz wystawiająca polecenie pisemne.",
       "why_others_wrong": "Kierujący zespołem tylko z uprawnieniami E (D) nie może wydawać poleceń pisemnych; pracownik służby BHP bez kwalifikacji G1 (A) pełni funkcję doradczo-kontrolną, a nie techniczno-ruchową; dyspozytor bez upoważnienia prowadzącego eksploatację (B) nie ma statusu poleceniodawcy.",
-      "legal_norm": "Rozporządzenie ME z dnia 28 sierpnia 2019 r. (t.j. Dz.U. 2021 poz. 1210) § 2 pkt 5."
+      "legal_norm": "Rozporządzenie ME z dnia 28 sierpnia 2019 r. (t.j. Dz.U. 2021 poz. 1210) § 2 pkt 8."
     }
   },
   {
@@ -1915,8 +1915,8 @@
     "correct_option_id": "A",
     "explanation": {
       "simple_explanation": "Prace stwarzające możliwość wystąpienia szczególnego zagrożenia dla zdrowia lub życia ludzkiego muszą być bezwzględnie wykonywane na podstawie polecenia pisemnego. Polecenie pisemne precyzyjnie definiuje zakres, miejsce, środki techniczne i organizacyjne.",
-      "why_others_wrong": "Forma ustna (B) jest dopuszczalna tylko dla rutynowych prac niewymagających szczególnych rygorów; wpis po fakcie (C) oraz całkowity brak polecenia (D) naruszają przepisy § 26–28 rozporządzenia BHP.",
-      "legal_norm": "Rozporządzenie ME z dnia 28 sierpnia 2019 r. (t.j. Dz.U. 2021 poz. 1210) § 26 i § 27."
+      "why_others_wrong": "Forma ustna (B) nie spełnia wymogu pisemnego polecenia dla takich prac; wpis po fakcie (C) oraz całkowity brak polecenia (D) naruszają przepisy § 27–28 rozporządzenia BHP.",
+      "legal_norm": "Rozporządzenie ME z dnia 28 sierpnia 2019 r. (t.j. Dz.U. 2021 poz. 1210) § 27 ust. 1."
     }
   },
   {
@@ -1983,7 +1983,7 @@
     "id": 67,
     "category": "Specyfika dla Dozoru (D)",
     "scope": "D",
-    "question": "Co zgodnie z § 5 Rozporządzenia ME z 2019 r. musi zawierać instrukcja eksploatacji urządzeń energetycznych opracowywana w przedsiębiorstwie?",
+    "question": "Co zgodnie z § 4 ust. 1 Rozporządzenia ME z 2019 r. musi zawierać instrukcja eksploatacji urządzeń energetycznych opracowywana w przedsiębiorstwie?",
     "options": [
       {
         "id": "A",
@@ -2006,7 +2006,7 @@
     "explanation": {
       "simple_explanation": "Instrukcja eksploatacji jest podstawowym dokumentem technicznym określającym zasady bezpiecznego użytkowania urządzeń. Musi zawierać opis instalacji, zasady sterowania, łączeń, procedury BHP, ppoż. oraz wytyczne postępowania w stanach awaryjnych.",
       "why_others_wrong": "Sama karta DTR pojedynczego aparatu (D), archiwum protokołów z fakturami (B) czy deklaracje CE (C) nie zastępują kompletnej instrukcji eksploatacji obejmującej procedury ruchowe, łączeniowe, BHP i postępowania awaryjnego całego układu urządzeń.",
-      "legal_norm": "Rozporządzenie ME z dnia 28 sierpnia 2019 r. (t.j. Dz.U. 2021 poz. 1210) § 5."
+      "legal_norm": "Rozporządzenie ME z dnia 28 sierpnia 2019 r. (t.j. Dz.U. 2021 poz. 1210) § 4 ust. 1."
     }
   },
   {
@@ -2066,7 +2066,7 @@
     "explanation": {
       "simple_explanation": "W pracach w warunkach szczególnego zagrożenia (np. w komorach kablowych, wykopach, ciasnych przestrzeniach metalowych) zespół musi liczyć co najmniej 2 osoby. Jedna osoba wykonuje pracę, a druga (asekurująca) czuwa z zewnątrz nad bezpieczeństwem i jest gotowa do natychmiastowego udzielenia pomocy.",
       "why_others_wrong": "Praca w pojedynkę w takich warunkach (A) jest zakazana przez BHP; wymaganie pięciu osób (C) jest nieuzasadnione organizacyjnie; dowolność (D) to łamanie przepisów bezpieczeństwa.",
-      "legal_norm": "Rozporządzenie ME z dnia 28 sierpnia 2019 r. (Dz.U. 2019 poz. 1830) § 24."
+      "legal_norm": "Rozporządzenie ME z dnia 28 sierpnia 2019 r. w sprawie BHP przy urządzeniach energetycznych (t.j. Dz.U. 2021 poz. 1210) § 2 pkt 12 i § 27 ust. 4."
     }
   },
   {
@@ -2145,7 +2145,7 @@
       },
       {
         "id": "C",
-        "text": "Odpowiedzialność karna z art. 220 Kodeksu Karnego – kara grzywny, ograniczenia wolności albo pozbawienia wolności do lat 3"
+        "text": "Odpowiedzialność karna z art. 220 § 1 Kodeksu karnego – kara pozbawienia wolności do lat 3"
       },
       {
         "id": "D",
@@ -2156,7 +2156,7 @@
     "explanation": {
       "simple_explanation": "Zgodnie z art. 220 § 1 Kodeksu Karnego: 'Kto, będąc odpowiedzialny za bezpieczeństwo i higienę pracy, nie dopełnia wynikającego stąd obowiązku i przez to naraża pracownika na bezpośrednie niebezpieczeństwo utraty życia albo ciężkiego uszczerbku na zdrowiu, podlega karze pozbawienia wolności do lat 3'.",
       "why_others_wrong": "Ograniczenie konsekwencji do kary porządkowej z Kodeksu pracy (D), wykroczenia mandatowego (A) lub wyłącznie odpowiedzialności cywilnej (B) nie wyłącza odpowiedzialności karnej z art. 220 KK za narażenie pracownika na bezpośrednie niebezpieczeństwo utraty życia.",
-      "legal_norm": "Ustawa z dnia 6 czerwca 1997 r. – Kodeks Karny (Dz.U. 2024 poz. 17) art. 220."
+      "legal_norm": "Ustawa z dnia 6 czerwca 1997 r. – Kodeks karny, art. 220 § 1."
     }
   },
   {
@@ -2396,7 +2396,7 @@
     "explanation": {
       "simple_explanation": "Przeciwpożarowy Wyłącznik Prądu ma za zadanie odciąć zasilanie urządzeń użytkowych (aby strażacy mogli bezpiecznie gasić budynek wodą), ale MUSI zachować ciągłość zasilania urządzeń przeciwpożarowych ratujących życie (oddymianie, pompy tryskaczy, oświetlenie ewakuacyjne).",
       "why_others_wrong": "Gniazda, serwery (D), oświetlenie ogólne (A) oraz klimatyzacja (C) muszą zostać bezwzględnie odłączone przez PWP.",
-      "legal_norm": "Rozporządzenie Ministra Spraw Wewnętrznych i Administracji z dnia 7 czerwca 2010 r. w sprawie ochrony przeciwpożarowej budynków (Dz.U. 2010 nr 109 poz. 719) § 18."
+      "legal_norm": "Rozporządzenie MFiG z 20 listopada 2026 r. w sprawie warunków technicznych (Dz.U. 2026 poz. 1579) § 187 ust. 3."
     }
   },
   {
@@ -2415,7 +2415,7 @@
       },
       {
         "id": "C",
-        "text": "W pobliżu głównego wejścia do budynku lub w złączu zasilającym, w miejscu łatwo dostępnym dla ekip ratowniczych, odpowiednio oznakowany tabliczką informacyjną"
+        "text": "Przy wejściu do budynku lub strefy pożarowej, w miejscu dostępu ekip ratowniczych, odpowiednio oznakowany"
       },
       {
         "id": "D",
@@ -2424,9 +2424,9 @@
     ],
     "correct_option_id": "C",
     "explanation": {
-      "simple_explanation": "Przycisk PWP (wyzwalacz) musi być zlokalizowany w pobliżu głównego wejścia do budynku lub w pobliżu złącza zasilającego, w miejscu widocznym, dobrze oświetlonym, oznakowanym znormalizowaną tablicą bezpieczeństwa i uzgodnionym z rzeczoznawcą ds. zabezpieczeń ppoż.",
+      "simple_explanation": "Urządzenie uruchamiające PWP lokalizuje się w miejscu dostępu dla ekip ratowniczych, przy wejściu do budynku i strefy pożarowej, i odpowiednio oznakowuje. Samo urządzenie wykonawcze umieszcza się w złączu kablowym albo przy wejściu kabli zasilających.",
       "why_others_wrong": "Umieszczenie na najwyższej kondygnacji (B), za zamkniętymi drzwiami rozdzielnicy bez dostępu (D) czy na tyłach kotłowni (A) opóźniłoby lub uniemożliwiło strażakom natychmiastowe odcięcie zasilania przed rozpoczęciem akcji gaśniczej.",
-      "legal_norm": "Warunki Techniczne jakim powinny odpowiadać budynki i ich usytuowanie § 183 ust. 2 oraz PN-EN 60947-3."
+      "legal_norm": "Rozporządzenie MFiG z 20 listopada 2026 r. w sprawie warunków technicznych (Dz.U. 2026 poz. 1579) § 187 ust. 4 i 5."
     }
   },
   {
@@ -2454,9 +2454,9 @@
     ],
     "correct_option_id": "B",
     "explanation": {
-      "simple_explanation": "Zgodnie z § 183 ust. 2 Rozporządzenia Ministra Infrastruktury w sprawie warunków technicznych jakim powinny odpowiadać budynki, PWP jest wymagany w strefach pożarowych o kubaturze ponad 1000 m³ lub zawierających strefy zagrożenia wybuchem.",
-      "why_others_wrong": "Typowy dom jednorodzinny 100 m² (A) nie przekracza progu 1000 m³ kubatury; próg 5000 m³ (C) oraz zawężenie tylko do budynków wysokościowych i garaży (D) są niezgodne z § 183 ust. 2 Warunków Technicznych.",
-      "legal_norm": "Rozporządzenie Ministra Infrastruktury w sprawie warunków technicznych, jakim powinny odpowiadać budynki i ich usytuowanie (Dz.U. 2022 poz. 1225) § 183 ust. 2."
+      "simple_explanation": "PWP stosuje się w strefie pożarowej o kubaturze brutto przekraczającej 1000 m³ lub zawierającej strefę zagrożenia wybuchem, z wyjątkami dla budynków wskazanych w przepisach.",
+      "why_others_wrong": "Typowy dom jednorodzinny 100 m² (A) nie przekracza progu 1000 m³ kubatury; próg 5000 m³ (C) oraz zawężenie tylko do budynków wysokościowych i garaży (D) są niezgodne z § 187 ust. 3 Warunków Technicznych.",
+      "legal_norm": "Rozporządzenie MFiG z 20 listopada 2026 r. w sprawie warunków technicznych (Dz.U. 2026 poz. 1579) § 187 ust. 3. Dla inwestycji objętych przepisami przejściowymi: rozporządzenie z 2002 r. § 183 ust. 2."
     }
   },
   {
@@ -2517,6 +2517,606 @@
       "simple_explanation": "BMS jest mózgiem i podstawowym systemem bezpieczeństwa magazynu energii BESS. Niedopuszczenie do rozbiegu termicznego wymaga ciągłego nadzoru nad parametrami krytycznymi (U, I, T). W razie awarii BMS natychmiast izoluje baterię za pomocą styczników DC.",
       "why_others_wrong": "Konwersja DC/AC (C) oraz kompensacja mocy biernej na przyłączu AC (B) to zadania falownika/inwertera, a nie systemu BMS baterii; zdalne wyłączanie modułów na dachu (A) to funkcja systemu Rapid Shutdown instalacji PV.",
       "legal_norm": "PN-EN IEC 62619:2022 oraz PN-HD 60364-5-55 punkt 551 (Zespoły prądotwórcze niskiego napięcia i magazyny energii)."
+    }
+  },
+  {
+    "id": 85,
+    "category": "Przepisy i kwalifikacje",
+    "scope": "ALL",
+    "question": "Czy pracodawca może zatrudnić przy samodzielnej eksploatacji urządzeń energetycznych osobę, która nie ma świadectwa kwalifikacyjnego?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Nie – zakaz obejmuje samodzielną eksploatację; praca jest możliwa tylko pod nadzorem osoby uprawnionej."
+      },
+      {
+        "id": "B",
+        "text": "Tak, jeżeli pracodawca uzna, że pracownik ma wystarczające doświadczenie praktyczne, potwierdzone wpisem w jego aktach osobowych i szkoleniem."
+      },
+      {
+        "id": "C",
+        "text": "Tak, po uzyskaniu pisemnej zgody inspektora pracy, nawet gdy pracownik nie ma żadnego świadectwa kwalifikacyjnego ani szkolenia."
+      },
+      {
+        "id": "D",
+        "text": "Tak, ale tylko przy czynnościach porządkowych, które nie są wymienione w instrukcji eksploatacji urządzeń i wymagają jedynie nadzoru."
+      }
+    ],
+    "correct_option_id": "A",
+    "explanation": {
+      "simple_explanation": "Prawo energetyczne wymaga, by osoby eksploatujące urządzenia miały kwalifikacje potwierdzone świadectwem, a samodzielnej eksploatacji nie wolno powierzać osobom bez takiego świadectwa.",
+      "why_others_wrong": "Doświadczenie ani zgoda inspektora nie zastępują świadectwa kwalifikacyjnego; czynności porządkowe nie są wyjątkiem od zakazu samodzielnej eksploatacji.",
+      "legal_norm": "Ustawa Prawo energetyczne, art. 54."
+    }
+  },
+  {
+    "id": 86,
+    "category": "Przepisy i kwalifikacje",
+    "scope": "ALL",
+    "question": "W jakiej formie komisje kwalifikacyjne sprawdzają kwalifikacje potrzebne do wykonywania czynności związanych z eksploatacją urządzeń, instalacji lub sieci?",
+    "options": [
+      {
+        "id": "A",
+        "text": "W formie wpisu do dziennika BHP po przeprowadzeniu instruktażu na stanowisku pracy."
+      },
+      {
+        "id": "B",
+        "text": "W formie egzaminu przeprowadzanego przez komisję kwalifikacyjną."
+      },
+      {
+        "id": "C",
+        "text": "W formie pisemnej ankiety, którą kandydat wypełnia w domu i odsyła do zakładu pracy."
+      },
+      {
+        "id": "D",
+        "text": "W formie praktycznego sprawdzenia wyłącznie na stanowisku pracy, bez części teoretycznej."
+      }
+    ],
+    "correct_option_id": "B",
+    "explanation": {
+      "simple_explanation": "Kwalifikacje do eksploatacji sprawdza komisja kwalifikacyjna w formie egzaminu, nie przez wpis czy ankietę u pracodawcy.",
+      "why_others_wrong": "Wpis do dziennika BHP, ankieta domowa i samo sprawdzenie praktyczne nie są formą wskazaną w przepisie.",
+      "legal_norm": "Ustawa Prawo energetyczne, art. 54."
+    }
+  },
+  {
+    "id": 87,
+    "category": "Przepisy i kwalifikacje",
+    "scope": "ALL",
+    "question": "Kto wydaje świadectwo kwalifikacyjne potwierdzające kwalifikacje osób zajmujących się eksploatacją sieci oraz urządzeń i instalacji?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Pracodawca, na podstawie własnego regulaminu BHP zatwierdzonego przez zarząd."
+      },
+      {
+        "id": "B",
+        "text": "Inspektor pracy, po kontroli stanowiska pracy i przeprowadzeniu rozmowy z pracownikiem."
+      },
+      {
+        "id": "C",
+        "text": "Komisja kwalifikacyjna powołana zgodnie z przepisami Prawa energetycznego."
+      },
+      {
+        "id": "D",
+        "text": "Powiatowy inspektor nadzoru budowlanego, po zgłoszeniu zakończenia robót montażowych."
+      }
+    ],
+    "correct_option_id": "C",
+    "explanation": {
+      "simple_explanation": "Świadectwo wydaje komisja kwalifikacyjna, a nie pracodawca ani organ kontrolny.",
+      "why_others_wrong": "Pracodawca, inspektor pracy i nadzór budowlany nie wydają świadectw kwalifikacyjnych według Prawa energetycznego.",
+      "legal_norm": "Ustawa Prawo energetyczne, art. 54."
+    }
+  },
+  {
+    "id": 88,
+    "category": "BHP i Pierwsza Pomoc",
+    "scope": "ALL",
+    "question": "Które trzy sposoby wykonywania prac eksploatacyjnych przy urządzeniach elektroenergetycznych wymienia § 23 ust. 1 rozporządzenia o BHP przy urządzeniach energetycznych?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Wyłącznie przy wyłączonym napięciu, z uziemieniem roboczym i zabezpieczeniem przed ponownym załączeniem."
+      },
+      {
+        "id": "B",
+        "text": "Pod napięciem, z użyciem rękawic klasy 0 oraz w strefie wolnej od urządzeń sterujących."
+      },
+      {
+        "id": "C",
+        "text": "W pobliżu napięcia, na wysokości powyżej 2 m oraz w wykopie z drabiną wyposażoną w zabezpieczenia."
+      },
+      {
+        "id": "D",
+        "text": "Pod napięciem, w pobliżu napięcia oraz przy wyłączonym napięciu."
+      }
+    ],
+    "correct_option_id": "D",
+    "explanation": {
+      "simple_explanation": "Rozporządzenie dopuszcza trzy tryby pracy eksploatacyjnej: pod napięciem, w pobliżu napięcia i przy wyłączonym napięciu.",
+      "why_others_wrong": "Pozostałe warianty łączą tryby z dodatkowymi warunkami lub miejscem, których § 23 ust. 1 nie wymienia jako trybów pracy.",
+      "legal_norm": "Rozporządzenie Ministra Energii z 28.08.2019 r. w sprawie BHP przy urządzeniach energetycznych (Dz.U. 2019 poz. 1830), § 23 ust. 1"
+    }
+  },
+  {
+    "id": 89,
+    "category": "BHP i Pierwsza Pomoc",
+    "scope": "ALL",
+    "question": "Jaki jest minimalny odstęp w powietrzu od nieosłoniętych urządzeń o napięciu 10 kV przy pracy w pobliżu napięcia (tabela w § 23 rozporządzenia o BHP przy urządzeniach energetycznych)?",
+    "options": [
+      {
+        "id": "A",
+        "text": "1150 mm"
+      },
+      {
+        "id": "B",
+        "text": "120 mm"
+      },
+      {
+        "id": "C",
+        "text": "700 mm"
+      },
+      {
+        "id": "D",
+        "text": "2000 mm"
+      }
+    ],
+    "correct_option_id": "A",
+    "explanation": {
+      "simple_explanation": "Dla 10 kV minimalny odstęp przy pracy w pobliżu napięcia wynosi 1150 mm, a przy pracy pod napięciem 120 mm.",
+      "why_others_wrong": "120 mm to odstęp dla pracy pod napięciem, 2000 mm dotyczy 110 kV, a 700 mm nie występuje w tabeli dla 10 kV.",
+      "legal_norm": "Rozporządzenie ME z 28 sierpnia 2019 r. (Dz.U. 2019 poz. 1830) § 23 ust. 3."
+    }
+  },
+  {
+    "id": 90,
+    "category": "BHP i Pierwsza Pomoc",
+    "scope": "ALL",
+    "question": "Co należy zapewnić przy organizowaniu strefy pracy w pobliżu napięcia?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Wyłączenie zasilania wyłącznie w obwodzie sterowniczym, bez odłączania torów prądowych."
+      },
+      {
+        "id": "B",
+        "text": "Nieprzekroczenie minimalnych odstępów od części pod napięciem."
+      },
+      {
+        "id": "C",
+        "text": "Dopuszczenie do pracy jednej osoby bez świadectwa kwalifikacyjnego, pod warunkiem obecności kierownika."
+      },
+      {
+        "id": "D",
+        "text": "Pozostawienie tablic ostrzegawczych bez ogrodzenia, jeżeli strefa jest widoczna z miejsca pracy."
+      }
+    ],
+    "correct_option_id": "B",
+    "explanation": {
+      "simple_explanation": "Przy pracy w pobliżu napięcia strefa musi być tak zorganizowana, by nic z ciała, odzieży ani narzędzi nie zbliżyło się do części czynnych na mniejszą odległość niż minimalny odstęp.",
+      "why_others_wrong": "Wyłączenie tylko obwodu sterowniczego, dopuszczenie osoby bez świadectwa i same tablice bez ogrodzenia nie spełniają wymogu nieprzekraczania odstępów.",
+      "legal_norm": "Rozporządzenie Ministra Energii z 28.08.2019 r. w sprawie BHP przy urządzeniach energetycznych (Dz.U. 2019 poz. 1830), § 23 ust. 6"
+    }
+  },
+  {
+    "id": 91,
+    "category": "Przepisy i kwalifikacje",
+    "scope": "D",
+    "question": "Które dokumenty zgodnie z § 4 ust. 1 pkt 6 rozporządzenia o BHP przy urządzeniach energetycznych określają terminy przeglądów, prób i pomiarów urządzeń?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Polecenie pisemne wydawane na każdą pracę kontrolną wykonywaną przy urządzeniu."
+      },
+      {
+        "id": "B",
+        "text": "Świadectwo kwalifikacyjne osoby dozoru z wpisanym terminem ważności świadectwa."
+      },
+      {
+        "id": "C",
+        "text": "Instrukcja eksploatacji urządzeń energetycznych opracowana przez pracodawcę."
+      },
+      {
+        "id": "D",
+        "text": "Protokół z pomiarów ochronnych sporządzony jednorazowo po odbiorze nowej instalacji."
+      }
+    ],
+    "correct_option_id": "C",
+    "explanation": {
+      "simple_explanation": "Terminy przeglądów, prób i pomiarów są elementem instrukcji eksploatacji, którą pracodawca opracowuje i aktualizuje.",
+      "why_others_wrong": "Polecenie pisemne dotyczy konkretnej pracy, świadectwo dotyczy kwalifikacji osoby, a protokół z odbioru jest jednorazowy, więc żaden z nich nie ustala terminów okresowych.",
+      "legal_norm": "Rozporządzenie Ministra Energii z 28.08.2019 r. w sprawie BHP przy urządzeniach energetycznych (Dz.U. 2019 poz. 1830), § 4 ust. 1 pkt 6 i ust. 2"
+    }
+  },
+  {
+    "id": 92,
+    "category": "Eksploatacja urządzeń",
+    "scope": "ALL",
+    "question": "Jaki co najmniej stopień ochrony IP muszą mieć urządzenia instalowane w strefach 1 i 2 łazienki?",
+    "options": [
+      {
+        "id": "A",
+        "text": "IPX2"
+      },
+      {
+        "id": "B",
+        "text": "IPX0"
+      },
+      {
+        "id": "C",
+        "text": "IP2X"
+      },
+      {
+        "id": "D",
+        "text": "IPX4"
+      }
+    ],
+    "correct_option_id": "D",
+    "explanation": {
+      "simple_explanation": "W strefach 1 i 2 pomieszczenia z wanną lub prysznicem wymaga się co najmniej IPX4, czyli ochrony przed bryzgami wody.",
+      "why_others_wrong": "IPX0 i IP2X nie chronią przed wodą, a IPX2 chroni tylko przed kroplami przy niewielkim odchyleniu obudowy.",
+      "legal_norm": "PN-HD 60364-7-701."
+    }
+  },
+  {
+    "id": 93,
+    "category": "Wyłączniki RCD",
+    "scope": "ALL",
+    "question": "Jaki prąd różnicowy znamionowy IΔn musi mieć ochrona uzupełniająca wszystkich obwodów wprowadzonych do łazienki?",
+    "options": [
+      {
+        "id": "A",
+        "text": "IΔn ≤ 30 mA"
+      },
+      {
+        "id": "B",
+        "text": "IΔn ≤ 300 mA"
+      },
+      {
+        "id": "C",
+        "text": "IΔn ≤ 100 mA"
+      },
+      {
+        "id": "D",
+        "text": "IΔn ≤ 500 mA"
+      }
+    ],
+    "correct_option_id": "A",
+    "explanation": {
+      "simple_explanation": "Obwody łazienkowe chroni się przy dotyku bezpośrednim wyłącznikiem różnicowoprądowym o prądzie znamionowym nieprzekraczającym 30 mA.",
+      "why_others_wrong": "Wartości 100 mA, 300 mA i 500 mA są zbyt duże dla ochrony uzupełniającej w łazience; 500 mA to próg selektywnych RCD przeciwpożarowych.",
+      "legal_norm": "PN-HD 60364-7-701 (łazienki) z ochroną uzupełniającą przy dotyku bezpośrednim"
+    }
+  },
+  {
+    "id": 94,
+    "category": "Eksploatacja urządzeń",
+    "scope": "ALL",
+    "question": "Które gniazdo sieciowe 230 V może być zainstalowane w strefie 2 łazienki?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Gniazdo do pralki z przewodem ochronnym, zasilane przez wyłącznik różnicowoprądowy 30 mA"
+      },
+      {
+        "id": "B",
+        "text": "Wyłącznie zespół zasilający golarkę z transformatorem separacyjnym"
+      },
+      {
+        "id": "C",
+        "text": "Gniazdo do suszarki do włosów w obudowie o stopniu ochrony IP65 z klapką zamykaną po użyciu"
+      },
+      {
+        "id": "D",
+        "text": "Gniazdo ogólnego przeznaczenia 16 A z przewodem ochronnym, zamontowane powyżej 1,2 m"
+      }
+    ],
+    "correct_option_id": "B",
+    "explanation": {
+      "simple_explanation": "W strefie 2 nie instaluje się zwykłych gniazd wtyczkowych. Wyjątkiem jest zespół zasilający golarkę z separacją.",
+      "why_others_wrong": "Wyłącznik RCD, wysokie IP ani wysokość montażu nie dopuszczają zwykłego gniazda w strefie 2.",
+      "legal_norm": "PN-HD 60364-7-701."
+    }
+  },
+  {
+    "id": 95,
+    "category": "Eksploatacja urządzeń",
+    "scope": "ALL",
+    "question": "Jaka jest maksymalna odległość między ogranicznikiem przepięć (SPD) a chronionym urządzeniem, aby ochrona przepięciowa według PN-HD 60364-5-534 była skuteczna?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Nie większa niż 3 m od szyny PE rozdzielnicy."
+      },
+      {
+        "id": "B",
+        "text": "Nie większa niż 25 m od głównego złącza budynku."
+      },
+      {
+        "id": "C",
+        "text": "Nie większa niż 10 m."
+      },
+      {
+        "id": "D",
+        "text": "Nie większa niż 50 m od punktu uziemienia instalacji."
+      }
+    ],
+    "correct_option_id": "C",
+    "explanation": {
+      "simple_explanation": "Ochrona przepięciowa działa skutecznie, gdy SPD jest oddalony od chronionego urządzenia maksymalnie o 10 m.",
+      "why_others_wrong": "Odległości 3 m, 25 m i 50 m nie są progiem skuteczności z normy; powyżej 10 m trzeba stosować dodatkowe ograniczniki.",
+      "legal_norm": "PN-HD 60364-5-534 (ograniczniki przepięć), kryterium odległości"
+    }
+  },
+  {
+    "id": 96,
+    "category": "Eksploatacja urządzeń",
+    "scope": "D",
+    "question": "Gdzie i kiedy zaleca się montaż ogranicznika przepięć typu 1?",
+    "options": [
+      {
+        "id": "A",
+        "text": "W podrozdzielnicy na końcu obwodu, bezpośrednio przed każdym urządzeniem."
+      },
+      {
+        "id": "B",
+        "text": "Przy każdym gnieździe w pomieszczeniach mokrych, niezależnie od instalacji odgromowej."
+      },
+      {
+        "id": "C",
+        "text": "Wyłącznie w stacji transformatorowej SN/nn, bez połączenia z instalacją odgromową."
+      },
+      {
+        "id": "D",
+        "text": "W głównym złączu zasilającym, w obiektach chronionych instalacją odgromową."
+      }
+    ],
+    "correct_option_id": "D",
+    "explanation": {
+      "simple_explanation": "SPD typu 1 jest zalecany w obiektach z instalacją odgromową i montowany w głównym złączu zasilającym.",
+      "why_others_wrong": "Podrozdzielnica, gniazda w pomieszczeniach mokrych i stacja transformatorowa nie są miejscem zalecanym dla typu 1, a ochrona odgromowa jest kryterium wyboru.",
+      "legal_norm": "PN-HD 60364-5-534 / PN-EN 62305-4 (ograniczniki przepięć typu 1 – dobór wg producenta)"
+    }
+  },
+  {
+    "id": 97,
+    "category": "Eksploatacja urządzeń",
+    "scope": "ALL",
+    "question": "W jakich miejscach instalacji montuje się ograniczniki przepięć typu 2?",
+    "options": [
+      {
+        "id": "A",
+        "text": "W rozdzielnicach i podrozdzielnicach, przed urządzeniami wrażliwymi."
+      },
+      {
+        "id": "B",
+        "text": "Wyłącznie w głównym złączu budynku, przy liczniku energii elektrycznej, bez rozdzielnicy."
+      },
+      {
+        "id": "C",
+        "text": "Tylko bezpośrednio w gniazdach wtykowych odbiorników, bez jakiejkolwiek rozdzielnicy."
+      },
+      {
+        "id": "D",
+        "text": "Wyłącznie w przewodach prądu stałego DC modułów fotowoltaicznych zamontowanych na dachu budynku."
+      }
+    ],
+    "correct_option_id": "A",
+    "explanation": {
+      "simple_explanation": "Typ 2 jest systemem ochrony dla całej instalacji nn i montuje się go w rozdzielnicach oraz podrozdzielnicach.",
+      "why_others_wrong": "Sam licznik, gniazdo czy obwód DC modułów nie są miejscem typowego montażu typu 2 w rozdzielnicy.",
+      "legal_norm": "PN-HD 60364-5-534 (ograniczniki przepięć) – zasady montażu typu 2 wg producenta"
+    }
+  },
+  {
+    "id": 98,
+    "category": "Eksploatacja urządzeń",
+    "scope": "ALL",
+    "question": "Gdzie instaluje się ograniczniki przepięć typu 3?",
+    "options": [
+      {
+        "id": "A",
+        "text": "W głównym złączu zasilającym, przed licznikiem energii elektrycznej."
+      },
+      {
+        "id": "B",
+        "text": "Jak najbliżej chronionych urządzeń, zwykle bezpośrednio przed nimi."
+      },
+      {
+        "id": "C",
+        "text": "W rozdzielnicy głównej jako jedyna ochrona całego budynku."
+      },
+      {
+        "id": "D",
+        "text": "Na szynie PE rozdzielnicy budowlanej, bez przewodów przyłączeniowych."
+      }
+    ],
+    "correct_option_id": "B",
+    "explanation": {
+      "simple_explanation": "Typ 3 jest dodatkowym zabezpieczeniem uzupełniającym typ 2 i montuje się go możliwie blisko chronionego odbiornika.",
+      "why_others_wrong": "Główne złącze i rozdzielnica główna to miejsca dla typu 1 lub 2; szyna PE bez przewodów przyłączeniowych nie chroni odbiornika.",
+      "legal_norm": "PN-HD 60364-5-534 (ograniczniki przepięć) – typ 3 wg producenta"
+    }
+  },
+  {
+    "id": 99,
+    "category": "Eksploatacja urządzeń",
+    "scope": "ALL",
+    "question": "Jaka jest zalecana łączna długość przewodów przyłączeniowych ogranicznika przepięć (SPD) w rozdzielnicy?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Nie więcej niż 2 m, łącznie z przewodem uziemiającym."
+      },
+      {
+        "id": "B",
+        "text": "Nie więcej niż 1 m, łącznie z przewodem uziemiającym."
+      },
+      {
+        "id": "C",
+        "text": "Nie więcej niż 0,5 m."
+      },
+      {
+        "id": "D",
+        "text": "Nie więcej niż 5 m, łącznie z przewodem uziemiającym."
+      }
+    ],
+    "correct_option_id": "C",
+    "explanation": {
+      "simple_explanation": "Łączna długość przewodów łączących SPD powinna być możliwie mała, zalecane nie więcej niż 0,5 m, bo każdy dodatkowy odcinek zwiększa napięcie docierające do urządzeń.",
+      "why_others_wrong": "Dłuższe połączenia (1 m, 2 m, 5 m) zwiększają spadek napięcia na indukcyjności przewodów i pogarszają ochronę.",
+      "legal_norm": "PN-HD 60364-5-534 (zalecenie montażowe)."
+    }
+  },
+  {
+    "id": 100,
+    "category": "Wyłączniki RCD",
+    "scope": "ALL",
+    "question": "Jaki maksymalny znamionowy prąd różnicowy powinny mieć wyłączniki RCD chroniące na terenie budowy obwody gniazd wtyczkowych o prądzie do 32 A?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Nie więcej niż 100 mA."
+      },
+      {
+        "id": "B",
+        "text": "Nie więcej niż 300 mA."
+      },
+      {
+        "id": "C",
+        "text": "Nie więcej niż 500 mA."
+      },
+      {
+        "id": "D",
+        "text": "Nie więcej niż 30 mA."
+      }
+    ],
+    "correct_option_id": "D",
+    "explanation": {
+      "simple_explanation": "Gniazda na placu budowy chroni się RCD o prądzie różnicowym nieprzekraczającym 30 mA.",
+      "why_others_wrong": "100 mA i 300 mA są zbyt duże dla gniazd na placu, a 500 mA dotyczy selektywnego RCD zabezpieczającego cały plac, nie gniazda.",
+      "legal_norm": "PN-HD 60364-7-704."
+    }
+  },
+  {
+    "id": 101,
+    "category": "Eksploatacja urządzeń",
+    "scope": "ALL",
+    "question": "Jaki co najmniej stopień ochrony IP muszą mieć sprzęt i osprzęt instalacyjny na placu budowy?",
+    "options": [
+      {
+        "id": "A",
+        "text": "IP44 – co najmniej."
+      },
+      {
+        "id": "B",
+        "text": "IP23 – w suchych wnętrzach."
+      },
+      {
+        "id": "C",
+        "text": "IP30 – w suchych wnętrzach."
+      },
+      {
+        "id": "D",
+        "text": "IP21 – w suchych wnętrzach."
+      }
+    ],
+    "correct_option_id": "A",
+    "explanation": {
+      "simple_explanation": "Sprzęt i osprzęt instalacyjny na placu budowy powinien mieć stopień ochrony co najmniej IP44.",
+      "why_others_wrong": "IP23, IP30 i IP21 nie spełniają minimalnego stopnia ochrony wymaganego dla placu budowy.",
+      "legal_norm": "Wymagania dla instalacji elektrycznej na terenie budowy (stopień ochrony)"
+    }
+  },
+  {
+    "id": 102,
+    "category": "BHP i Pierwsza Pomoc",
+    "scope": "ALL",
+    "question": "Jaka jest pierwsza czynność przy pożarze urządzenia elektrycznego, zanim rozpocznie się gaszenie?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Natychmiastowe polanie palącego się urządzenia wodą z wiadra."
+      },
+      {
+        "id": "B",
+        "text": "Odłączenie instalacji od głównego zasilania."
+      },
+      {
+        "id": "C",
+        "text": "Otwarcie okien i drzwi w celu wietrzenia pomieszczenia przed odłączeniem zasilania."
+      },
+      {
+        "id": "D",
+        "text": "Gaszenie gaśnicą pianową bez wcześniejszego odłączania napięcia."
+      }
+    ],
+    "correct_option_id": "B",
+    "explanation": {
+      "simple_explanation": "Najpierw trzeba odłączyć instalację od zasilania, a dopiero potem gasić pożar.",
+      "why_others_wrong": "Woda i gaśnica pianowa są niebezpieczne przy napięciu, a wietrzenie przed odłączeniem zwiększa dopływ tlenu i nie usuwa zagrożenia.",
+      "legal_norm": "Zasady gaszenia urządzeń elektroenergetycznych (BHP i pierwsza pomoc)"
+    }
+  },
+  {
+    "id": 103,
+    "category": "BHP i Pierwsza Pomoc",
+    "scope": "ALL",
+    "question": "Jakie gaśnice zalicza się przede wszystkim do gaszenia urządzeń elektrycznych?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Pianowe i wodne, z dodatkiem środka zwilżającego."
+      },
+      {
+        "id": "B",
+        "text": "Pianowe i szumowe (AFFF), zalecane przy każdym napięciu."
+      },
+      {
+        "id": "C",
+        "text": "Proszkowe i śniegowe (dwutlenek węgla)."
+      },
+      {
+        "id": "D",
+        "text": "Wodne i pianowe, o dużej wydajności na palące się przewody."
+      }
+    ],
+    "correct_option_id": "C",
+    "explanation": {
+      "simple_explanation": "Do gaszenia urządzeń elektrycznych stosuje się przede wszystkim gaśnice proszkowe i śniegowe.",
+      "why_others_wrong": "Gaśnice wodne i pianowe nie nadają się do urządzeń pod napięciem, a AFFF nie jest wskazany jako pierwszy wybór.",
+      "legal_norm": "Zasady gaszenia urządzeń elektroenergetycznych (BHP i pierwsza pomoc)"
+    }
+  },
+  {
+    "id": 104,
+    "category": "Eksploatacja urządzeń",
+    "scope": "D",
+    "question": "Jaki wymóg dotyczy przełączania obiektu między agregatem a siecią operatora?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Dopuszczalne jest zasilanie równoległe, jeśli agregat ma własny licznik energii i zgodę operatora sieci."
+      },
+      {
+        "id": "B",
+        "text": "Wystarczy ręczne wyłączenie bezpiecznika w rozdzielnicy przed uruchomieniem agregatu i sprawdzenie napięcia."
+      },
+      {
+        "id": "C",
+        "text": "Przełącznik sieć–agregat jest wymagany tylko przy agregatach o mocy poniżej 5 kW, a wyżej nie."
+      },
+      {
+        "id": "D",
+        "text": "Zabezpieczenia uniemożliwiające jednoczesne zasilanie obiektu z agregatu i z sieci."
+      }
+    ],
+    "correct_option_id": "D",
+    "explanation": {
+      "simple_explanation": "Przełączniki sieć–agregat muszą blokować jednoczesne zasilanie obiektu z obu źródeł, bo to chroni sieć i ludzi przed zasilaniem wstecznym.",
+      "why_others_wrong": "Własny licznik, ręczne wyłączanie bezpiecznika i próg mocy poniżej 5 kW nie zastępują zabezpieczenia przed zasilaniem równoległym.",
+      "legal_norm": "Wymagania operatorów systemów dystrybucyjnych dotyczące agregatów prądotwórczych."
     }
   }
 ]
